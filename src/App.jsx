@@ -6,6 +6,13 @@ import { degToRad } from "three/src/math/MathUtils.js";
 export default function App() {
   const mount = useRef(null);
 
+  const frontHipAngle = 0;
+  const backHipAngle = 0;
+  const frontLeftAngles = [0, 0];
+  const frontRightAngles = [0, 0];
+  const backLeftAngles = [0, 0];
+  const backRightAngles = [0, 0];
+
   useEffect(() => {
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(90, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -19,8 +26,7 @@ export default function App() {
     renderer.setClearColor(0x000000, 0);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-
-    const material = new THREE.MeshBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0.1 });
+    const material = new THREE.MeshBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0 });
     const edgesMaterial = new THREE.LineBasicMaterial({ color: 0x00ff00, linewidth: 2 }); // Making the edges thicker
 
     function createEdges(geometry) {
@@ -40,33 +46,61 @@ export default function App() {
       scene.add(group);
     }
 
-    const createHips = (position, flipX = false) => {
-      const geometry = new THREE.CylinderGeometry(1, 1, 0, 12);
-      const mesh = new THREE.Mesh(geometry, material);
-      const edges = createEdges(geometry);
+    function createArm(length) {
+      const cylinderGeometry = new THREE.CylinderGeometry(0.5, 0.5, 0, 12);
+      const cylinder = new createEdges(cylinderGeometry);
+      const lineGeometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(length, 0, 0)]);
+      const line = new THREE.Line(lineGeometry, edgesMaterial);
+
       const group = new THREE.Group();
 
-      const lineGeometry = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(2, 0, 0)]);
-      const line = new THREE.Line(lineGeometry, edgesMaterial);
+      group.add(cylinder);
       group.add(line);
 
-      group.add(mesh);
-      group.add(edges);
+      return group;
+    }
+
+    function createHip(position, opts = { flipX: false }) {
+      const group = createArm(1);
       group.position.set(position.x, position.y, position.z);
       group.rotateX(degToRad(90));
       group.rotateZ(degToRad(90));
-      if (flipX) group.scale.x = -1;
+      if (opts.flipX) group.scale.x = -1;
       scene.add(group);
-    };
+    }
 
-    // Creating the body
+    function createUpperLeg(position) {
+      const group = createArm(3);
+      group.position.set(position.x, position.y, position.z);
+      group.rotateY(degToRad(90));
+      group.rotateZ(degToRad(-90));
+      scene.add(group);
+    }
+
+    function createLowerLeg(position) {
+      const group = createArm(3);
+      group.position.set(position.x, position.y, position.z);
+      group.rotateY(degToRad(90));
+      group.rotateZ(degToRad(-90));
+      scene.add(group);
+    }
+
     createBody(new THREE.Vector3(0, 0, 0));
 
-    // Creating and adding the legs to the scene
-    createHips(new THREE.Vector3(-4, 0, -2), true); // Front right
-    createHips(new THREE.Vector3(-4, 0, 2)); // Front Left
-    createHips(new THREE.Vector3(4, 0, -2), true); // Back right
-    createHips(new THREE.Vector3(4, 0, 2)); // Back Left
+    createHip(new THREE.Vector3(-4, 0, 2)); // Front left
+    createHip(new THREE.Vector3(-4, 0, -2), { flipX: true }); // Front right
+    createHip(new THREE.Vector3(4, 0, 2)); // Back left
+    createHip(new THREE.Vector3(4, 0, -2), { flipX: true }); // Back right
+
+    createUpperLeg(new THREE.Vector3(-4, 0, 3)); // Front left
+    createUpperLeg(new THREE.Vector3(-4, 0, -3), { flipX: true }); // Front right
+    createUpperLeg(new THREE.Vector3(4, 0, 3)); // Back left
+    createUpperLeg(new THREE.Vector3(4, 0, -3), { flipX: true }); // Back right
+
+    createLowerLeg(new THREE.Vector3(-4, -3, 3)); // Front left
+    createLowerLeg(new THREE.Vector3(-4, -3, -3), { flipX: true }); // Front right
+    createLowerLeg(new THREE.Vector3(4, -3, 3)); // Back left
+    createLowerLeg(new THREE.Vector3(4, -3, -3), { flipX: true }); // Back right
 
     // Adjusting the camera position to look at the model from an angle
     camera.position.z = 7;
