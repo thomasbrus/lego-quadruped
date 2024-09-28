@@ -2,12 +2,15 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
 import { degToRad } from "three/src/math/MathUtils.js";
+import { legForwardKinematics } from "./leg";
+
+console.log(legForwardKinematics([degToRad(0), 0, 0]));
 
 export default function App() {
   const mount = useRef(null);
 
-  const frontHipAngle = 0;
-  const backHipAngle = 0;
+  const frontHipAngle = 10;
+  const backHipAngle = 10;
   const frontLeftAngles = [0, 0];
   const frontRightAngles = [0, 0];
   const backLeftAngles = [0, 0];
@@ -27,7 +30,7 @@ export default function App() {
 
     const controls = new OrbitControls(camera, renderer.domElement);
     const material = new THREE.MeshBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0 });
-    const edgesMaterial = new THREE.LineBasicMaterial({ color: 0x00ff00, linewidth: 2 }); // Making the edges thicker
+    const edgesMaterial = new THREE.LineBasicMaterial({ color: 0x00ff00, linewidth: 2 });
 
     function createEdges(geometry) {
       const edgesGeometry = new THREE.EdgesGeometry(geometry);
@@ -84,6 +87,11 @@ export default function App() {
       group.rotateZ(degToRad(-90));
       scene.add(group);
     }
+
+    // TODO:
+    // return groups (const hips = [], const upperLegs = []), don't change position / rotation at all
+    // use translate + rotate to position everything based on vars above.
+    // add ForwardKinematics function/class that takes angles and returns new positions for one leg
 
     createBody(new THREE.Vector3(0, 0, 0));
 
