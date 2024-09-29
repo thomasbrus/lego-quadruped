@@ -5,7 +5,8 @@ import { degToRad } from "three/src/math/MathUtils.js";
 import { legForwardKinematics } from "./leg";
 
 let angles = [0, 0, 0];
-const targetPosition = legForwardKinematics([degToRad(6), degToRad(45), degToRad(15)]);
+
+const targetPosition = legForwardKinematics([degToRad(0), degToRad(-15), degToRad(40)]);
 
 function getPosition(angles) {
   return legForwardKinematics(angles.map((angle) => degToRad(angle)));
@@ -54,13 +55,21 @@ function optimize() {
 let error = getDistance(angles);
 let i = 0;
 
-while (error > 0.01 && i < 1000) {
+const MAX_ERROR = 0.01;
+const MAX_ITERATIONS = 250;
+
+while (error > MAX_ERROR && i < MAX_ITERATIONS) {
   optimize();
   error = getDistance(angles);
   i++;
 }
 
-console.log(angles, error, i);
+console.log("targetPosition", targetPosition);
+
+const solvedPosition = getPosition(angles);
+
+console.log("solvedPosition", solvedPosition);
+console.log("solution", angles, error, i);
 
 export default function App() {
   const mount = useRef(null);
