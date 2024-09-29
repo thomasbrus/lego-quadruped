@@ -52,13 +52,15 @@ function optimize() {
 }
 
 let error = getDistance(angles);
+let i = 0;
 
-while (error > 0.01) {
+while (error > 0.01 && i < 1000) {
   optimize();
   error = getDistance(angles);
+  i++;
 }
 
-console.log(angles, error);
+console.log(angles, error, i);
 
 export default function App() {
   const mount = useRef(null);
