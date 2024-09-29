@@ -4,7 +4,61 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls";
 import { degToRad } from "three/src/math/MathUtils.js";
 import { legForwardKinematics } from "./leg";
 
-console.log(legForwardKinematics([degToRad(0), 0, 0]));
+let angles = [0, 0, 0];
+const targetPosition = legForwardKinematics([degToRad(6), degToRad(45), degToRad(15)]);
+
+function getPosition(angles) {
+  return legForwardKinematics(angles.map((angle) => degToRad(angle)));
+}
+
+function getDistance(updatedAngles) {
+  const position = getPosition(updatedAngles);
+  return targetPosition.distanceTo(position);
+}
+
+function generateMutations() {
+  let arr = [];
+  for (let i = -1; i <= 1; i++) {
+    for (let j = -1; j <= 1; j++) {
+      for (let k = -1; k <= 1; k++) {
+        arr.push([i * Math.random(), j * Math.random(), k * Math.random()]);
+      }
+    }
+  }
+  return arr;
+}
+
+function optimize() {
+  const mutations = generateMutations();
+
+  const bestMutation = mutations.reduce(
+    (best, mutation) => {
+      const updatedAngles = angles.map((angle, i) => angle + mutation[i]);
+      const distance = getDistance(updatedAngles);
+
+      if (distance < best.distance) {
+        return {
+          distance,
+          mutation,
+        };
+      }
+
+      return best;
+    },
+    { distance: Infinity }
+  );
+
+  angles = angles.map((angle, i) => angle + bestMutation.mutation[i]);
+}
+
+let error = getDistance(angles);
+
+while (error > 0.01) {
+  optimize();
+  error = getDistance(angles);
+}
+
+console.log(angles, error);
 
 export default function App() {
   const mount = useRef(null);
