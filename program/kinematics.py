@@ -26,7 +26,7 @@ def leg_forward_kinematics(angles):
     return vector(x, y, z)
 
 
-MAX_ERROR = 0.1
+MAX_ERROR = 0.5
 MAX_ITERATIONS = 250
 
 
@@ -46,17 +46,19 @@ def leg_inverse_kinematics(initial_angles, target_position):
 
 
 def optimize_angles(target_position, angles):
-    mutations = generate_mutations(scale=1 + calculate_error(leg_forward_kinematics(angles), target_position))
+    mutations = generate_mutations()
     best_mutation = find_best_mutation(mutations, angles, target_position)
 
     return [angle + best_mutation[i] for i, angle in enumerate(angles)]
 
 
-def generate_mutations(scale=1):
+def generate_mutations():
     mutations = []
 
-    for _ in range(24):
-        mutations.append([(-1 + 2 * random()) * scale, -1 + 2 * random() * scale, -1 + 2 * random() * scale])
+    for i in range(-1, 2):
+        for j in range(-1, 2):
+            for k in range(-1, 2):
+                mutations.append([i * random(), j * random(), k * random()])
 
     return mutations
 
