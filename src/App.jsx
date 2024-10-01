@@ -5,8 +5,14 @@ import { degToRad } from "three/src/math/MathUtils.js";
 import { legForwardKinematics } from "./leg";
 
 let angles = [0, 0, 0];
+let minAngles = [-5, 0, -90];
+let maxAngles = [5, 90, 0];
 
-const targetPosition = legForwardKinematics([degToRad(0), degToRad(-15), degToRad(40)]);
+const targetOffset1 = new THREE.Vector3(0, 0, -2);
+const targetOffset2 = new THREE.Vector3(0, 0, -4);
+
+// Todo: calcukate leg forward kinematics for left leg from body center of mass
+// and flip it for right leg along the x (?) axis
 
 function getPosition(angles) {
   return legForwardKinematics(angles.map((angle) => degToRad(angle)));
@@ -29,15 +35,22 @@ function generateMutations() {
   return arr;
 }
 
+// Todo: optimize 5 angles (two legs at once)
+
 function optimize() {
   const mutations = generateMutations();
 
   const bestMutation = mutations.reduce(
     (best, mutation) => {
       const updatedAngles = angles.map((angle, i) => angle + mutation[i]);
+
+      const satisfiesConstraints = updatedAngles.every((angle, i) => {
+        return angle >= minAngles[i] && angle <= maxAngles[i];
+      });
+
       const distance = getDistance(updatedAngles);
 
-      if (distance < best.distance) {
+      if (distance < best.distance && satisfiesConstraints) {
         return {
           distance,
           mutation,
@@ -55,8 +68,8 @@ function optimize() {
 let error = getDistance(angles);
 let i = 0;
 
-const MAX_ERROR = 0.01;
-const MAX_ITERATIONS = 250;
+const MAX_ERROR = 0.1;
+const MAX_ITERATIONS = 25;
 
 while (error > MAX_ERROR && i < MAX_ITERATIONS) {
   optimize();
@@ -64,12 +77,11 @@ while (error > MAX_ERROR && i < MAX_ITERATIONS) {
   i++;
 }
 
-console.log("targetPosition", targetPosition);
+// console.log("targetPosition", targetPosition);
 
 const solvedPosition = getPosition(angles);
-
 console.log("solvedPosition", solvedPosition);
-console.log("solution", angles, error, i);
+console.log("solution", angles, error, error < MAX_ERROR, i);
 
 export default function App() {
   const mount = useRef(null);
