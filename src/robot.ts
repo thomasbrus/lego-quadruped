@@ -26,22 +26,24 @@ export async function loadRobot() {
   hip.rotateY(degToRad(90));
   hip.rotateX(degToRad(180));
 
-  upperLeg.translateX(-300);
-  upperLeg.translateY(0);
-  upperLeg.translateZ(200);
+  upperLeg.translateX(-333);
+  upperLeg.translateY(-130);
+  upperLeg.translateZ(240);
+  upperLeg.rotateY(degToRad(90));
+  upperLeg.rotateX(degToRad(180));
 
   lowerLeg.scale.set(1, -1, 1);
-  lowerLeg.translateX(-300);
-  lowerLeg.translateY(-200);
-  lowerLeg.translateZ(200);
+  lowerLeg.translateX(-348.5);
+  lowerLeg.translateY(-308);
+  lowerLeg.translateZ(239.5);
   lowerLeg.rotateY(degToRad(-90));
 
   const robot = new THREE.Group();
 
   robot.add(torso);
   robot.add(hip);
-  // robot.add(upperLeg);
-  // robot.add(lowerLeg);
+  robot.add(upperLeg);
+  robot.add(lowerLeg);
 
   return robot;
 }
