@@ -4,8 +4,8 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { loadRobot } from "./robot";
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(90, window.innerWidth / window.innerHeight, 0.1, 1000);
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 2000);
+const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
 const controls = new OrbitControls(camera, renderer.domElement);
 const root = document.getElementById("root")!;
 
@@ -17,13 +17,26 @@ const robot = await loadRobot();
 
 scene.add(robot);
 
-const ambientLight = new THREE.AmbientLight(0xffffff, 1);
+const ambientLight = new THREE.AmbientLight(0xffffff, 15);
 scene.add(ambientLight);
 
-camera.position.set(0, 0, 300);
+// Directional light (simulates sunlight)
+const directionalLight = new THREE.DirectionalLight(0xffffff, 15);
+directionalLight.position.set(1000, 1000, 1000);
+scene.add(directionalLight);
 
-controls.enablePan = false;
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+scene.environment = pmremGenerator.fromScene(scene).texture;
+
+camera.position.set(0, 0, 450);
+
 controls.update();
+
+window.addEventListener("resize", () => {
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+});
 
 function updateLoop() {
   requestAnimationFrame(updateLoop);
