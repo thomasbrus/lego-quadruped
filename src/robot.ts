@@ -1,12 +1,21 @@
+import * as THREE from "three";
 import { LDrawLoader } from "three/examples/jsm/loaders/LDrawLoader.js";
 import { LDrawUtils } from "three/examples/jsm/utils/LDrawUtils.js";
+import { degToRad } from "three/src/math/MathUtils.js";
 
 const loader = new LDrawLoader();
 
 export async function loadRobot() {
   const [lowerLeg] = await Promise.all([loadLowerLeg()]);
 
-  console.log({ lowerLeg });
+  lowerLeg.scale.set(1, -1, 1);
+  lowerLeg.rotateY(degToRad(-90));
+
+  const robot = new THREE.Group();
+
+  robot.add(lowerLeg);
+
+  return robot;
 }
 
 function onProgress(xhr) {

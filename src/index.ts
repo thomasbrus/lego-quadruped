@@ -13,7 +13,14 @@ root.appendChild(renderer.domElement);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setClearColor(0x000000, 0);
 
-loadRobot();
+const robot = await loadRobot();
+
+scene.add(robot);
+
+const ambientLight = new THREE.AmbientLight(0xffffff, 1);
+scene.add(ambientLight);
+
+camera.position.set(0, 0, 300);
 
 controls.enablePan = false;
 controls.update();
