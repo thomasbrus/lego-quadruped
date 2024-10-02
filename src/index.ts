@@ -30,6 +30,7 @@ scene.environment = pmremGenerator.fromScene(scene).texture;
 
 camera.position.set(0, 0, 600);
 
+controls.enablePan = true;
 controls.update();
 
 window.addEventListener("resize", () => {

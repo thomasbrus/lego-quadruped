@@ -6,17 +6,25 @@ import { degToRad } from "three/src/math/MathUtils.js";
 const loader = new LDrawLoader();
 
 export async function loadRobot() {
-  const [torso, lowerLeg, upperLeg] = await Promise.all([
+  const [torso, lowerLeg, upperLeg, hip] = await Promise.all([
     loadModel("models/torso.mpd"),
     loadModel("models/lower_leg.mpd"),
     loadModel("models/upper_leg.mpd"),
+    loadModel("models/hip.mpd"),
   ]);
 
   applyMaterial(torso);
   applyMaterial(lowerLeg);
   applyMaterial(upperLeg);
+  applyMaterial(hip);
 
   torso.rotateY(degToRad(-90));
+
+  hip.translateX(-305.5);
+  hip.translateY(-65);
+  hip.translateZ(156.5);
+  hip.rotateY(degToRad(90));
+  hip.rotateX(degToRad(180));
 
   upperLeg.translateX(-300);
   upperLeg.translateY(0);
@@ -31,8 +39,9 @@ export async function loadRobot() {
   const robot = new THREE.Group();
 
   robot.add(torso);
-  robot.add(lowerLeg);
-  robot.add(upperLeg);
+  robot.add(hip);
+  // robot.add(upperLeg);
+  // robot.add(lowerLeg);
 
   return robot;
 }
