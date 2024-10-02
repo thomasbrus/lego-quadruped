@@ -28,9 +28,10 @@ scene.add(directionalLight);
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 scene.environment = pmremGenerator.fromScene(scene).texture;
 
-camera.position.set(0, 0, 600);
+camera.position.set(200, 200, 750);
 
 controls.enablePan = true;
+controls.target.set(0, -100, 0);
 controls.update();
 
 window.addEventListener("resize", () => {
