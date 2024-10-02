@@ -17,7 +17,7 @@ const robot = await loadRobot();
 
 scene.add(robot);
 
-const ambientLight = new THREE.AmbientLight(0xffffff, 15);
+const ambientLight = new THREE.AmbientLight(0xffffff, 12);
 scene.add(ambientLight);
 
 // Directional light (simulates sunlight)
@@ -28,7 +28,7 @@ scene.add(directionalLight);
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 scene.environment = pmremGenerator.fromScene(scene).texture;
 
-camera.position.set(0, 0, 450);
+camera.position.set(0, 0, 600);
 
 controls.update();
 

@@ -6,28 +6,38 @@ import { degToRad } from "three/src/math/MathUtils.js";
 const loader = new LDrawLoader();
 
 export async function loadRobot() {
-  const [torso, lowerLeg] = await Promise.all([loadModel("models/torso.mpd"), loadModel("models/lower_leg.mpd")]);
+  const [torso, lowerLeg, upperLeg] = await Promise.all([
+    loadModel("models/torso.mpd"),
+    loadModel("models/lower_leg.mpd"),
+    loadModel("models/upper_leg.mpd"),
+  ]);
+
+  applyMaterial(torso);
+  applyMaterial(lowerLeg);
+  applyMaterial(upperLeg);
 
   torso.rotateY(degToRad(-90));
 
-  fixMaterial(torso);
-  fixMaterial(lowerLeg);
+  upperLeg.translateX(-300);
+  upperLeg.translateY(0);
+  upperLeg.translateZ(200);
 
   lowerLeg.scale.set(1, -1, 1);
-  lowerLeg.translateZ(200);
-  lowerLeg.translateY(-200);
   lowerLeg.translateX(-300);
+  lowerLeg.translateY(-200);
+  lowerLeg.translateZ(200);
   lowerLeg.rotateY(degToRad(-90));
 
   const robot = new THREE.Group();
 
   robot.add(torso);
   robot.add(lowerLeg);
+  robot.add(upperLeg);
 
   return robot;
 }
 
-function fixMaterial(object) {
+function applyMaterial(object) {
   object.traverse((child) => {
     if (child.isMesh) {
       child.material = new THREE.MeshPhysicalMaterial({
