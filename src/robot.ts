@@ -7,30 +7,27 @@ const loader = new LDrawLoader();
 
 export async function loadRobot() {
   const [torso, lowerLeg, upperLeg, hip] = await Promise.all([
-    loadModel("models/torso.mpd"),
+    null, // loadModel("models/torso.mpd"),
     loadModel("models/lower_leg.mpd"),
     loadModel("models/upper_leg.mpd"),
     loadModel("models/hip.mpd"),
   ]);
 
-  applyMaterial(torso);
+  // applyMaterial(torso);
   applyMaterial(lowerLeg);
   applyMaterial(upperLeg);
   applyMaterial(hip);
 
-  torso.rotateY(degToRad(-90));
+  // torso.rotateY(degToRad(-90));
 
-  hip.translateX(-305.5);
-  hip.translateY(-65);
-  hip.translateZ(156.5);
-  hip.rotateY(degToRad(90));
-  hip.rotateX(degToRad(180));
+  applyHipTransform(hip);
+  applyUpperLegTransform(upperLeg);
 
-  upperLeg.translateX(-333);
-  upperLeg.translateY(-130);
-  upperLeg.translateZ(240);
-  upperLeg.rotateY(degToRad(90));
-  upperLeg.rotateX(degToRad(180));
+  // upperLeg.translateX(-333);
+  // upperLeg.translateY(-130);
+  // upperLeg.translateZ(240);
+  // upperLeg.rotateY(degToRad(90));
+  // upperLeg.rotateX(degToRad(180));
 
   lowerLeg.scale.set(1, -1, 1);
   lowerLeg.translateX(-348.5);
@@ -42,25 +39,66 @@ export async function loadRobot() {
 
   frontLeftLeg.add(hip);
   frontLeftLeg.add(upperLeg);
-  frontLeftLeg.add(lowerLeg);
+  // frontLeftLeg.add(lowerLeg);
 
-  const frontRightLeg = frontLeftLeg.clone();
-  const backLeftLeg = frontLeftLeg.clone();
-  const backRightLeg = frontLeftLeg.clone();
+  // const frontRightLeg = frontLeftLeg.clone();
+  // const backLeftLeg = frontLeftLeg.clone();
+  // const backRightLeg = frontLeftLeg.clone();
 
-  frontRightLeg.scale.set(1, 1, -1);
-  backLeftLeg.scale.set(-1, 1, 1);
-  backRightLeg.scale.set(-1, 1, -1);
+  // frontRightLeg.scale.set(1, 1, -1);
+  // backLeftLeg.scale.set(-1, 1, 1);
+  // backRightLeg.scale.set(-1, 1, -1);
 
   const robot = new THREE.Group();
 
   robot.add(frontLeftLeg);
-  robot.add(frontRightLeg);
-  robot.add(backLeftLeg);
-  robot.add(backRightLeg);
-  robot.add(torso);
+  // robot.add(frontRightLeg);
+  // robot.add(backLeftLeg);
+  // robot.add(backRightLeg);
+  // robot.add(torso);
 
-  return robot;
+  return { robot, hip, upperLeg };
+}
+
+function resetTransform(object: THREE.Group<THREE.Object3DEventMap>) {
+  object.position.set(0, 0, 0);
+  object.rotation.set(0, 0, 0);
+}
+
+export function applyHipTransform(object: THREE.Group<THREE.Object3DEventMap>, theta: number = 0) {
+  resetTransform(object);
+
+  object.translateX(-305.5);
+  object.translateY(-65);
+  object.translateZ(156.5);
+  object.rotateY(degToRad(90));
+  object.rotateX(degToRad(180));
+
+  pivot(object, new THREE.Vector3(14, 16, 0), () => {
+    object.rotateZ(degToRad(theta));
+  });
+}
+
+export function applyUpperLegTransform(object: THREE.Group<THREE.Object3DEventMap>, theta: number[] = [0, 0]) {
+  applyHipTransform(object, theta[0]);
+
+  object.translateX(-83.5);
+  object.translateY(65);
+  object.translateZ(27.5);
+
+  pivot(object, new THREE.Vector3(0, -50, -15), () => {
+    object.rotateX(degToRad(theta[1]));
+  });
+}
+
+function pivot(object, offset, callback) {
+  object.translateX(offset.x);
+  object.translateY(offset.y);
+  object.translateZ(offset.z);
+  callback();
+  object.translateX(-offset.x);
+  object.translateY(-offset.y);
+  object.translateZ(-offset.z);
 }
 
 function applyMaterial(object) {

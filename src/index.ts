@@ -1,7 +1,7 @@
 import "./index.css";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { loadRobot } from "./robot";
+import { applyHipTransform, applyUpperLegTransform, loadRobot } from "./robot";
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 2000);
@@ -13,7 +13,7 @@ root.appendChild(renderer.domElement);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setClearColor(0x000000, 0);
 
-const robot = await loadRobot();
+const { robot, hip, upperLeg } = await loadRobot();
 
 scene.add(robot);
 
@@ -40,7 +40,14 @@ window.addEventListener("resize", () => {
   camera.updateProjectionMatrix();
 });
 
+let theta0 = 0;
+let theta1 = 0;
+
 function updateLoop() {
+  theta0 += 0.5;
+  theta1 += 1;
+  applyHipTransform(hip, theta0);
+  applyUpperLegTransform(upperLeg, [theta0, theta1]);
   requestAnimationFrame(updateLoop);
   renderer.render(scene, camera);
 }
