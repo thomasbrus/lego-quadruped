@@ -161,7 +161,7 @@ export function applyUpperLegTransform(object: THREE.Group<THREE.Object3DEventMa
     object.translateZ(-27.5);
 
     pivot(object, new THREE.Vector3(0, -50, 15), () => {
-      object.rotateX(degToRad(theta[1]));
+      object.rotateX(degToRad(-theta[1]));
     });
   } else if (index === 3) {
     object.translateX(83.5);
@@ -169,7 +169,7 @@ export function applyUpperLegTransform(object: THREE.Group<THREE.Object3DEventMa
     object.translateZ(-27.5);
 
     pivot(object, new THREE.Vector3(0, -50, 15), () => {
-      object.rotateX(degToRad(theta[1]));
+      object.rotateX(degToRad(-theta[1]));
     });
   }
 }
@@ -189,21 +189,21 @@ export function applyLowerLegTransform(object: THREE.Group<THREE.Object3DEventMa
     object.translateY(178);
 
     pivot(object, new THREE.Vector3(0, -77, -28), () => {
-      object.rotateX(degToRad(45));
+      object.rotateX(degToRad(theta[2]));
     });
   } else if (index === 2) {
     object.translateZ(-14);
     object.translateY(178);
 
     pivot(object, new THREE.Vector3(0, -77, 28), () => {
-      object.rotateX(degToRad(theta[2]));
+      object.rotateX(degToRad(-theta[2]));
     });
   } else if (index === 3) {
     object.translateZ(-14);
     object.translateY(178);
 
     pivot(object, new THREE.Vector3(0, -77, 28), () => {
-      object.rotateX(degToRad(45));
+      object.rotateX(degToRad(-theta[2]));
     });
   }
 }
@@ -216,22 +216,6 @@ function pivot(object, offset, callback) {
   object.translateX(-offset.x);
   object.translateY(-offset.y);
   object.translateZ(-offset.z);
-}
-
-function flipZ(object: THREE.Group<THREE.Object3DEventMap>) {
-  const originalZ = object.position.z;
-  object.position.z = 0;
-  object.scale.set(-1, 1, 1);
-  object.position.z = -originalZ;
-  return object;
-}
-
-function flipX(object: THREE.Group<THREE.Object3DEventMap>) {
-  const originalX = object.position.x;
-  object.position.x = 0;
-  object.scale.set(1, 1, -1);
-  object.position.x = -originalX;
-  return object;
 }
 
 function applyMaterial(object) {

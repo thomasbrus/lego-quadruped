@@ -2,6 +2,7 @@ import "./index.css";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { applyHipTransform, applyLowerLegTransform, applyUpperLegTransform, loadRobot, resetTransform } from "./robot";
+import { GUI } from "dat.gui";
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 2000);
@@ -34,29 +35,65 @@ const [_torso, hips, upperLegs, lowerLegs] = await loadRobot(scene, () => {
   renderer.render(scene, camera);
 });
 
+let hipAngles = [0, 0];
+let upperLegAngles = [0, 0, 0, 0];
+let lowerLegAngles = [0, 0, 0, 0];
+
+const gui = new GUI();
+
+const frontLeftFolder = gui.addFolder("Front left");
+frontLeftFolder.add(hipAngles, 0, -30, 30);
+frontLeftFolder.add(upperLegAngles, 0, -90, 90);
+frontLeftFolder.add(lowerLegAngles, 0, -90, 0);
+frontLeftFolder.open();
+
+const frontRightFolder = gui.addFolder("Front right");
+frontRightFolder.add(hipAngles, 0, -30, 30);
+frontRightFolder.add(upperLegAngles, 1, -90, 90);
+frontRightFolder.add(lowerLegAngles, 1, -90, 0);
+frontRightFolder.open();
+
+const backLeftFolder = gui.addFolder("Back left");
+backLeftFolder.add(hipAngles, 1, -30, 30);
+backLeftFolder.add(upperLegAngles, 2, -90, 90);
+backLeftFolder.add(lowerLegAngles, 2, -90, 0);
+backLeftFolder.open();
+
+const backRightFolder = gui.addFolder("Back right");
+backRightFolder.add(hipAngles, 1, -30, 30);
+backRightFolder.add(upperLegAngles, 3, -90, 90);
+backRightFolder.add(lowerLegAngles, 3, -90, 0);
+backRightFolder.open();
+
+const actions = {
+  Reset: function () {
+    for (const f in gui.__folders) {
+      gui.__folders[f].__controllers.forEach((c) => c.setValue(0));
+    }
+  },
+};
+
+gui.add(actions, "Reset");
+
 window.addEventListener("resize", () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
 });
 
-let theta0 = 0;
-let theta1 = 0;
-let theta2 = 0;
-
 function updateLoop() {
-  theta0 += 0.6;
-  theta1 += 0.4;
-  theta2 += 0.6;
-
   hips.forEach(resetTransform);
-  hips.forEach((hip, index) => applyHipTransform(hip, index, [theta0]));
+  hips.forEach((hip, index) => applyHipTransform(hip, index, [hipAngles[Math.floor(index / 2)]]));
 
   upperLegs.forEach(resetTransform);
-  upperLegs.forEach((upperLeg, index) => applyUpperLegTransform(upperLeg, index, [theta0, theta1]));
+  upperLegs.forEach((upperLeg, index) =>
+    applyUpperLegTransform(upperLeg, index, [hipAngles[Math.floor(index / 2)], upperLegAngles[index]])
+  );
 
   lowerLegs.forEach(resetTransform);
-  lowerLegs.forEach((lowerLeg, index) => applyLowerLegTransform(lowerLeg, index, [theta0, theta1, theta2]));
+  lowerLegs.forEach((lowerLeg, index) =>
+    applyLowerLegTransform(lowerLeg, index, [hipAngles[Math.floor(index / 2)], upperLegAngles[index], lowerLegAngles[index]])
+  );
 
   requestAnimationFrame(updateLoop);
   renderer.render(scene, camera);
