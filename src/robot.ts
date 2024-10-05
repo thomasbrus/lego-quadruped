@@ -22,6 +22,7 @@ export async function loadRobot() {
 
   applyHipTransform(hip);
   applyUpperLegTransform(upperLeg);
+  applyLowerLegTransform(lowerLeg);
 
   // upperLeg.translateX(-333);
   // upperLeg.translateY(-130);
@@ -29,17 +30,11 @@ export async function loadRobot() {
   // upperLeg.rotateY(degToRad(90));
   // upperLeg.rotateX(degToRad(180));
 
-  lowerLeg.scale.set(1, -1, 1);
-  lowerLeg.translateX(-348.5);
-  lowerLeg.translateY(-308);
-  lowerLeg.translateZ(239.5);
-  lowerLeg.rotateY(degToRad(-90));
-
   const frontLeftLeg = new THREE.Group();
 
   frontLeftLeg.add(hip);
   frontLeftLeg.add(upperLeg);
-  // frontLeftLeg.add(lowerLeg);
+  frontLeftLeg.add(lowerLeg);
 
   // const frontRightLeg = frontLeftLeg.clone();
   // const backLeftLeg = frontLeftLeg.clone();
@@ -57,7 +52,7 @@ export async function loadRobot() {
   // robot.add(backRightLeg);
   // robot.add(torso);
 
-  return { robot, hip, upperLeg };
+  return { robot, hip, upperLeg, lowerLeg };
 }
 
 function resetTransform(object: THREE.Group<THREE.Object3DEventMap>) {
@@ -88,6 +83,17 @@ export function applyUpperLegTransform(object: THREE.Group<THREE.Object3DEventMa
 
   pivot(object, new THREE.Vector3(0, -50, -15), () => {
     object.rotateX(degToRad(theta[1]));
+  });
+}
+
+export function applyLowerLegTransform(object: THREE.Group<THREE.Object3DEventMap>, theta: number[] = [0, 0, 0]) {
+  applyUpperLegTransform(object, [theta[0], theta[1]]);
+
+  object.translateZ(14);
+  object.translateY(178);
+
+  pivot(object, new THREE.Vector3(0, -77, -28), () => {
+    object.rotateX(degToRad(theta[2]));
   });
 }
 
