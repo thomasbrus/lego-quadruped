@@ -12,6 +12,7 @@
   "dependencies": {
     "@heroui/react": "^2.7.2",
     "@react-aria/visually-hidden": "3.8.19",
+    "@react-three/drei": "^10.0.0",
     "@react-three/fiber": "^9.0.4",
     "@react-types/shared": "3.27.0",
     "@types/three": "^0.173.0",

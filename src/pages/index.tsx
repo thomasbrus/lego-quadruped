@@ -8,9 +8,7 @@ export default function IndexPage() {
       <div className="grid grid-cols-3">
         <Card className="mt-4">
           <CardHeader className="flex gap-3">
-            <div className="flex flex-col">
-              <p className="text-md">Preview</p>
-            </div>
+            <h1 className="text-md font-medium">Preview</h1>
           </CardHeader>
           <Divider />
           <CardBody>
