@@ -1,3 +1,4 @@
+import { Scene } from "@/components/scene";
 import DefaultLayout from "@/layouts/default";
 import {
   Battery0Icon,
@@ -42,12 +43,12 @@ import {
 import clsx from "clsx";
 
 function Column({ children, className }: { className?: string; children: React.ReactNode }) {
-  return <aside className={clsx("grow flex flex-col gap-6", className)}>{children}</aside>;
+  return <aside className={clsx("grow flex flex-col px-px bg-neutral-900", className)}>{children}</aside>;
 }
 
 function Panel({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <Card>
+    <Card radius="none" shadow="none">
       <CardHeader className="flex gap-3 justify-between">
         <h1 className="text-lg tracking-tight font-semibold">{title}</h1>
         {actions && <div className="flex gap-2 -my-1">{actions}</div>}
@@ -58,15 +59,34 @@ function Panel({ title, children, actions }: { title: string; children: React.Re
   );
 }
 
-const viewports = [
-  { name: "Reset", shortcut: "0" },
-  { name: "Front", shortcut: "1" },
-  { name: "Back", shortcut: "2" },
-  { name: "Left", shortcut: "3" },
-  { name: "Right", shortcut: "4" },
-  { name: "Top", shortcut: "5" },
-  { name: "Bottom", shortcut: "6" },
-];
+function ViewportDropdown() {
+  const viewports = [
+    { name: "Reset", shortcut: "0" },
+    { name: "Front", shortcut: "1" },
+    { name: "Back", shortcut: "2" },
+    { name: "Left", shortcut: "3" },
+    { name: "Right", shortcut: "4" },
+    { name: "Top", shortcut: "5" },
+    { name: "Bottom", shortcut: "6" },
+  ];
+
+  return (
+    <Dropdown placement="bottom">
+      <DropdownTrigger>
+        <Button variant="bordered" isIconOnly>
+          <CubeIcon className="w-6" />
+        </Button>
+      </DropdownTrigger>
+      <DropdownMenu>
+        {viewports.map((viewport) => (
+          <DropdownItem key={viewport.name.toLowerCase()} shortcut={viewport.shortcut}>
+            {viewport.name}
+          </DropdownItem>
+        ))}
+      </DropdownMenu>
+    </Dropdown>
+  );
+}
 
 function HubsPanel() {
   const items = [
@@ -186,7 +206,6 @@ function MessagesPanel() {
 
   return (
     <Panel title="Messages">
-      {/* Tabs with all, incoming, and outgoing message table */}
       <Tabs fullWidth>
         <Tab key="all" title="All">
           <MessagesTable messages={messages} />
@@ -362,31 +381,23 @@ function MotorsPanel() {
 export default function IndexPage() {
   return (
     <DefaultLayout>
-      <div className="flex gap-6">
+      <div className="flex h-full divide-x divide-neutral-700">
         <Column className="max-w-md shrink-0">
           <HubsPanel />
+          <Divider />
           <MessagesPanel />
         </Column>
-        <Column className="grow">
-          <header className="flex gap-2 justify-end">
-            <Dropdown placement="bottom">
-              <DropdownTrigger>
-                <Button variant="bordered" isIconOnly>
-                  <CubeIcon className="w-6" />
-                </Button>
-              </DropdownTrigger>
-              <DropdownMenu>
-                {viewports.map((viewport) => (
-                  <DropdownItem key={viewport.name.toLowerCase()} shortcut={viewport.shortcut}>
-                    {viewport.name}
-                  </DropdownItem>
-                ))}
-              </DropdownMenu>
-            </Dropdown>
+        <Column className="grow shrink relative">
+          <header className="flex gap-2 justify-end p-3">
+            <ViewportDropdown />
           </header>
+          <main className="absolute inset-0">
+            <Scene />
+          </main>
         </Column>
         <Column className="max-w-md shrink-0">
           <PoseControlPanel />
+          <Divider />
           <MotorsPanel />
         </Column>
       </div>

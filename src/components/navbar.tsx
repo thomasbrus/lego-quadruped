@@ -5,7 +5,7 @@ import clsx from "clsx";
 
 export const Navbar = () => {
   return (
-    <HeroUINavbar maxWidth="full" position="sticky" className="border-b border-default-200">
+    <HeroUINavbar maxWidth="full" position="sticky" className="border-b border-neutral-700 bg-neutral-950">
       <NavbarContent className="basis-1/5 sm:basis-full" justify="start">
         <NavbarBrand className="gap-3 max-w-fit">
           <Link className="flex justify-start items-center gap-1" color="foreground" href="/">
