@@ -28,6 +28,7 @@ import {
   DropdownItem,
   DropdownMenu,
   DropdownTrigger,
+  NumberInput,
   Slider,
   SliderProps,
   Tab,
@@ -142,6 +143,70 @@ function HubsPanel() {
   );
 }
 
+type Message = { direction: "incoming" | "outgoing"; content: string; timestamp: Date };
+
+function MessagesTable({ messages }: { messages: Message[] }) {
+  return (
+    <Table hideHeader removeWrapper aria-label="Messages">
+      <TableHeader>
+        <TableColumn>Direction</TableColumn>
+        <TableColumn>Timestamp</TableColumn>
+        <TableColumn>Content</TableColumn>
+      </TableHeader>
+      <TableBody items={messages}>
+        {({ direction, content }) => (
+          <TableRow key={content}>
+            <TableCell>
+              {
+                {
+                  incoming: (
+                    <Chip size="sm" color="primary" variant="flat">
+                      Incoming
+                    </Chip>
+                  ),
+                  outgoing: (
+                    <Chip size="sm" color="secondary" variant="flat">
+                      Outgoing
+                    </Chip>
+                  ),
+                }[direction]
+              }
+            </TableCell>
+            <TableCell>{new Date().toLocaleTimeString()}</TableCell>
+            <TableCell className="w-full">{content}</TableCell>
+          </TableRow>
+        )}
+      </TableBody>
+    </Table>
+  );
+}
+
+function MessagesPanel() {
+  const messages: Message[] = [
+    { direction: "incoming", content: "Hello, World!", timestamp: new Date() },
+    { direction: "outgoing", content: "Hi, there!", timestamp: new Date() },
+    { direction: "incoming", content: "How are you?", timestamp: new Date() },
+    { direction: "outgoing", content: "I'm good, thanks!", timestamp: new Date() },
+  ];
+
+  return (
+    <Panel title="Messages">
+      {/* Tabs with all, incoming, and outgoing message table */}
+      <Tabs fullWidth>
+        <Tab key="all" title="All">
+          <MessagesTable messages={messages} />
+        </Tab>
+        <Tab key="incoming" title="Incoming">
+          <MessagesTable messages={messages.filter(({ direction }) => direction === "incoming")} />
+        </Tab>
+        <Tab key="outgoing" title="Outgoing">
+          <MessagesTable messages={messages.filter(({ direction }) => direction === "outgoing")} />
+        </Tab>
+      </Tabs>
+    </Panel>
+  );
+}
+
 function PoseControlPanel() {
   const sliderProps: SliderProps = {
     color: "foreground",
@@ -162,9 +227,9 @@ function PoseControlPanel() {
         </Button>
       }
     >
-      <Tabs>
+      <Tabs fullWidth>
         <Tab key="presets" title="Presets">
-          <div className="grid grid-cols-4 gap-4">
+          <div className="grid grid-cols-4 gap-3">
             <Button variant="solid" size="sm">
               Up
             </Button>
@@ -282,14 +347,75 @@ function PoseControlPanel() {
   );
 }
 
+function MotorsTable() {
+  const motors = [{ port: "A" }, { port: "B" }, { port: "C" }, { port: "D" }];
+
+  return (
+    <Table hideHeader removeWrapper aria-label="Motors">
+      <TableHeader>
+        <TableColumn>Name</TableColumn>
+        <TableColumn>Actions</TableColumn>
+      </TableHeader>
+      <TableBody items={motors}>
+        {({ port }) => (
+          <TableRow key={port.toLocaleLowerCase()}>
+            <TableCell>Port {port}</TableCell>
+            <TableCell>
+              <div className="flex gap-2">
+                <NumberInput
+                  className="justify-end"
+                  aria-label="Target angle"
+                  placeholder="Target angle"
+                  variant="flat"
+                  size="sm"
+                  minValue={-180}
+                  maxValue={180}
+                  labelPlacement="outside-left"
+                />
+                <Button variant="faded" size="sm">
+                  Apply
+                </Button>
+              </div>
+            </TableCell>
+          </TableRow>
+        )}
+      </TableBody>
+    </Table>
+  );
+}
+
+function MotorsPanel() {
+  return (
+    <Panel
+      title="Motors"
+      actions={
+        <Button variant="faded" size="sm">
+          Reset
+        </Button>
+      }
+    >
+      <Tabs fullWidth>
+        <Tab key="center" title="Center">
+          <MotorsTable />
+        </Tab>
+        <Tab key="front" title="Front">
+          <MotorsTable />
+        </Tab>
+        <Tab key="back" title="Back">
+          <MotorsTable />
+        </Tab>
+      </Tabs>
+    </Panel>
+  );
+}
+
 export default function IndexPage() {
   return (
     <DefaultLayout>
       <div className="flex gap-6">
         <Column className="max-w-md shrink-0">
           <HubsPanel />
-          <Panel title="Motors">...</Panel>
-          <Panel title="Settings">...</Panel>
+          <MessagesPanel />
         </Column>
         <Column className="grow">
           <header className="flex gap-2 justify-end">
@@ -311,7 +437,7 @@ export default function IndexPage() {
         </Column>
         <Column className="max-w-md shrink-0">
           <PoseControlPanel />
-          <Panel title="Motion control">...</Panel>
+          <MotorsPanel />
         </Column>
       </div>
     </DefaultLayout>
