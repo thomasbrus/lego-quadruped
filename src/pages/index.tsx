@@ -1,5 +1,21 @@
 import DefaultLayout from "@/layouts/default";
-import { Battery0Icon, Battery50Icon, Battery100Icon } from "@heroicons/react/16/solid";
+import {
+  Battery0Icon,
+  Battery50Icon,
+  Battery100Icon,
+  ArrowLongUpIcon,
+  ArrowLongDownIcon,
+  ArrowLongLeftIcon,
+  ArrowLongRightIcon,
+  ArrowDownLeftIcon,
+  ArrowUpRightIcon,
+  ArrowUturnDownIcon,
+  ArrowUturnUpIcon,
+  ArrowUturnLeftIcon,
+  ArrowUturnRightIcon,
+  ArrowTurnRightUpIcon,
+  ArrowTurnRightDownIcon,
+} from "@heroicons/react/16/solid";
 import { CubeIcon } from "@heroicons/react/24/outline";
 import {
   Button,
@@ -12,6 +28,8 @@ import {
   DropdownItem,
   DropdownMenu,
   DropdownTrigger,
+  Slider,
+  SliderProps,
   Tab,
   Table,
   TableBody,
@@ -98,7 +116,7 @@ function HubsPanel() {
         </TableHeader>
         <TableBody items={items}>
           {({ name, batteryLevel }) => (
-            <TableRow key="front">
+            <TableRow key={name}>
               <TableCell>{name}</TableCell>
               <TableCell>
                 <Chip
@@ -125,6 +143,16 @@ function HubsPanel() {
 }
 
 function PoseControlPanel() {
+  const sliderProps: SliderProps = {
+    color: "foreground",
+    showSteps: true,
+    step: 10,
+    defaultValue: 0,
+    minValue: -100,
+    maxValue: 100,
+    getValue: (value) => `${value}%`,
+  };
+
   return (
     <Panel
       title="Pose control"
@@ -175,8 +203,79 @@ function PoseControlPanel() {
             </Button>
           </div>
         </Tab>
-        <Tab key="custom" title="Custom">
-          ...
+        <Tab key="position" title="Positiion">
+          <div className="grid gap-4">
+            <Slider
+              {...sliderProps}
+              label="Down/Up"
+              endContent={
+                <span className="inline-flex gap-1">
+                  <ArrowLongDownIcon className="w-4" />
+                  <ArrowLongUpIcon className="w-4" />
+                </span>
+              }
+            />
+            <Slider
+              {...sliderProps}
+              label="Left/Right"
+              endContent={
+                <span className="inline-flex gap-1">
+                  <ArrowUpRightIcon className="w-4" />
+                  <ArrowDownLeftIcon className="w-4" />
+                </span>
+              }
+            />
+            <Slider
+              {...sliderProps}
+              label="Backward/Forward"
+              endContent={
+                <span className="inline-flex gap-1">
+                  <ArrowLongLeftIcon className="w-4" />
+                  <ArrowLongRightIcon className="w-4" />
+                </span>
+              }
+            />
+            <Button variant="solid" size="sm">
+              Apply
+            </Button>
+          </div>
+        </Tab>
+        <Tab key="rotation" title="Rotation">
+          <div className="grid gap-4">
+            <Slider
+              {...sliderProps}
+              label="Tilt down/up"
+              endContent={
+                <span className="inline-flex gap-1">
+                  <ArrowTurnRightDownIcon className="w-4" />
+                  <ArrowTurnRightUpIcon className="w-4" />
+                </span>
+              }
+            />
+            <Slider
+              {...sliderProps}
+              label="Lean left/right"
+              endContent={
+                <span className="inline-flex gap-1">
+                  <ArrowUturnDownIcon className="w-4" />
+                  <ArrowUturnUpIcon className="w-4" />
+                </span>
+              }
+            />
+            <Slider
+              {...sliderProps}
+              label="Turn left/right"
+              endContent={
+                <span className="inline-flex gap-1">
+                  <ArrowUturnLeftIcon className="w-4" />
+                  <ArrowUturnRightIcon className="w-4" />
+                </span>
+              }
+            />
+            <Button variant="solid" size="sm">
+              Apply
+            </Button>
+          </div>
         </Tab>
       </Tabs>
     </Panel>
