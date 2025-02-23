@@ -30,7 +30,6 @@ import {
   DropdownTrigger,
   NumberInput,
   Slider,
-  SliderProps,
   Tab,
   Table,
   TableBody,
@@ -46,15 +45,11 @@ function Column({ children, className }: { className?: string; children: React.R
   return <aside className={clsx("grow flex flex-col gap-6", className)}>{children}</aside>;
 }
 
-function Title({ children }: { children: React.ReactNode }) {
-  return <h1 className="text-lg tracking-tight font-semibold">{children}</h1>;
-}
-
 function Panel({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <Card>
       <CardHeader className="flex gap-3 justify-between">
-        <Title>{title}</Title>
+        <h1 className="text-lg tracking-tight font-semibold">{title}</h1>
         {actions && <div className="flex gap-2 -my-1">{actions}</div>}
       </CardHeader>
       <Divider />
@@ -207,17 +202,23 @@ function MessagesPanel() {
   );
 }
 
-function PoseControlPanel() {
-  const sliderProps: SliderProps = {
-    color: "foreground",
-    showSteps: true,
-    step: 10,
-    defaultValue: 0,
-    minValue: -100,
-    maxValue: 100,
-    getValue: (value) => `${value}%`,
-  };
+function PoseSlider({ label, icons }: { label: string; icons: React.ReactNode[] }) {
+  return (
+    <Slider
+      color="foreground"
+      showSteps
+      step={10}
+      defaultValue={0}
+      minValue={-100}
+      maxValue={100}
+      getValue={(value) => `${value}%`}
+      label={label}
+      endContent={<span className="inline-flex gap-1">{icons}</span>}
+    />
+  );
+}
 
+function PoseControlPanel() {
   return (
     <Panel
       title="Pose control"
@@ -270,36 +271,9 @@ function PoseControlPanel() {
         </Tab>
         <Tab key="position" title="Positiion">
           <div className="grid gap-4">
-            <Slider
-              {...sliderProps}
-              label="Down/Up"
-              endContent={
-                <span className="inline-flex gap-1">
-                  <ArrowLongDownIcon className="w-4" />
-                  <ArrowLongUpIcon className="w-4" />
-                </span>
-              }
-            />
-            <Slider
-              {...sliderProps}
-              label="Left/Right"
-              endContent={
-                <span className="inline-flex gap-1">
-                  <ArrowUpRightIcon className="w-4" />
-                  <ArrowDownLeftIcon className="w-4" />
-                </span>
-              }
-            />
-            <Slider
-              {...sliderProps}
-              label="Backward/Forward"
-              endContent={
-                <span className="inline-flex gap-1">
-                  <ArrowLongLeftIcon className="w-4" />
-                  <ArrowLongRightIcon className="w-4" />
-                </span>
-              }
-            />
+            <PoseSlider label="Down/Up" icons={[<ArrowLongDownIcon className="w-4" />, <ArrowLongUpIcon className="w-4" />]} />
+            <PoseSlider label="Left/Right" icons={[<ArrowDownLeftIcon className="w-4" />, <ArrowUpRightIcon className="w-4" />]} />
+            <PoseSlider label="Backward/Forward" icons={[<ArrowLongLeftIcon className="w-4" />, <ArrowLongRightIcon className="w-4" />]} />
             <Button variant="solid" size="sm">
               Apply
             </Button>
@@ -307,36 +281,12 @@ function PoseControlPanel() {
         </Tab>
         <Tab key="rotation" title="Rotation">
           <div className="grid gap-4">
-            <Slider
-              {...sliderProps}
+            <PoseSlider
               label="Tilt down/up"
-              endContent={
-                <span className="inline-flex gap-1">
-                  <ArrowTurnRightDownIcon className="w-4" />
-                  <ArrowTurnRightUpIcon className="w-4" />
-                </span>
-              }
+              icons={[<ArrowTurnRightDownIcon className="w-4" />, <ArrowTurnRightUpIcon className="w-4" />]}
             />
-            <Slider
-              {...sliderProps}
-              label="Lean left/right"
-              endContent={
-                <span className="inline-flex gap-1">
-                  <ArrowUturnDownIcon className="w-4" />
-                  <ArrowUturnUpIcon className="w-4" />
-                </span>
-              }
-            />
-            <Slider
-              {...sliderProps}
-              label="Turn left/right"
-              endContent={
-                <span className="inline-flex gap-1">
-                  <ArrowUturnLeftIcon className="w-4" />
-                  <ArrowUturnRightIcon className="w-4" />
-                </span>
-              }
-            />
+            <PoseSlider label="Lean left/right" icons={[<ArrowUturnDownIcon className="w-4" />, <ArrowUturnUpIcon className="w-4" />]} />
+            <PoseSlider label="Turn left/right" icons={[<ArrowUturnLeftIcon className="w-4" />, <ArrowUturnRightIcon className="w-4" />]} />
             <Button variant="solid" size="sm">
               Apply
             </Button>
