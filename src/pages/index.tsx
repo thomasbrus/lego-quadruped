@@ -1,5 +1,6 @@
-import { Scene } from "@/components/scene";
 import DefaultLayout from "@/layouts/default";
+import { Grid, OrbitControls } from "@react-three/drei";
+import * as THREE from "three";
 import {
   Battery0Icon,
   Battery50Icon,
@@ -28,6 +29,7 @@ import {
   Dropdown,
   DropdownItem,
   DropdownMenu,
+  DropdownSection,
   DropdownTrigger,
   NumberInput,
   Slider,
@@ -40,7 +42,9 @@ import {
   TableRow,
   Tabs,
 } from "@heroui/react";
+import { Canvas, useThree } from "@react-three/fiber";
 import clsx from "clsx";
+import { useRef } from "react";
 
 function Column({ children, className }: { className?: string; children: React.ReactNode }) {
   return <aside className={clsx("grow flex flex-col px-px bg-neutral-900", className)}>{children}</aside>;
@@ -56,35 +60,6 @@ function Panel({ title, children, actions }: { title: string; children: React.Re
       <Divider />
       <CardBody>{children}</CardBody>
     </Card>
-  );
-}
-
-function ViewportDropdown() {
-  const viewports = [
-    { name: "Reset", shortcut: "0" },
-    { name: "Front", shortcut: "1" },
-    { name: "Back", shortcut: "2" },
-    { name: "Left", shortcut: "3" },
-    { name: "Right", shortcut: "4" },
-    { name: "Top", shortcut: "5" },
-    { name: "Bottom", shortcut: "6" },
-  ];
-
-  return (
-    <Dropdown placement="bottom">
-      <DropdownTrigger>
-        <Button variant="bordered" isIconOnly>
-          <CubeIcon className="w-6" />
-        </Button>
-      </DropdownTrigger>
-      <DropdownMenu>
-        {viewports.map((viewport) => (
-          <DropdownItem key={viewport.name.toLowerCase()} shortcut={viewport.shortcut}>
-            {viewport.name}
-          </DropdownItem>
-        ))}
-      </DropdownMenu>
-    </Dropdown>
   );
 }
 
@@ -218,6 +193,74 @@ function MessagesPanel() {
         </Tab>
       </Tabs>
     </Panel>
+  );
+}
+
+function CameraWithLight() {
+  const lightRef = useRef<THREE.DirectionalLight>();
+
+  const { camera } = useThree();
+
+  function handleChange() {
+    const light = lightRef.current;
+
+    if (!light) return;
+
+    light.position.set(camera.position.x, camera.position.y, camera.position.z);
+  }
+
+  return (
+    <>
+      <directionalLight ref={lightRef} position={camera.position} intensity={2} />
+      <OrbitControls onChange={handleChange} enablePan={false} minDistance={2} maxDistance={20} />
+    </>
+  );
+}
+
+function CanvasPanel() {
+  return (
+    <main className="absolute inset-0">
+      <Canvas camera={{ position: new THREE.Vector3(2, 3, 4) }}>
+        <mesh>
+          <boxGeometry args={[1, 1, 1]} />
+          <meshStandardMaterial color="hsl(0, 100%, 50%)" />
+        </mesh>
+        <Grid cellColor="white" args={[10, 10]} infiniteGrid fadeDistance={20} position={[0, -0.5, 0]} />
+        <ambientLight intensity={0.4} />
+        <CameraWithLight />
+      </Canvas>
+    </main>
+  );
+}
+
+function ViewportDropdown({ className }: { className?: string }) {
+  const viewports = [
+    { name: "Reset", shortcut: "0" },
+    { name: "Front", shortcut: "1" },
+    { name: "Back", shortcut: "2" },
+    { name: "Left", shortcut: "3" },
+    { name: "Right", shortcut: "4" },
+    { name: "Top", shortcut: "5" },
+    { name: "Bottom", shortcut: "6" },
+  ];
+
+  return (
+    <Dropdown placement="bottom">
+      <DropdownTrigger>
+        <Button variant="bordered" isIconOnly className={className}>
+          <CubeIcon className="w-6" />
+        </Button>
+      </DropdownTrigger>
+      <DropdownMenu>
+        <DropdownSection showDivider title="Viewport">
+          {viewports.map((viewport) => (
+            <DropdownItem key={viewport.name.toLowerCase()} shortcut={viewport.shortcut}>
+              {viewport.name}
+            </DropdownItem>
+          ))}
+        </DropdownSection>
+      </DropdownMenu>
+    </Dropdown>
   );
 }
 
@@ -388,12 +431,8 @@ export default function IndexPage() {
           <MessagesPanel />
         </Column>
         <Column className="grow shrink relative">
-          <header className="flex gap-2 justify-end p-3">
-            <ViewportDropdown />
-          </header>
-          <main className="absolute inset-0">
-            <Scene />
-          </main>
+          <ViewportDropdown className="absolute top-3 right-3" />
+          <CanvasPanel />
         </Column>
         <Column className="max-w-md shrink-0">
           <PoseControlPanel />
