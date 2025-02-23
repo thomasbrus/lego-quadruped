@@ -42,9 +42,12 @@ import {
   TableRow,
   Tabs,
 } from "@heroui/react";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas, useLoader, useThree } from "@react-three/fiber";
 import clsx from "clsx";
 import { useRef } from "react";
+import { LDrawLoader } from "three/addons/loaders/LDrawLoader.js";
+import { LDrawUtils } from "three/addons/utils/LDrawUtils.js";
+import { LDrawConditionalLineMaterial } from "three/addons/materials/LDrawConditionalLineMaterial.js";
 
 function Column({ children, className }: { className?: string; children: React.ReactNode }) {
   return <aside className={clsx("grow flex flex-col px-px bg-neutral-900", className)}>{children}</aside>;
@@ -212,20 +215,44 @@ function CameraWithLight() {
   return (
     <>
       <directionalLight ref={lightRef} position={camera.position} intensity={2} />
-      <OrbitControls onChange={handleChange} enablePan={false} minDistance={2} maxDistance={20} />
+      <OrbitControls onChange={handleChange} enablePan={false} minDistance={2} maxDistance={2000} />
     </>
   );
 }
 
+function applyMaterial(object: THREE.Mesh) {
+  console.log(object.material);
+  // @ts-expect-error
+  object.material = new THREE.MeshPhysicalMaterial({ color: object.material.color, roughness: 0.4, metalness: 0.9 });
+  object.material.needsUpdate = true;
+}
+
+function applyMaterials(group: THREE.Group) {
+  group.traverse((object) => object instanceof THREE.Mesh && object.isMesh && applyMaterial(object));
+  return group;
+}
+
+function loadModel(url: string) {
+  const loader = new LDrawLoader();
+  loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
+  const group = useLoader(loader, url);
+  // return applyMaterials(LDrawUtils.mergeObject(group));
+
+  return group;
+}
+
 function CanvasPanel() {
+  const model = loadModel("models/quadruped.mpd");
+
   return (
     <main className="absolute inset-0">
-      <Canvas camera={{ position: new THREE.Vector3(2, 3, 4) }}>
+      <Canvas camera={{ position: new THREE.Vector3(200, 300, 400) }}>
+        <Grid cellColor="white" args={[10, 10]} infiniteGrid fadeDistance={20} position={[0, -0.5, 0]} />
         <mesh>
           <boxGeometry args={[1, 1, 1]} />
           <meshStandardMaterial color="hsl(0, 100%, 50%)" />
         </mesh>
-        <Grid cellColor="white" args={[10, 10]} infiniteGrid fadeDistance={20} position={[0, -0.5, 0]} />
+        <primitive object={model} />;
         <ambientLight intensity={0.4} />
         <CameraWithLight />
       </Canvas>

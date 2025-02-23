@@ -1,7 +1,7 @@
-0 FILE parallel_legs3.io
+0 FILE quadruped.io
 0 Untitled Model
-0 Name:  parallel_legs3
-0 Author:  
+0 Name:  quadruped
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  745
@@ -17,7 +17,7 @@
 0 FILE Leg
 0 Leg
 0 Name:  Leg
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  105
@@ -35,7 +35,7 @@
 0 FILE Panel Top
 0 Panel Top
 0 Name:  Panel Top
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  17
@@ -60,7 +60,7 @@
 0 FILE Panel Bottom
 0 Panel Bottom
 0 Name:  Panel Bottom
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  24
@@ -92,7 +92,7 @@
 0 FILE Leg gear
 0 Leg gear
 0 Name:  Leg gear
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  2
@@ -102,7 +102,7 @@
 0 FILE Leg Upper
 0 Leg Upper
 0 Name:  Leg Upper
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  11
@@ -121,7 +121,7 @@
 0 FILE Leg Lower
 0 Leg Lower
 0 Name:  Leg Lower
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  7
@@ -136,7 +136,7 @@
 0 FILE Leg Connector
 0 Leg Connector
 0 Name:  Leg Connector
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  2
@@ -146,7 +146,7 @@
 0 FILE Frame + Motors
 0 Frame + Motors
 0 Name:  Frame + Motors
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  22
@@ -176,7 +176,7 @@
 0 FILE Front
 0 Front
 0 Name:  Front
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  126
@@ -308,7 +308,7 @@
 0 FILE Hip Gear
 0 Hip Gear
 0 Name:  Hip Gear
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  2
@@ -318,7 +318,7 @@
 0 FILE Center
 0 Center
 0 Name:  Center
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  17
@@ -343,7 +343,7 @@
 0 FILE Cover
 0 Cover
 0 Name:  Cover
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  56
@@ -358,7 +358,7 @@
 0 FILE Cover Side
 0 Cover Side
 0 Name:  Cover Side
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  13
@@ -379,7 +379,7 @@
 0 FILE Cover Main
 0 Cover Main
 0 Name:  Cover Main
-0 Author:  
+0 Author:
 0 CustomBrick
 0 FlexibleBrickControlPointUnitLength -1
 0 NumOfBricks:  26
