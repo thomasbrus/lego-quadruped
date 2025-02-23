@@ -12,12 +12,14 @@ import {
   DropdownItem,
   DropdownMenu,
   DropdownTrigger,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableColumn,
   TableHeader,
   TableRow,
+  Tabs,
 } from "@heroui/react";
 import clsx from "clsx";
 
@@ -34,7 +36,7 @@ function Panel({ title, children, actions }: { title: string; children: React.Re
     <Card>
       <CardHeader className="flex gap-3 justify-between">
         <Title>{title}</Title>
-        {actions && <div className="flex gap-2">{actions}</div>}
+        {actions && <div className="flex gap-2 -my-1">{actions}</div>}
       </CardHeader>
       <Divider />
       <CardBody>{children}</CardBody>
@@ -83,8 +85,8 @@ function HubsPanel() {
     <Panel
       title="Hubs"
       actions={
-        <Button variant="solid" size="sm" color="primary">
-          Connect
+        <Button variant="faded" size="sm" color="danger">
+          Shutdown
         </Button>
       }
     >
@@ -122,6 +124,65 @@ function HubsPanel() {
   );
 }
 
+function PoseControlPanel() {
+  return (
+    <Panel
+      title="Pose control"
+      actions={
+        <Button variant="faded" size="sm">
+          Reset
+        </Button>
+      }
+    >
+      <Tabs>
+        <Tab key="presets" title="Presets">
+          <div className="grid grid-cols-4 gap-4">
+            <Button variant="solid" size="sm">
+              Up
+            </Button>
+            <Button variant="solid" size="sm">
+              Down
+            </Button>
+            <Button variant="solid" size="sm">
+              Tilt up
+            </Button>
+            <Button variant="solid" size="sm">
+              Tilt down
+            </Button>
+            <Button variant="solid" size="sm">
+              Lean left
+            </Button>
+            <Button variant="solid" size="sm">
+              Lean right
+            </Button>
+            <Button variant="solid" size="sm">
+              Turn left
+            </Button>
+            <Button variant="solid" size="sm">
+              Turn right
+            </Button>
+            <Button variant="solid" size="sm">
+              Left
+            </Button>
+            <Button variant="solid" size="sm">
+              Right
+            </Button>
+            <Button variant="solid" size="sm">
+              Forward
+            </Button>
+            <Button variant="solid" size="sm">
+              Backward
+            </Button>
+          </div>
+        </Tab>
+        <Tab key="custom" title="Custom">
+          ...
+        </Tab>
+      </Tabs>
+    </Panel>
+  );
+}
+
 export default function IndexPage() {
   return (
     <DefaultLayout>
@@ -150,7 +211,7 @@ export default function IndexPage() {
           </header>
         </Column>
         <Column className="max-w-md shrink-0">
-          <Panel title="Pose control">...</Panel>
+          <PoseControlPanel />
           <Panel title="Motion control">...</Panel>
         </Column>
       </div>
