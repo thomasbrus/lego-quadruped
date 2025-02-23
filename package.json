@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@heroicons/react": "^2.2.0",
     "@heroui/react": "^2.7.2",
     "@react-aria/visually-hidden": "3.8.19",
     "@react-three/drei": "^10.0.0",
