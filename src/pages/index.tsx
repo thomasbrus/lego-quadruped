@@ -45,9 +45,7 @@ import {
 import { Canvas, useLoader, useThree } from "@react-three/fiber";
 import clsx from "clsx";
 import { useRef } from "react";
-import { LDrawLoader } from "three/addons/loaders/LDrawLoader.js";
-import { LDrawUtils } from "three/addons/utils/LDrawUtils.js";
-import { LDrawConditionalLineMaterial } from "three/addons/materials/LDrawConditionalLineMaterial.js";
+import { GLTFLoader } from "three/examples/jsm/Addons.js";
 
 function Column({ children, className }: { className?: string; children: React.ReactNode }) {
   return <aside className={clsx("grow flex flex-col px-px bg-neutral-900", className)}>{children}</aside>;
@@ -209,51 +207,49 @@ function CameraWithLight() {
 
     if (!light) return;
 
-    light.position.set(camera.position.x, camera.position.y, camera.position.z);
+    const position = pointLightPosition(camera);
+    light.position.set(position.x, position.y, position.z);
+  }
+
+  function pointLightPosition(camera: THREE.Camera, distance = 10) {
+    const x = camera.position.x + distance * Math.sin(camera.rotation.y);
+    const z = camera.position.z + distance * Math.cos(camera.rotation.y);
+    return new THREE.Vector3(x, distance / 2, z);
   }
 
   return (
     <>
-      <directionalLight ref={lightRef} position={camera.position} intensity={2} />
-      <OrbitControls onChange={handleChange} enablePan={false} minDistance={2} maxDistance={2000} />
+      <pointLight ref={lightRef} position={pointLightPosition(camera)} intensity={500} />
+      <OrbitControls onChange={handleChange} enablePan={false} minDistance={5} maxDistance={18} />
     </>
   );
 }
 
-function applyMaterial(object: THREE.Mesh) {
-  console.log(object.material);
-  // @ts-expect-error
-  object.material = new THREE.MeshPhysicalMaterial({ color: object.material.color, roughness: 0.4, metalness: 0.9 });
-  object.material.needsUpdate = true;
-}
-
-function applyMaterials(group: THREE.Group) {
-  group.traverse((object) => object instanceof THREE.Mesh && object.isMesh && applyMaterial(object));
-  return group;
-}
-
 function loadModel(url: string) {
-  const loader = new LDrawLoader();
-  loader.setConditionalLineMaterial(LDrawConditionalLineMaterial);
-  const group = useLoader(loader, url);
-  // return applyMaterials(LDrawUtils.mergeObject(group));
-
-  return group;
+  return useLoader(GLTFLoader, url);
 }
 
 function CanvasPanel() {
-  const model = loadModel("models/quadruped.mpd");
+  const scaleFactor = 0.01;
+  const model = loadModel("models/quadruped.gltf");
+
+  // Find out the model's bounding box and center it
+  const box = new THREE.Box3().setFromObject(model.scene);
+  const center = box.getCenter(new THREE.Vector3());
+  model.scene.position.sub(center);
+  const gridPosition = new THREE.Vector3(0, box.min.y * scaleFactor, 0);
+  const initialCameraPosition = new THREE.Vector3(-5, 7, -4);
 
   return (
     <main className="absolute inset-0">
-      <Canvas camera={{ position: new THREE.Vector3(200, 300, 400) }}>
-        <Grid cellColor="white" args={[10, 10]} infiniteGrid fadeDistance={20} position={[0, -0.5, 0]} />
-        <mesh>
-          <boxGeometry args={[1, 1, 1]} />
-          <meshStandardMaterial color="hsl(0, 100%, 50%)" />
-        </mesh>
-        <primitive object={model} />;
-        <ambientLight intensity={0.4} />
+      <Canvas camera={{ position: initialCameraPosition }}>
+        <Grid cellColor="white" args={[10, 10]} infiniteGrid fadeDistance={20} position={gridPosition} />
+        <group scale={[scaleFactor, scaleFactor, scaleFactor]}>
+          <primitive object={model.scene} />
+        </group>
+        <ambientLight intensity={1} />
+        <spotLight position={initialCameraPosition} penumbra={1} intensity={10} />
+        <hemisphereLight color={"black"} groundColor={"white"} intensity={4} />
         <CameraWithLight />
       </Canvas>
     </main>
