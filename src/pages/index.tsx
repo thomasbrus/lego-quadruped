@@ -219,7 +219,7 @@ function CameraWithLight() {
 
   return (
     <>
-      <pointLight ref={lightRef} position={pointLightPosition(camera)} intensity={500} />
+      <pointLight ref={lightRef} position={pointLightPosition(camera)} intensity={250} />
       <OrbitControls onChange={handleChange} enablePan={false} minDistance={5} maxDistance={18} />
     </>
   );
@@ -227,6 +227,29 @@ function CameraWithLight() {
 
 function loadModel(url: string) {
   return useLoader(GLTFLoader, url);
+}
+
+function applyMaterial(object: THREE.Mesh) {
+  object.material = new THREE.MeshPhysicalMaterial({
+    // @ts-expect-error
+    color: object.material.color,
+    metalness: 0,
+    roughness: 0.15,
+    clearcoat: 0.5,
+    clearcoatRoughness: 0.1,
+    reflectivity: 0.5,
+    ior: 1.52,
+    transmission: 0,
+    thickness: 1,
+    side: THREE.DoubleSide,
+  });
+
+  object.material.needsUpdate = true;
+}
+
+function applyMaterials(group: THREE.Group) {
+  group.traverse((object) => object instanceof THREE.Mesh && object.isMesh && applyMaterial(object));
+  return group;
 }
 
 function CanvasPanel() {
@@ -240,6 +263,9 @@ function CanvasPanel() {
   const gridPosition = new THREE.Vector3(0, box.min.y * scaleFactor, 0);
   const initialCameraPosition = new THREE.Vector3(-5, 7, -4);
 
+  // Apply a nice soft material to the model
+  applyMaterials(model.scene);
+
   return (
     <main className="absolute inset-0">
       <Canvas camera={{ position: initialCameraPosition }}>
@@ -247,9 +273,9 @@ function CanvasPanel() {
         <group scale={[scaleFactor, scaleFactor, scaleFactor]}>
           <primitive object={model.scene} />
         </group>
-        <ambientLight intensity={1} />
-        <spotLight position={initialCameraPosition} penumbra={1} intensity={10} />
-        <hemisphereLight color={"black"} groundColor={"white"} intensity={4} />
+        <ambientLight intensity={0.8} />
+        <spotLight position={initialCameraPosition} penumbra={1} intensity={25} />
+        <hemisphereLight color={"black"} groundColor={"white"} intensity={3} />
         <CameraWithLight />
       </Canvas>
     </main>
