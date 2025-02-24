@@ -219,7 +219,7 @@ function CameraWithLight() {
 
   return (
     <>
-      <pointLight ref={lightRef} position={pointLightPosition(camera)} intensity={250} />
+      <pointLight ref={lightRef} position={pointLightPosition(camera)} intensity={50} />
       <OrbitControls onChange={handleChange} enablePan={false} minDistance={5} maxDistance={18} />
     </>
   );
@@ -261,21 +261,23 @@ function CanvasPanel() {
   const center = box.getCenter(new THREE.Vector3());
   model.scene.position.sub(center);
   const gridPosition = new THREE.Vector3(0, box.min.y * scaleFactor, 0);
-  const initialCameraPosition = new THREE.Vector3(-5, 7, -4);
+  const initialCameraPosition = new THREE.Vector3(-7, 4, -6);
 
   // Apply a nice soft material to the model
   applyMaterials(model.scene);
 
+  console.log(model.scene);
+
   return (
     <main className="absolute inset-0">
       <Canvas camera={{ position: initialCameraPosition }}>
-        <Grid cellColor="white" args={[10, 10]} infiniteGrid fadeDistance={20} position={gridPosition} />
+        <Grid cellColor="white" sectionColor="black" args={[10, 10]} infiniteGrid fadeDistance={20} position={gridPosition} />
         <group scale={[scaleFactor, scaleFactor, scaleFactor]}>
           <primitive object={model.scene} />
         </group>
         <ambientLight intensity={0.8} />
         <spotLight position={initialCameraPosition} penumbra={1} intensity={25} />
-        <hemisphereLight color={"black"} groundColor={"white"} intensity={3} />
+        <hemisphereLight color={"black"} groundColor={"white"} intensity={2.5} />
         <CameraWithLight />
       </Canvas>
     </main>
