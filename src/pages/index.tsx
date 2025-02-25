@@ -1,6 +1,5 @@
 import DefaultLayout from "@/layouts/default";
 import { Grid, OrbitControls, Stage } from "@react-three/drei";
-import * as THREE from "three";
 import {
   Battery0Icon,
   Battery50Icon,
@@ -45,6 +44,7 @@ import {
 } from "@heroui/react";
 import { Canvas } from "@react-three/fiber";
 import clsx from "clsx";
+import { degToRad } from "three/src/math/MathUtils.js";
 
 function Column({ children, className }: { className?: string; children: React.ReactNode }) {
   return <aside className={clsx("grow flex flex-col px-px bg-neutral-900", className)}>{children}</aside>;
@@ -196,19 +196,24 @@ function MessagesPanel() {
   );
 }
 
-function Bone({
-  length = 1,
-  radius = 0.2,
-  position = [0, 0, 0],
-  rotation = [0, 0, 0],
-  children,
-}: {
+type BoneType = "fixed" | "revolute" | "gear";
+
+type BoneProps = {
   length?: number;
   radius?: number;
   position?: [number, number, number];
   rotation?: [number, number, number];
+  type?: BoneType;
   children?: React.ReactNode;
-}) {
+};
+
+function boneColor(type: BoneType) {
+  return { fixed: commonColors.zinc[500], revolute: commonColors.green[500], gear: commonColors.blue[500] }[type];
+}
+
+const BONE_RADIUS = 0.6;
+
+function Bone({ length = 1, radius = BONE_RADIUS, position = [0, 0, 0], rotation = [0, 0, 0], type = "fixed", children }: BoneProps) {
   return (
     <group position={position} rotation={rotation}>
       <mesh castShadow position-y={length / 2}>
@@ -216,14 +221,14 @@ function Bone({
         <meshPhysicalMaterial color="white" />
       </mesh>
       <group position-y={length}>
-        <Joint radius={radius} color={children ? commonColors.green[500] : commonColors.blue[500]} />
+        <Joint radius={radius} color={boneColor(type)} />
         {children}
       </group>
     </group>
   );
 }
 
-function Joint({ radius = 0.2, color = commonColors.blue[500] }: { radius?: number; color?: string }) {
+function Joint({ radius = BONE_RADIUS, color = commonColors.blue[500] }: { radius?: number; color?: string }) {
   return (
     <mesh castShadow>
       <sphereGeometry args={[radius, 32, 32]} />
@@ -232,23 +237,83 @@ function Joint({ radius = 0.2, color = commonColors.blue[500] }: { radius?: numb
   );
 }
 
+function Bone1(props: BoneProps) {
+  return (
+    <Bone length={13} {...props}>
+      <Bone2 rotation={[degToRad(90), 0, 0]}></Bone2>
+      <Bone2 rotation={[degToRad(-90), 0, 0]}></Bone2>
+    </Bone>
+  );
+}
+
+function Bone2(props: BoneProps) {
+  return (
+    <Bone length={13} {...props} type="gear">
+      <Bone3 rotation={[0, 0, degToRad(-90)]} />
+    </Bone>
+  );
+}
+
+function Bone3(props: BoneProps) {
+  return (
+    <Bone length={6} {...props}>
+      <Bone4 rotation={[0, 0, degToRad(90)]} />
+      <Bone4 rotation={[0, degToRad(180), degToRad(90)]} />
+    </Bone>
+  );
+}
+
+function Bone4(props: BoneProps) {
+  return (
+    <Bone length={2} {...props} type="gear">
+      <Bone5 rotation={[0, 0, 0]} />
+    </Bone>
+  );
+}
+
+function Bone5(props: BoneProps) {
+  return (
+    <Bone length={4} {...props} type="revolute">
+      <Bone6 rotation={[0, 0, degToRad(-130)]} />
+    </Bone>
+  );
+}
+
+function Bone6(props: BoneProps) {
+  return (
+    <Bone length={5} {...props}>
+      <Bone7 rotation={[0, 0, degToRad(-45)]} />
+    </Bone>
+  );
+}
+
+function Bone7(props: BoneProps) {
+  const base = 2;
+  const length = Math.sqrt(base ** 2 + base ** 2);
+
+  return <Bone length={length} {...props} />;
+}
+
 function CanvasPanel({ className }: { className?: string }) {
   return (
     <main className={className}>
-      <Canvas camera={{ position: [3, 3, 3] }}>
+      <Canvas camera={{ position: [40, 25, 30] }}>
         <Stage adjustCamera={false} center={{ disable: true }}>
-          <Joint radius={0.25} color={commonColors.zinc[500]} />
-          <Bone length={3} rotation={[0, 0, THREE.MathUtils.degToRad(-90)]}>
-            <Bone length={3} rotation={[THREE.MathUtils.degToRad(90), 0, 0]} />
-            <Bone length={3} rotation={[THREE.MathUtils.degToRad(-90), 0, 0]} />
-          </Bone>
-          <Bone length={3} rotation={[0, 0, THREE.MathUtils.degToRad(90)]}>
-            <Bone length={3} rotation={[THREE.MathUtils.degToRad(90), 0, 0]} />
-            <Bone length={3} rotation={[THREE.MathUtils.degToRad(-90), 0, 0]} />
-          </Bone>
+          <Joint radius={BONE_RADIUS * 1.2} color={commonColors.zinc[500]} />
+          <Bone1 rotation={[0, 0, degToRad(-90)]} />
+          <Bone1 rotation={[0, degToRad(-180), degToRad(-90)]} />
         </Stage>
-        <OrbitControls minDistance={1} maxDistance={20} dampingFactor={0.25} />
-        <Grid cellColor="white" sectionColor="black" args={[10, 10]} infiniteGrid fadeDistance={20} />
+        <OrbitControls minDistance={5} maxDistance={60} dampingFactor={0.25} />
+        <Grid
+          cellColor="white"
+          cellSize={1}
+          sectionSize={5}
+          sectionColor="black"
+          infiniteGrid
+          fadeStrength={2}
+          fadeDistance={120}
+          position-y={-10}
+        />
       </Canvas>
     </main>
   );
