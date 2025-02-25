@@ -1,5 +1,5 @@
 import DefaultLayout from "@/layouts/default";
-import { Grid, OrbitControls } from "@react-three/drei";
+import { Center, Grid, OrbitControls } from "@react-three/drei";
 import * as THREE from "three";
 import {
   Battery0Icon,
@@ -219,7 +219,7 @@ function CameraWithLight() {
 
   return (
     <>
-      <pointLight ref={lightRef} position={pointLightPosition(camera)} intensity={50} />
+      <pointLight ref={lightRef} position={pointLightPosition(camera)} intensity={200} />
       <OrbitControls onChange={handleChange} enablePan={false} minDistance={5} maxDistance={18} />
     </>
   );
@@ -229,56 +229,24 @@ function loadModel(url: string) {
   return useLoader(GLTFLoader, url);
 }
 
-function applyMaterial(object: THREE.Mesh) {
-  object.material = new THREE.MeshPhysicalMaterial({
-    // @ts-expect-error
-    color: object.material.color,
-    metalness: 0,
-    roughness: 0.15,
-    clearcoat: 0.5,
-    clearcoatRoughness: 0.1,
-    reflectivity: 0.5,
-    ior: 1.52,
-    transmission: 0,
-    thickness: 1,
-    side: THREE.DoubleSide,
-  });
-
-  object.material.needsUpdate = true;
-}
-
-function applyMaterials(group: THREE.Group) {
-  group.traverse((object) => object instanceof THREE.Mesh && object.isMesh && applyMaterial(object));
-  return group;
-}
-
 function CanvasPanel() {
   const scaleFactor = 0.01;
   const model = loadModel("models/quadruped.gltf");
-
-  // Find out the model's bounding box and center it
-  const box = new THREE.Box3().setFromObject(model.scene);
-  const center = box.getCenter(new THREE.Vector3());
-  model.scene.position.sub(center);
-  const gridPosition = new THREE.Vector3(0, box.min.y * scaleFactor, 0);
   const initialCameraPosition = new THREE.Vector3(-7, 4, -6);
-
-  // Apply a nice soft material to the model
-  applyMaterials(model.scene);
-
-  console.log(model.scene);
 
   return (
     <main className="absolute inset-0">
       <Canvas camera={{ position: initialCameraPosition }}>
-        <Grid cellColor="white" sectionColor="black" args={[10, 10]} infiniteGrid fadeDistance={20} position={gridPosition} />
-        <group scale={[scaleFactor, scaleFactor, scaleFactor]}>
-          <primitive object={model.scene} />
-        </group>
+        <Center top>
+          <group scale={[scaleFactor, scaleFactor, scaleFactor]}>
+            <primitive object={model.scene} />
+          </group>
+        </Center>
+        <Grid cellColor="white" sectionColor="black" args={[10, 10]} infiniteGrid fadeDistance={20} />
+        <CameraWithLight />
         <ambientLight intensity={0.8} />
         <spotLight position={initialCameraPosition} penumbra={1} intensity={25} />
-        <hemisphereLight color={"black"} groundColor={"white"} intensity={2.5} />
-        <CameraWithLight />
+        <hemisphereLight color="black" groundColor="white" intensity={2.5} />
       </Canvas>
     </main>
   );
@@ -476,7 +444,7 @@ export default function IndexPage() {
   return (
     <DefaultLayout>
       <div className="flex h-full divide-x divide-neutral-700">
-        <Column className="max-w-md shrink-0">
+        <Column className="max-w-md shrink-0 hidden">
           <HubsPanel />
           <Divider />
           <MessagesPanel />
@@ -485,7 +453,7 @@ export default function IndexPage() {
           <ViewportDropdown className="absolute top-3 right-3" />
           <CanvasPanel />
         </Column>
-        <Column className="max-w-md shrink-0">
+        <Column className="max-w-md shrink-0 hidden">
           <PoseControlPanel />
           <Divider />
           <MotorsPanel />
