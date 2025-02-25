@@ -1,5 +1,5 @@
 import DefaultLayout from "@/layouts/default";
-import { Center, Grid, OrbitControls } from "@react-three/drei";
+import { Grid, OrbitControls, Stage } from "@react-three/drei";
 import * as THREE from "three";
 import {
   Battery0Icon,
@@ -25,6 +25,7 @@ import {
   CardBody,
   CardHeader,
   Chip,
+  commonColors,
   Divider,
   Dropdown,
   DropdownItem,
@@ -42,10 +43,8 @@ import {
   TableRow,
   Tabs,
 } from "@heroui/react";
-import { Canvas, useLoader, useThree } from "@react-three/fiber";
+import { Canvas } from "@react-three/fiber";
 import clsx from "clsx";
-import { useRef } from "react";
-import { GLTFLoader } from "three/examples/jsm/Addons.js";
 
 function Column({ children, className }: { className?: string; children: React.ReactNode }) {
   return <aside className={clsx("grow flex flex-col px-px bg-neutral-900", className)}>{children}</aside>;
@@ -197,56 +196,59 @@ function MessagesPanel() {
   );
 }
 
-function CameraWithLight() {
-  const lightRef = useRef<THREE.DirectionalLight>();
-
-  const { camera } = useThree();
-
-  function handleChange() {
-    const light = lightRef.current;
-
-    if (!light) return;
-
-    const position = pointLightPosition(camera);
-    light.position.set(position.x, position.y, position.z);
-  }
-
-  function pointLightPosition(camera: THREE.Camera, distance = 10) {
-    const x = camera.position.x + distance * Math.sin(camera.rotation.y);
-    const z = camera.position.z + distance * Math.cos(camera.rotation.y);
-    return new THREE.Vector3(x, distance / 2, z);
-  }
-
+function Bone({
+  length = 1,
+  radius = 0.2,
+  position = [0, 0, 0],
+  rotation = [0, 0, 0],
+  children,
+}: {
+  length?: number;
+  radius?: number;
+  position?: [number, number, number];
+  rotation?: [number, number, number];
+  children?: React.ReactNode;
+}) {
   return (
-    <>
-      <pointLight ref={lightRef} position={pointLightPosition(camera)} intensity={200} />
-      <OrbitControls onChange={handleChange} enablePan={false} minDistance={5} maxDistance={18} />
-    </>
+    <group position={position} rotation={rotation}>
+      <mesh castShadow position-y={length / 2}>
+        <cylinderGeometry args={[radius / 6, radius * (2 / 3), length, 32]} />
+        <meshPhysicalMaterial color="white" />
+      </mesh>
+      <group position-y={length}>
+        <Joint radius={radius} color={children ? commonColors.green[500] : commonColors.blue[500]} />
+        {children}
+      </group>
+    </group>
   );
 }
 
-function loadModel(url: string) {
-  return useLoader(GLTFLoader, url);
+function Joint({ radius = 0.2, color = commonColors.blue[500] }: { radius?: number; color?: string }) {
+  return (
+    <mesh castShadow>
+      <sphereGeometry args={[radius, 32, 32]} />
+      <meshStandardMaterial color={color} />
+    </mesh>
+  );
 }
 
-function CanvasPanel() {
-  const scaleFactor = 0.01;
-  const model = loadModel("models/quadruped.gltf");
-  const initialCameraPosition = new THREE.Vector3(-7, 4, -6);
-
+function CanvasPanel({ className }: { className?: string }) {
   return (
-    <main className="absolute inset-0">
-      <Canvas camera={{ position: initialCameraPosition }}>
-        <Center top>
-          <group scale={[scaleFactor, scaleFactor, scaleFactor]}>
-            <primitive object={model.scene} />
-          </group>
-        </Center>
+    <main className={className}>
+      <Canvas camera={{ position: [3, 3, 3] }}>
+        <Stage adjustCamera={false} center={{ disable: true }}>
+          <Joint radius={0.25} color={commonColors.zinc[500]} />
+          <Bone length={3} rotation={[0, 0, THREE.MathUtils.degToRad(-90)]}>
+            <Bone length={3} rotation={[THREE.MathUtils.degToRad(90), 0, 0]} />
+            <Bone length={3} rotation={[THREE.MathUtils.degToRad(-90), 0, 0]} />
+          </Bone>
+          <Bone length={3} rotation={[0, 0, THREE.MathUtils.degToRad(90)]}>
+            <Bone length={3} rotation={[THREE.MathUtils.degToRad(90), 0, 0]} />
+            <Bone length={3} rotation={[THREE.MathUtils.degToRad(-90), 0, 0]} />
+          </Bone>
+        </Stage>
+        <OrbitControls minDistance={1} maxDistance={20} dampingFactor={0.25} />
         <Grid cellColor="white" sectionColor="black" args={[10, 10]} infiniteGrid fadeDistance={20} />
-        <CameraWithLight />
-        <ambientLight intensity={0.8} />
-        <spotLight position={initialCameraPosition} penumbra={1} intensity={25} />
-        <hemisphereLight color="black" groundColor="white" intensity={2.5} />
       </Canvas>
     </main>
   );
@@ -444,16 +446,16 @@ export default function IndexPage() {
   return (
     <DefaultLayout>
       <div className="flex h-full divide-x divide-neutral-700">
-        <Column className="max-w-md shrink-0 hidden">
+        <Column className="max-w-md shrink-0 max-md:hidden">
           <HubsPanel />
           <Divider />
           <MessagesPanel />
         </Column>
         <Column className="grow shrink relative">
           <ViewportDropdown className="absolute top-3 right-3" />
-          <CanvasPanel />
+          <CanvasPanel className="absolute inset-0" />
         </Column>
-        <Column className="max-w-md shrink-0 hidden">
+        <Column className="max-w-md shrink-0 max-xl:hidden">
           <PoseControlPanel />
           <Divider />
           <MotorsPanel />
