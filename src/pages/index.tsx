@@ -24,7 +24,6 @@ import {
   CardBody,
   CardHeader,
   Chip,
-  commonColors,
   Divider,
   Dropdown,
   DropdownItem,
@@ -42,11 +41,10 @@ import {
   TableRow,
   Tabs,
 } from "@heroui/react";
-import { Canvas, useThree } from "@react-three/fiber";
+import { Canvas } from "@react-three/fiber";
 import clsx from "clsx";
+import { Skeleton } from "@/lib/kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
-import * as THREE from "three";
-import { useEffect } from "react";
 
 function Column({ children, className }: { className?: string; children: React.ReactNode }) {
   return <aside className={clsx("grow flex flex-col px-px bg-neutral-900", className)}>{children}</aside>;
@@ -198,244 +196,19 @@ function MessagesPanel() {
   );
 }
 
-type BoneType = "fixed" | "revolute" | "gear";
-
-type BoneProps = {
-  length?: number;
-  radius?: number;
-  position?: [number, number, number];
-  rotation?: [number, number, number];
-  type?: BoneType;
-  children?: React.ReactNode;
-};
-
-function boneColor(type: BoneType) {
-  return { fixed: commonColors.zinc[500], revolute: commonColors.green[500], gear: commonColors.blue[500] }[type];
-}
-
-const BONE_RADIUS = 0.6;
-
-function Bone({ length = 1, radius = BONE_RADIUS, position = [0, 0, 0], rotation = [0, 0, 0], type = "fixed", children }: BoneProps) {
-  return (
-    <group position={position} rotation={rotation}>
-      {(type === "revolute" || type == "gear") && (
-        <mesh>
-          <meshStandardMaterial color={commonColors.red[500]} opacity={0.5} transparent />
-        </mesh>
-      )}
-      <mesh castShadow position-y={length / 2}>
-        <cylinderGeometry args={[radius / 6, radius * (2 / 3), length, 32]} />
-        <meshPhysicalMaterial color="white" />
-      </mesh>
-      <group position-y={length}>
-        <Joint radius={radius} color={boneColor(type)} />
-        {children}
-      </group>
-    </group>
-  );
-}
-
-function Joint({ radius = BONE_RADIUS, color = commonColors.blue[500] }: { radius?: number; color?: string }) {
-  return (
-    <mesh castShadow>
-      <sphereGeometry args={[radius, 32, 32]} />
-      <meshStandardMaterial color={color} />
-    </mesh>
-  );
-}
-
-function Bone1(props: BoneProps) {
-  return (
-    <Bone length={13} {...props}>
-      <Bone2 rotation={[degToRad(90), 0, 0]}></Bone2>
-      <Bone2 rotation={[degToRad(-90), 0, 0]}></Bone2>
-    </Bone>
-  );
-}
-
-function Bone2(props: BoneProps) {
-  return (
-    <Bone length={13} {...props} type="gear">
-      <Bone3 rotation={[0, 0, degToRad(-90)]} />
-    </Bone>
-  );
-}
-
-function Bone3(props: BoneProps) {
-  return (
-    <Bone length={6} {...props}>
-      <Bone4 rotation={[0, 0, degToRad(90)]} />
-      <Bone4 rotation={[0, degToRad(180), degToRad(90)]} />
-    </Bone>
-  );
-}
-
-function Bone4(props: BoneProps) {
-  return (
-    <Bone length={2} {...props} type="gear">
-      <Bone5 rotation={[0, 0, 0]} />
-    </Bone>
-  );
-}
-
-function Bone5(props: BoneProps) {
-  return (
-    <Bone length={4} {...props} type="revolute">
-      <Bone6 rotation={[0, 0, degToRad(-130)]} />
-    </Bone>
-  );
-}
-
-function Bone6(props: BoneProps) {
-  return (
-    <Bone length={5} {...props}>
-      <Bone7 rotation={[0, 0, degToRad(-45)]} />
-    </Bone>
-  );
-}
-
-function Bone7(props: BoneProps) {
-  const base = 2;
-  const length = Math.sqrt(base ** 2 + base ** 2);
-
-  return <Bone length={length} {...props} />;
-}
-
-function SkeletonExample() {
-  const { scene } = useThree();
-
-  useEffect(() => {
-    initBones(scene);
-  }, []);
-
-  return null;
-}
-
-function createGeometry(sizing: Sizing) {
-  const geometry = new THREE.CylinderGeometry(
-    5, // radiusTop
-    5, // radiusBottom
-    sizing.height, // height
-    8, // radiusSegments
-    sizing.segmentCount * 3, // heightSegments
-    true // openEnded
-  );
-
-  const position = geometry.attributes.position;
-
-  const vertex = new THREE.Vector3();
-
-  const skinIndices = [];
-  const skinWeights = [];
-
-  for (let i = 0; i < position.count; i++) {
-    vertex.fromBufferAttribute(position, i);
-
-    const y = vertex.y + sizing.halfHeight;
-
-    const skinIndex = Math.floor(y / sizing.segmentHeight);
-    const skinWeight = (y % sizing.segmentHeight) / sizing.segmentHeight;
-
-    skinIndices.push(skinIndex, skinIndex + 1, 0, 0);
-    skinWeights.push(1 - skinWeight, skinWeight, 0, 0);
-  }
-
-  geometry.setAttribute("skinIndex", new THREE.Uint16BufferAttribute(skinIndices, 4));
-  geometry.setAttribute("skinWeight", new THREE.Float32BufferAttribute(skinWeights, 4));
-
-  return geometry;
-}
-
-type Sizing = {
-  segmentHeight: number;
-  segmentCount: number;
-  height: number;
-  halfHeight: number;
-};
-
-function createBones(sizing: Sizing) {
-  const bones = [];
-
-  let prevBone = new THREE.Bone();
-  bones.push(prevBone);
-  prevBone.position.y = -sizing.halfHeight;
-
-  for (let i = 0; i < sizing.segmentCount; i++) {
-    const bone = new THREE.Bone();
-    bone.position.y = sizing.segmentHeight;
-    bones.push(bone);
-    prevBone.add(bone);
-    prevBone = bone;
-  }
-
-  return bones;
-}
-
-function createMesh(scene: THREE.Scene, geometry: THREE.CylinderGeometry, bones: THREE.Bone[]) {
-  const material = new THREE.MeshPhongMaterial({
-    color: 0x156289,
-    emissive: 0x072534,
-    side: THREE.DoubleSide,
-    flatShading: true,
-  });
-
-  const mesh = new THREE.SkinnedMesh(geometry, material);
-  const skeleton = new THREE.Skeleton(bones);
-
-  mesh.add(bones[0]);
-  mesh.bind(skeleton);
-
-  const skeletonHelper = new THREE.SkeletonHelper(mesh);
-  // @ts-expect-error
-  skeletonHelper.material.linewidth = 2;
-  scene.add(skeletonHelper);
-
-  return mesh;
-}
-
-function initBones(scene: THREE.Scene) {
-  const segmentHeight = 8;
-  const segmentCount = 4;
-  const height = segmentHeight * segmentCount;
-  const halfHeight = height * 0.5;
-
-  const sizing = {
-    segmentHeight: segmentHeight,
-    segmentCount: segmentCount,
-    height: height,
-    halfHeight: halfHeight,
-  };
-
-  const geometry = createGeometry(sizing);
-  const bones = createBones(sizing);
-  const mesh = createMesh(scene, geometry, bones);
-
-  mesh.scale.multiplyScalar(1);
-  scene.add(mesh);
-}
-
 function CanvasPanel({ className }: { className?: string }) {
+  const shoulderAngles = { frontLeft: degToRad(0), frontRight: degToRad(0), backLeft: 0, backRight: 0 };
+  const leftHipAngles = { frontLeft: degToRad(0), frontRight: degToRad(0), backLeft: degToRad(0), backRight: degToRad(0) };
+  const rightHipAngles = { frontLeft: degToRad(0), frontRight: degToRad(0), backLeft: degToRad(0), backRight: degToRad(0) };
+
   return (
     <main className={className}>
       <Canvas camera={{ position: [40, 25, 30] }}>
         <Stage adjustCamera={false} center={{ disable: true }}>
-          <SkeletonExample />
-
-          <Joint radius={BONE_RADIUS * 1.2} color={commonColors.zinc[500]} />
-          <Bone1 rotation={[0, 0, degToRad(-90)]} />
-          <Bone1 rotation={[0, degToRad(-180), degToRad(-90)]} />
+          <Skeleton shoulderAngles={shoulderAngles} leftHipAngles={leftHipAngles} rightHipAngles={rightHipAngles} />
         </Stage>
         <OrbitControls minDistance={5} maxDistance={60} dampingFactor={0.25} />
-        <Grid
-          cellColor="white"
-          cellSize={1}
-          sectionSize={5}
-          sectionColor="black"
-          infiniteGrid
-          fadeStrength={2}
-          fadeDistance={120}
-          position-y={-10}
-        />
+        <Grid cellColor="white" cellSize={1} sectionSize={5} sectionColor="black" infiniteGrid fadeStrength={2} fadeDistance={120} />
       </Canvas>
     </main>
   );
