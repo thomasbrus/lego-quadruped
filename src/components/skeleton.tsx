@@ -1,6 +1,9 @@
+import { useAnglesStore } from "@/store";
 import { commonColors } from "@heroui/react";
-import { Quaternion, Vector3 } from "three";
+import { Group, Object3DEventMap, Quaternion, Vector3 } from "three";
 import { degToRad } from "three/src/math/MathUtils.js";
+
+export type GroupRef = React.Ref<Group<Object3DEventMap> | null>;
 
 interface BoneProps {
   name?: string;
@@ -8,18 +11,19 @@ interface BoneProps {
   position?: JointProps["position"];
   rotation?: JointProps["rotation"];
   children?: React.ReactNode;
+  ref?: GroupRef;
 }
 
-export function Bone({ type, name, position = [0, 0, 0], rotation = [0, 0, 0], children }: BoneProps) {
+const Bone = function Bone({ type, name, position = [0, 0, 0], rotation = [0, 0, 0], children, ref }: BoneProps) {
   return (
-    <group name={name}>
+    <group name={name} ref={ref}>
       <Link name={name} vector={new Vector3(...position)} />
       <Joint type={type} name={name} position={position} rotation={rotation}>
         {children}
       </Joint>
     </group>
   );
-}
+};
 
 interface LinkProps {
   name?: string;
@@ -58,7 +62,7 @@ function Joint({ type, name, position, rotation, children }: JointProps) {
   }[type];
 
   return (
-    <mesh name={name && `${name}-joint`} position={position} rotation={rotation}>
+    <mesh userData={{ isJoint: true, type }} name={name && `${name}-joint`} position={position} rotation={rotation}>
       <sphereGeometry args={[0.5, 32, 32]} />
       <meshStandardMaterial color={color} />
       {children}
@@ -171,38 +175,25 @@ function Ankle({ side }: { side: AnkleOrientation }) {
   );
 }
 
-type SkeletonAngles = {
-  frontLeft: number;
-  frontRight: number;
-  backLeft: number;
-  backRight: number;
-};
+export function Skeleton({ ref }: { ref?: GroupRef }) {
+  const { shoulder, frontLeftLeg, frontRightLeg, backLeftLeg, backRightLeg } = useAnglesStore();
 
-export function Skeleton({
-  shoulderAngles,
-  leftHipAngles,
-  rightHipAngles,
-}: {
-  shoulderAngles: SkeletonAngles;
-  leftHipAngles: SkeletonAngles;
-  rightHipAngles: SkeletonAngles;
-}) {
   return (
-    <Bone type="ball" name="body">
+    <Bone type="ball" name="body" ref={ref}>
       <Body direction="front">
-        <Shoulder side="left" angle={shoulderAngles.frontLeft}>
-          <Leg leftHipAngle={leftHipAngles.frontLeft} rightHipAngle={rightHipAngles.frontLeft} />
+        <Shoulder side="left" angle={shoulder.frontLeft}>
+          <Leg leftHipAngle={frontLeftLeg.leftHipAngle} rightHipAngle={frontLeftLeg.rightHipAngle} />
         </Shoulder>
-        <Shoulder side="right" angle={shoulderAngles.frontRight}>
-          <Leg leftHipAngle={leftHipAngles.frontRight} rightHipAngle={rightHipAngles.frontRight} />
+        <Shoulder side="right" angle={shoulder.frontRight}>
+          <Leg leftHipAngle={frontRightLeg.leftHipAngle} rightHipAngle={frontRightLeg.rightHipAngle} />
         </Shoulder>
       </Body>
       <Body direction="back">
-        <Shoulder side="left" angle={shoulderAngles.backLeft}>
-          <Leg leftHipAngle={leftHipAngles.backLeft} rightHipAngle={rightHipAngles.backLeft} />
+        <Shoulder side="left" angle={shoulder.backLeft}>
+          <Leg leftHipAngle={backLeftLeg.leftHipAngle} rightHipAngle={backLeftLeg.rightHipAngle} />
         </Shoulder>
-        <Shoulder side="right" angle={shoulderAngles.backRight}>
-          <Leg leftHipAngle={leftHipAngles.backRight} rightHipAngle={rightHipAngles.backRight} />
+        <Shoulder side="right" angle={shoulder.backRight}>
+          <Leg leftHipAngle={backRightLeg.leftHipAngle} rightHipAngle={backRightLeg.rightHipAngle} />
         </Shoulder>
       </Body>
     </Bone>

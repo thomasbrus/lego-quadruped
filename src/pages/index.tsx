@@ -43,9 +43,7 @@ import {
 } from "@heroui/react";
 import { Canvas } from "@react-three/fiber";
 import clsx from "clsx";
-import { Skeleton } from "@/lib/kinematics";
-import { degToRad } from "three/src/math/MathUtils.js";
-
+import { Skeleton } from "@/components/skeleton";
 function Column({ children, className }: { className?: string; children: React.ReactNode }) {
   return <aside className={clsx("grow flex flex-col px-px bg-neutral-900", className)}>{children}</aside>;
 }
@@ -197,17 +195,13 @@ function MessagesPanel() {
 }
 
 function CanvasPanel({ className }: { className?: string }) {
-  const shoulderAngles = { frontLeft: degToRad(0), frontRight: degToRad(0), backLeft: 0, backRight: 0 };
-  const leftHipAngles = { frontLeft: degToRad(0), frontRight: degToRad(0), backLeft: degToRad(0), backRight: degToRad(0) };
-  const rightHipAngles = { frontLeft: degToRad(0), frontRight: degToRad(0), backLeft: degToRad(0), backRight: degToRad(0) };
-
   return (
     <main className={className}>
-      <Canvas camera={{ position: [40, 25, 30] }}>
-        <Stage adjustCamera={false} center={{ disable: true }}>
-          <Skeleton shoulderAngles={shoulderAngles} leftHipAngles={leftHipAngles} rightHipAngles={rightHipAngles} />
+      <Canvas camera={{ position: [40, 35, 30] }}>
+        <Stage adjustCamera={false} center={{ top: true }}>
+          <Skeleton />
         </Stage>
-        <OrbitControls minDistance={5} maxDistance={60} dampingFactor={0.25} />
+        <OrbitControls minDistance={17} maxDistance={75} dampingFactor={0.25} target={[0, 17 / 2, 0]} />
         <Grid cellColor="white" cellSize={1} sectionSize={5} sectionColor="black" infiniteGrid fadeStrength={2} fadeDistance={120} />
       </Canvas>
     </main>
