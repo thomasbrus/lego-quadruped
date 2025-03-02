@@ -17,19 +17,14 @@ import {
   ArrowTurnRightUpIcon,
   ArrowTurnRightDownIcon,
 } from "@heroicons/react/16/solid";
-import { CubeIcon } from "@heroicons/react/24/outline";
 import {
   Button,
   Card,
   CardBody,
   CardHeader,
+  Checkbox,
   Chip,
   Divider,
-  Dropdown,
-  DropdownItem,
-  DropdownMenu,
-  DropdownSection,
-  DropdownTrigger,
   NumberInput,
   Slider,
   Tab,
@@ -46,6 +41,8 @@ import clsx from "clsx";
 import { Skeleton } from "@/components/skeleton";
 import { Suspense } from "react";
 import { CuboidCollider, interactionGroups, Physics } from "@react-three/rapier";
+import { useStore } from "@/store";
+
 function Column({ children, className }: { className?: string; children: React.ReactNode }) {
   return <aside className={clsx("grow flex flex-col px-px bg-neutral-900", className)}>{children}</aside>;
 }
@@ -206,12 +203,14 @@ const Floor = () => {
 };
 
 function CanvasPanel({ className }: { className?: string }) {
+  const { debugPhysics } = useStore();
+
   return (
     <main className={className}>
       <Canvas camera={{ position: [40, 35, 30] }}>
         <Suspense>
           <Stage adjustCamera={false} center={{ disable: true }}>
-            <Physics debug>
+            <Physics debug={debugPhysics} colliders={false}>
               <Skeleton />
               <Floor />
             </Physics>
@@ -223,34 +222,16 @@ function CanvasPanel({ className }: { className?: string }) {
   );
 }
 
-function ViewportDropdown({ className }: { className?: string }) {
-  const viewports = [
-    { name: "Reset", shortcut: "0" },
-    { name: "Front", shortcut: "1" },
-    { name: "Back", shortcut: "2" },
-    { name: "Left", shortcut: "3" },
-    { name: "Right", shortcut: "4" },
-    { name: "Top", shortcut: "5" },
-    { name: "Bottom", shortcut: "6" },
-  ];
+function DebugPhysicsCheckbox({ className }: { className?: string }) {
+  const { debugPhysics, setDebugPhysics } = useStore();
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setDebugPhysics(event.target.checked);
+  };
 
   return (
-    <Dropdown placement="bottom">
-      <DropdownTrigger>
-        <Button variant="bordered" isIconOnly className={className}>
-          <CubeIcon className="w-6" />
-        </Button>
-      </DropdownTrigger>
-      <DropdownMenu>
-        <DropdownSection showDivider title="Viewport">
-          {viewports.map((viewport) => (
-            <DropdownItem key={viewport.name.toLowerCase()} shortcut={viewport.shortcut}>
-              {viewport.name}
-            </DropdownItem>
-          ))}
-        </DropdownSection>
-      </DropdownMenu>
-    </Dropdown>
+    <Checkbox className={className} color="primary" isSelected={debugPhysics} onChange={handleChange}>
+      Debug physics
+    </Checkbox>
   );
 }
 
@@ -421,7 +402,9 @@ export default function IndexPage() {
           <MessagesPanel />
         </Column>
         <Column className="grow shrink relative">
-          <ViewportDropdown className="absolute top-3 right-3" />
+          <div className="absolute top-3 right-3 flex gap-2 justify-end">
+            <DebugPhysicsCheckbox />
+          </div>
           <CanvasPanel className="absolute inset-0" />
         </Column>
         <Column className="max-w-md shrink-0 max-lg:hidden">
