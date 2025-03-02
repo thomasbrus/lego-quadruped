@@ -211,7 +211,7 @@ function CanvasPanel({ className }: { className?: string }) {
       <Canvas camera={{ position: [40, 35, 30] }}>
         <Suspense>
           <Stage adjustCamera={false} center={{ disable: true }}>
-            <Physics>
+            <Physics debug>
               <Skeleton />
               <Floor />
             </Physics>
@@ -424,7 +424,7 @@ export default function IndexPage() {
           <ViewportDropdown className="absolute top-3 right-3" />
           <CanvasPanel className="absolute inset-0" />
         </Column>
-        <Column className="max-w-md shrink-0">
+        <Column className="max-w-md shrink-0 max-lg:hidden">
           <PoseControlPanel />
           <Divider />
           <InputAngles />
