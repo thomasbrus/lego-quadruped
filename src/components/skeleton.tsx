@@ -1,7 +1,9 @@
 import { commonColors } from "@heroui/react";
+import { useFrame } from "@react-three/fiber";
 import { interactionGroups, RapierRigidBody, RigidBody, useRevoluteJoint } from "@react-three/rapier";
 import { createRef, RefObject, useRef } from "react";
 import { Group, Object3DEventMap, Quaternion, Vector3 } from "three";
+import { degToRad } from "three/src/math/MathUtils.js";
 
 export type GroupRef = React.Ref<Group<Object3DEventMap> | null>;
 
@@ -52,11 +54,25 @@ function Joint({ type, name, children }: JointProps) {
   );
 }
 
+const negativeXAxis = new Vector3(-1, 0, 0);
+const positiveXAxis = new Vector3(1, 0, 0);
+
 const negativeZAxis = new Vector3(0, 0, -1);
 const positiveZAxis = new Vector3(0, 0, 1);
+
 const zeroAnchor = new Vector3(0, 0, 0);
+
 const shoulderAnchors = [new Vector3(13, 0, -10), new Vector3(13, 0, 10), new Vector3(-13, 0, -10), new Vector3(-13, 0, 10)];
 const shoulderAxes = [negativeZAxis, positiveZAxis, negativeZAxis, positiveZAxis];
+
+const hipAnchors = [new Vector3(0, -6, -5), new Vector3(0, -6, -1), new Vector3(0, -6, 1), new Vector3(0, -6, 5)];
+const hipAxes = [negativeXAxis, positiveXAxis];
+
+const kneeAnchors = [new Vector3(-2, 0, -4), new Vector3(2, 0, 4)];
+const kneeAxes = [positiveXAxis, negativeXAxis];
+
+const ankleAnchors = [new Vector3(0, -11, -3), new Vector3(0, -11, 3)];
+const ankleAxes = [positiveXAxis, negativeXAxis];
 
 function Body() {
   return (
@@ -94,87 +110,141 @@ function Shoulder() {
   );
 }
 
-// interface LegProps {
-//   leftHipAngle: number;
-//   rightHipAngle: number;
-// }
+function Hip() {
+  return (
+    <Joint type="gear">
+      <Link type="axle" position={[-2, 0, 0]}>
+        <Joint type="fixed">
+          <Link type="fixed" position={[0, 0, -4]} />
+        </Joint>
+      </Link>
+    </Joint>
+  );
+}
 
-// function Leg({ leftHipAngle, rightHipAngle }: LegProps) {
-//   return (
-//     <>
-//       <Hip side="left" angle={leftHipAngle}>
-//         <Knee side="left">
-//           <Ankle side="left" />
-//         </Knee>
-//       </Hip>
-//       <Hip side="right" angle={rightHipAngle}>
-//         <Knee side="right">
-//           <Ankle side="right" />
-//         </Knee>
-//       </Hip>
-//     </>
-//   );
-// }
+function Knee() {
+  return (
+    <Joint type="revolute">
+      <Link type="fixed" position={[1, 0, 0]}>
+        <Joint type="revolute">
+          <Link type="fixed" position={[5, 0, 0]}>
+            <Link type="fixed" position={[0, 2, 2]}>
+              <Link type="fixed" position={[0, 2, 2]} />
+            </Link>
+          </Link>
+        </Joint>
+      </Link>
+    </Joint>
+  );
+}
 
-// interface HipProps {
-//   side: "left" | "right";
-// }
+function Ankle() {
+  return (
+    <Joint type="end">
+      <Link type="axle" position={[2, 0, 0]}>
+        <Joint type="end" />
+      </Link>
+    </Joint>
+  );
+}
 
-// function Hip({ side }: HipProps) {
-//   const dx = { left: 1, right: -1 }[side];
-
-//   return <Bone type="gear" position={[dx, 0, 0]} />;
-// }
-
-// interface KneeProps {
-//   side: "left" | "right";
-//   angle?: number;
-//   children?: React.ReactNode;
-// }
-
-// function Knee({ side, angle = 0, children }: KneeProps) {
-//   // TODO: Derive knee angle automatically from hip angles
-//   const sign = { left: 1, right: -1 }[side];
-
-//   return (
-//     <Bone type="revolute" name={`knee-${side}`} position={[0, -4, 0]} rotation={[sign * degToRad(angle), 0, 0]}>
-//       {children}
-//     </Bone>
-//   );
-// }
-
-// type AnkleOrientation = "left" | "right";
-
-// function Ankle({ side }: { side: AnkleOrientation }) {
-//   return (
-//     <Bone type="fixed" position={[0, -5, 0]}>
-//       <Bone type="end" name={`ankle-${side}`} position={[0, -2, { left: 2, right: -2 }[side]]}>
-//         <Bone type="end" position={[0, 0, { left: 2, right: -2 }[side]]} />
-//       </Bone>
-//     </Bone>
-//   );
-// }
+function useLimits(jointRef: ReturnType<typeof useRevoluteJoint>, min: number, max: number) {
+  return useFrame(() => {
+    jointRef.current?.setLimits(min, max);
+  });
+}
 
 export function Skeleton() {
   const collisionGroups = interactionGroups(1, 0);
   const bodyRef = useRef<RapierRigidBody>(null);
-  const shoulderRefs = useRef<RefObject<RapierRigidBody>[]>(shoulderAnchors.map(() => createRef()));
+  const shoulderRefs = useRef<RefObject<RapierRigidBody>[]>(Array.from({ length: 4 }, () => createRef()));
+  const hipRefs = useRef<RefObject<RapierRigidBody>[]>(Array.from({ length: 8 }, () => createRef()));
+  const kneeRefs = useRef<RefObject<RapierRigidBody>[]>(Array.from({ length: 8 }, () => createRef()));
+  const ankleRefs = useRef<RefObject<RapierRigidBody>[]>(Array.from({ length: 4 }, () => createRef()));
 
-  shoulderAnchors.map((anchor, i) => {
-    useRevoluteJoint(bodyRef, shoulderRefs.current[i], [anchor, zeroAnchor, shoulderAxes[i]]);
+  shoulderRefs.current.map((shoulderRef, i) => {
+    const shoulderRange = degToRad(360 * (12 / 60));
+    const jointRef = useRevoluteJoint(bodyRef, shoulderRef, [shoulderAnchors[i], zeroAnchor, shoulderAxes[i]]);
+    useLimits(jointRef, -shoulderRange / 2, shoulderRange / 2);
+  });
+
+  hipRefs.current.map((hipRef, i) => {
+    const jointRef = useRevoluteJoint(shoulderRefs.current[Math.floor(i / 2)], hipRef, [hipAnchors[i % 4], zeroAnchor, hipAxes[i % 2]]);
+    useLimits(jointRef, degToRad(0), degToRad(90));
+  });
+
+  kneeRefs.current.map((kneeRef, i) => {
+    const jointRef = useRevoluteJoint(hipRefs.current[i], kneeRef, [kneeAnchors[i % 2], zeroAnchor, kneeAxes[i % 2]]);
+    useLimits(jointRef, degToRad(-90), degToRad(90));
+  });
+
+  ankleRefs.current.map((ankleRef, i) => {
+    const k1 = i * 2;
+    const k2 = i * 2 + 1;
+
+    const kneeRef1 = kneeRefs.current[k1];
+    const kneeRef2 = kneeRefs.current[k2];
+    const kneeAnkleAcnhors = [new Vector3(1, -7, 2), new Vector3(-3, -7, -2)];
+
+    useRevoluteJoint(kneeRef1, ankleRef, [kneeAnkleAcnhors[0], zeroAnchor, ankleAxes[0]]);
+    useRevoluteJoint(kneeRef2, ankleRef, [kneeAnkleAcnhors[1], zeroAnchor, ankleAxes[1]]);
   });
 
   return (
-    <group position={[0, 20, 0]}>
-      <RigidBody collisionGroups={collisionGroups} ref={bodyRef}>
+    <group position={[0, 17, 0]}>
+      <RigidBody name="body" collisionGroups={collisionGroups} ref={bodyRef}>
         <Body />
       </RigidBody>
 
-      {shoulderAnchors.map((anchor, i) => (
-        <RigidBody key={i} collisionGroups={collisionGroups} ref={shoulderRefs.current[i]} position={anchor}>
+      {shoulderRefs.current.map((shoulderRef, i) => (
+        <RigidBody name="shoulder" key={i} collisionGroups={collisionGroups} ref={shoulderRef} position={shoulderAnchors[i]}>
           <group quaternion={new Quaternion().setFromUnitVectors(shoulderAxes[0].clone(), shoulderAxes[i].clone().normalize())}>
             <Shoulder />
           </group>
+        </RigidBody>
+      ))}
+
+      {hipRefs.current.map((hipRef, i) => (
+        <RigidBody
+          name="hip"
+          key={i}
+          collisionGroups={collisionGroups}
+          ref={hipRef}
+          position={shoulderAnchors[Math.floor(i / 2)].clone().add(hipAnchors[i % 4])}
+        >
+          <group quaternion={new Quaternion().setFromUnitVectors(hipAxes[0].clone(), hipAxes[i % 2].clone().normalize())}>
+            <Hip />
+          </group>
+        </RigidBody>
+      ))}
+
+      {kneeRefs.current.map((kneeRef, i) => (
+        <RigidBody
+          name="knee"
+          key={i}
+          collisionGroups={collisionGroups}
+          ref={kneeRef}
+          position={shoulderAnchors[Math.floor(i / 2)]
+            .clone()
+            .add(hipAnchors[i % 4])
+            .add(kneeAnchors[i % 2])}
+        >
+          <group quaternion={new Quaternion().setFromUnitVectors(kneeAxes[0].clone(), kneeAxes[i % 2].clone().normalize())}>
+            <Knee />
+          </group>
+        </RigidBody>
+      ))}
+
+      {/* Ankles are positioned relative to the shoulder */}
+      {ankleRefs.current.map((ankleRef, i) => (
+        <RigidBody
+          name="ankle"
+          key={i}
+          collisionGroups={collisionGroups}
+          ref={ankleRef}
+          position={shoulderAnchors[i].clone().add(ankleAnchors[i % 2])}
+        >
+          <Ankle />
         </RigidBody>
       ))}
     </group>
