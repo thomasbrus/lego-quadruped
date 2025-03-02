@@ -175,11 +175,11 @@ function Ankle({ side }: { side: AnkleOrientation }) {
   );
 }
 
-export function Skeleton({ ref }: { ref?: GroupRef }) {
+export function Skeleton() {
   const { shoulder, frontLeftLeg, frontRightLeg, backLeftLeg, backRightLeg } = useAnglesStore();
 
   return (
-    <Bone type="ball" name="body" ref={ref}>
+    <Bone type="ball" name="body">
       <Body direction="front">
         <Shoulder side="left" angle={shoulder.frontLeft}>
           <Leg leftHipAngle={frontLeftLeg.leftHipAngle} rightHipAngle={frontLeftLeg.rightHipAngle} />

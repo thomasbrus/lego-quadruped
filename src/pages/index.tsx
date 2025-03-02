@@ -44,6 +44,9 @@ import {
 import { Canvas } from "@react-three/fiber";
 import clsx from "clsx";
 import { Skeleton } from "@/components/skeleton";
+import { Suspense } from "react";
+import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
+import { degToRad } from "three/src/math/MathUtils.js";
 function Column({ children, className }: { className?: string; children: React.ReactNode }) {
   return <aside className={clsx("grow flex flex-col px-px bg-neutral-900", className)}>{children}</aside>;
 }
@@ -194,15 +197,30 @@ function MessagesPanel() {
   );
 }
 
+const Floor = () => {
+  return (
+    <>
+      <Grid cellColor="white" cellSize={1} sectionSize={5} sectionColor="black" infiniteGrid fadeStrength={2} fadeDistance={120} />
+      <CuboidCollider position={[0, 0, 0]} args={[100, 0, 100]} />
+    </>
+  );
+};
+
 function CanvasPanel({ className }: { className?: string }) {
   return (
     <main className={className}>
       <Canvas camera={{ position: [40, 35, 30] }}>
-        <Stage adjustCamera={false} center={{ top: true }}>
-          <Skeleton />
-        </Stage>
-        <OrbitControls minDistance={17} maxDistance={75} dampingFactor={0.25} target={[0, 17 / 2, 0]} />
-        <Grid cellColor="white" cellSize={1} sectionSize={5} sectionColor="black" infiniteGrid fadeStrength={2} fadeDistance={120} />
+        <Suspense>
+          <Stage adjustCamera={false} center={{ disable: true }}>
+            <Physics>
+              <RigidBody position={[0, 20, 0]} rotation={[degToRad(2), 0, degToRad(3)]}>
+                <Skeleton />
+              </RigidBody>
+              <Floor />
+            </Physics>
+          </Stage>
+          <OrbitControls minDistance={17} maxDistance={75} dampingFactor={0.25} target={[0, 17 / 2, 0]} />
+        </Suspense>
       </Canvas>
     </main>
   );
@@ -371,10 +389,10 @@ function MotorsTable() {
   );
 }
 
-function MotorsPanel() {
+function InputAngles() {
   return (
     <Panel
-      title="Motors"
+      title="Input angles"
       actions={
         <Button variant="faded" size="sm">
           Reset
@@ -409,10 +427,10 @@ export default function IndexPage() {
           <ViewportDropdown className="absolute top-3 right-3" />
           <CanvasPanel className="absolute inset-0" />
         </Column>
-        <Column className="max-w-md shrink-0 max-xl:hidden">
+        <Column className="max-w-md shrink-0">
           <PoseControlPanel />
           <Divider />
-          <MotorsPanel />
+          <InputAngles />
         </Column>
       </div>
     </DefaultLayout>
