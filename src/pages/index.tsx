@@ -45,8 +45,7 @@ import { Canvas } from "@react-three/fiber";
 import clsx from "clsx";
 import { Skeleton } from "@/components/skeleton";
 import { Suspense } from "react";
-import { CuboidCollider, Physics, RigidBody } from "@react-three/rapier";
-import { degToRad } from "three/src/math/MathUtils.js";
+import { CuboidCollider, interactionGroups, Physics } from "@react-three/rapier";
 function Column({ children, className }: { className?: string; children: React.ReactNode }) {
   return <aside className={clsx("grow flex flex-col px-px bg-neutral-900", className)}>{children}</aside>;
 }
@@ -201,7 +200,7 @@ const Floor = () => {
   return (
     <>
       <Grid cellColor="white" cellSize={1} sectionSize={5} sectionColor="black" infiniteGrid fadeStrength={2} fadeDistance={120} />
-      <CuboidCollider position={[0, 0, 0]} args={[100, 0, 100]} />
+      <CuboidCollider collisionGroups={interactionGroups(0, 1)} position={[0, 0, 0]} args={[100, 0, 100]} />
     </>
   );
 };
@@ -213,9 +212,7 @@ function CanvasPanel({ className }: { className?: string }) {
         <Suspense>
           <Stage adjustCamera={false} center={{ disable: true }}>
             <Physics>
-              <RigidBody position={[0, 20, 0]} rotation={[degToRad(2), 0, degToRad(3)]}>
-                <Skeleton />
-              </RigidBody>
+              <Skeleton />
               <Floor />
             </Physics>
           </Stage>

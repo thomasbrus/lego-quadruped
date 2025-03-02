@@ -1,5 +1,9 @@
 import { useAnglesStore } from "@/store";
 import { commonColors } from "@heroui/react";
+import { useFrame } from "@react-three/fiber";
+import { interactionGroups, RapierRigidBody, RigidBody, useRevoluteJoint } from "@react-three/rapier";
+import { b } from "framer-motion/client";
+import { useRef } from "react";
 import { Group, Object3DEventMap, Quaternion, Vector3 } from "three";
 import { degToRad } from "three/src/math/MathUtils.js";
 
@@ -45,7 +49,7 @@ function Link({ name, vector }: LinkProps) {
 }
 
 interface JointProps {
-  type: "ball" | "locked" | "gear" | "hinge" | "final";
+  type: "start" | "fixed" | "gear" | "revolute" | "end";
   name?: string;
   position: [number, number, number];
   rotation: [number, number, number];
@@ -54,11 +58,11 @@ interface JointProps {
 
 function Joint({ type, name, position, rotation, children }: JointProps) {
   const color = {
-    ball: commonColors.red[500],
-    locked: commonColors.zinc[500],
+    start: commonColors.red[500],
+    fixed: commonColors.zinc[500],
     gear: commonColors.green[500],
-    hinge: commonColors.blue[500],
-    final: commonColors.yellow[500],
+    revolute: commonColors.blue[500],
+    end: commonColors.yellow[500],
   }[type];
 
   return (
@@ -70,37 +74,30 @@ function Joint({ type, name, position, rotation, children }: JointProps) {
   );
 }
 
-interface BodyProps {
-  direction: "front" | "back";
-  children?: React.ReactNode;
-}
-
-function Body({ direction, children }: BodyProps) {
-  const x = { front: 13, back: -13 }[direction];
+function Body() {
+  const dx = 13;
 
   return (
-    <Bone type="locked" name={`body-${direction}`} position={[x, 0, 0]}>
-      {children}
+    <Bone type="start" name="body">
+      <Bone type="fixed" name={`body-front`} position={[dx, 0, 0]} />
+      <Bone type="fixed" name={`body-back`} position={[-dx, 0, 0]} />
     </Bone>
   );
 }
 
 interface ShoulderProps {
   side: "left" | "right";
-  angle: number;
   children?: React.ReactNode;
 }
 
-function Shoulder({ side, angle, children }: ShoulderProps) {
+function Shoulder({ side }: ShoulderProps) {
   const z1 = { left: -10, right: 10 }[side];
   const z2 = { left: -3, right: 3 }[side];
 
   return (
-    <Bone type="gear" name={`shoulder-${side}`} position={[0, 0, z1]} rotation={[0, 0, angle]}>
-      <Bone type="locked" position={[0, 0, z2]}>
-        <Bone type="locked" position={[0, -6, 0]} rotation={[0, 0, angle]}>
-          {children}
-        </Bone>
+    <Bone type="gear" name={`shoulder-${side}`} position={[0, 0, z1]}>
+      <Bone type="fixed" position={[0, 0, z2]}>
+        <Bone type="fixed" position={[0, -6, 0]} />
       </Bone>
     </Bone>
   );
@@ -141,7 +138,9 @@ function Hip({ side, angle, children }: HipProps) {
 
   return (
     <Bone type="gear" name={`hip-${side}`} position={[0, 0, z]} rotation={[sign * (initialAngle + angle), 0, 0]}>
-      {children}
+      <Bone type="fixed" position={[sign, 0, 0]}>
+        {children}
+      </Bone>
     </Bone>
   );
 }
@@ -157,7 +156,7 @@ function Knee({ side, angle = 0, children }: KneeProps) {
   const sign = { left: 1, right: -1 }[side];
 
   return (
-    <Bone type="hinge" name={`knee-${side}`} position={[0, -4, 0]} rotation={[sign * degToRad(angle), 0, 0]}>
+    <Bone type="revolute" name={`knee-${side}`} position={[0, -4, 0]} rotation={[sign * degToRad(angle), 0, 0]}>
       {children}
     </Bone>
   );
@@ -167,35 +166,78 @@ type AnkleOrientation = "left" | "right";
 
 function Ankle({ side }: { side: AnkleOrientation }) {
   return (
-    <Bone type="locked" position={[0, -5, 0]}>
-      <Bone type="final" name={`ankle-${side}`} position={[0, -2, { left: 2, right: -2 }[side]]}>
-        <Bone type="final" position={[0, 0, { left: 2, right: -2 }[side]]} />
+    <Bone type="fixed" position={[0, -5, 0]}>
+      <Bone type="end" name={`ankle-${side}`} position={[0, -2, { left: 2, right: -2 }[side]]}>
+        <Bone type="end" position={[0, 0, { left: 2, right: -2 }[side]]} />
       </Bone>
     </Bone>
   );
 }
 
 export function Skeleton() {
-  const { shoulder, frontLeftLeg, frontRightLeg, backLeftLeg, backRightLeg } = useAnglesStore();
+  const collisionGroups = interactionGroups(1, 0);
+
+  // const { shoulder, frontLeftLeg, frontRightLeg, backLeftLeg, backRightLeg } = useAnglesStore();
+  const bodyRef = useRef<RapierRigidBody>(null);
+  const frontLeftShoulderRef = useRef<RapierRigidBody>(null);
+  const frontRightShoulderRef = useRef<RapierRigidBody>(null);
+  const backLeftShoulderRef = useRef<RapierRigidBody>(null);
+  const backRightShoulderRef = useRef<RapierRigidBody>(null);
+
+  const frontBodyAnchor = new Vector3(13, 0, 0);
+  const backBodyAnchor = new Vector3(-13, 0, 0);
+  const shoulderAnchor = new Vector3(0, 0, 0);
+  const rotationAxis = new Vector3(0, 0, 1);
+  const shoulderRange = degToRad(360 * (12 / 60));
+
+  const joint1 = useRevoluteJoint(bodyRef, frontLeftShoulderRef, [frontBodyAnchor, shoulderAnchor, rotationAxis]);
+  const joint2 = useRevoluteJoint(bodyRef, frontRightShoulderRef, [frontBodyAnchor, shoulderAnchor, rotationAxis]);
+
+  const joint3 = useRevoluteJoint(bodyRef, backLeftShoulderRef, [backBodyAnchor, shoulderAnchor, rotationAxis]);
+  const joint4 = useRevoluteJoint(bodyRef, backRightShoulderRef, [backBodyAnchor, shoulderAnchor, rotationAxis]);
+
+  useFrame(() => {
+    joint1.current?.setLimits(-shoulderRange / 2, shoulderRange / 2);
+    joint2.current?.setLimits(-shoulderRange / 2, shoulderRange / 2);
+    joint3.current?.setLimits(-shoulderRange / 2, shoulderRange / 2);
+    joint4.current?.setLimits(-shoulderRange / 2, shoulderRange / 2);
+  });
 
   return (
-    <Bone type="ball" name="body">
-      <Body direction="front">
-        <Shoulder side="left" angle={shoulder.frontLeft}>
-          <Leg leftHipAngle={frontLeftLeg.leftHipAngle} rightHipAngle={frontLeftLeg.rightHipAngle} />
-        </Shoulder>
-        <Shoulder side="right" angle={shoulder.frontRight}>
-          <Leg leftHipAngle={frontRightLeg.leftHipAngle} rightHipAngle={frontRightLeg.rightHipAngle} />
-        </Shoulder>
-      </Body>
-      <Body direction="back">
-        <Shoulder side="left" angle={shoulder.backLeft}>
-          <Leg leftHipAngle={backLeftLeg.leftHipAngle} rightHipAngle={backLeftLeg.rightHipAngle} />
-        </Shoulder>
-        <Shoulder side="right" angle={shoulder.backRight}>
-          <Leg leftHipAngle={backRightLeg.leftHipAngle} rightHipAngle={backRightLeg.rightHipAngle} />
-        </Shoulder>
-      </Body>
-    </Bone>
+    <group position={[0, 20, 0]}>
+      <RigidBody collisionGroups={collisionGroups} ref={bodyRef}>
+        <Body />
+      </RigidBody>
+      <RigidBody collisionGroups={collisionGroups} ref={frontLeftShoulderRef} position={frontBodyAnchor}>
+        <Shoulder side="left" />
+      </RigidBody>
+      <RigidBody collisionGroups={collisionGroups} ref={frontRightShoulderRef} position={frontBodyAnchor}>
+        <Shoulder side="right" />
+      </RigidBody>
+      <RigidBody collisionGroups={collisionGroups} ref={backLeftShoulderRef} position={backBodyAnchor}>
+        <Shoulder side="left" />
+      </RigidBody>
+      <RigidBody collisionGroups={collisionGroups} ref={backRightShoulderRef} position={backBodyAnchor}>
+        <Shoulder side="right" />
+      </RigidBody>
+    </group>
+    // <Bone type="start" name="body">
+    //   <Body direction="front">
+    //     <Shoulder side="left" angle={shoulder.frontLeft}>
+    //       <Leg leftHipAngle={frontLeftLeg.leftHipAngle} rightHipAngle={frontLeftLeg.rightHipAngle} />
+    //     </Shoulder>
+    //     <Shoulder side="right" angle={shoulder.frontRight}>
+    //       <Leg leftHipAngle={frontRightLeg.leftHipAngle} rightHipAngle={frontRightLeg.rightHipAngle} />
+    //     </Shoulder>
+    //   </Body>
+    //   <Body direction="back">
+    //     <Shoulder side="left" angle={shoulder.backLeft}>
+    //       <Leg leftHipAngle={backLeftLeg.leftHipAngle} rightHipAngle={backLeftLeg.rightHipAngle} />
+    //     </Shoulder>
+    //     <Shoulder side="right" angle={shoulder.backRight}>
+    //       <Leg leftHipAngle={backRightLeg.leftHipAngle} rightHipAngle={backRightLeg.rightHipAngle} />
+    //     </Shoulder>
+    //   </Body>
+    // </Bone>
   );
 }
