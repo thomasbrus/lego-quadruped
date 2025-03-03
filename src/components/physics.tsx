@@ -13,7 +13,7 @@ interface JointProps {
 }
 
 export function Joint({ type, children }: JointProps) {
-  const debugPhysics = useStore((state) => state.debugPhysics);
+  const debug = useStore((state) => state.debug);
 
   const color = {
     start: commonColors.red[500],
@@ -25,8 +25,8 @@ export function Joint({ type, children }: JointProps) {
 
   return (
     <mesh>
-      {debugPhysics && <sphereGeometry args={[0.5, 32, 32]} />}
-      {debugPhysics && <meshStandardMaterial color={color} />}
+      {debug && <sphereGeometry args={[0.5, 32, 32]} />}
+      {debug && <meshStandardMaterial color={color} />}
       {type !== "end" && <BallCollider args={[0.5]} collisionGroups={robotCollisionGroups} />}
       {children}
     </mesh>
@@ -40,7 +40,7 @@ interface LinkProps {
 }
 
 export function Link({ type, position, children }: LinkProps) {
-  const debugPhysics = useStore((state) => state.debugPhysics);
+  const debug = useStore((state) => state.debug);
   const vector = new Vector3(...position);
   const length = vector.length();
   const midpoint = new Vector3().addVectors(new Vector3(0, 0, 0), vector).multiplyScalar(0.5);
@@ -49,8 +49,8 @@ export function Link({ type, position, children }: LinkProps) {
 
   return (
     <mesh position={midpoint} quaternion={quaternion}>
-      {debugPhysics && <cylinderGeometry args={[0.1, 0.2, length, 32]} />}
-      {debugPhysics && <meshStandardMaterial color={color} />}
+      {debug && <cylinderGeometry args={[0.1, 0.2, length, 32]} />}
+      {debug && <meshStandardMaterial color={color} />}
       <CylinderCollider args={[length / 2, 0.2]} collisionGroups={robotCollisionGroups} />
       <group position={[0, length / 2, 0]}>{children}</group>
     </mesh>

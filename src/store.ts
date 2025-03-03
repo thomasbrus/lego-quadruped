@@ -1,8 +1,8 @@
 import { create } from "zustand";
 
 interface StoreState {
-  debugPhysics: boolean;
-  setDebugPhysics: (debug: boolean) => void;
+  debug: boolean;
+  setDebug: (debug: boolean) => void;
   shoulderAngles: [number, number, number, number];
   frontHipAngles: [number, number, number, number];
   backHipAngles: [number, number, number, number];
@@ -22,8 +22,8 @@ interface MotorAngles {
 }
 
 export const useStore = create<StoreState>((set, get) => ({
-  debugPhysics: false,
-  setDebugPhysics: (debugPhysics: boolean) => set({ debugPhysics }),
+  debug: false,
+  setDebug: (debug: boolean) => set({ debug }),
   shoulderAngles: [0, 0, 0, 0],
   frontHipAngles: [0, 0, 0, 0],
   backHipAngles: [0, 0, 0, 0],

@@ -7,7 +7,7 @@ import { World } from "./world";
 import { Robot } from "./robot";
 
 export function CanvasPanel({ className }: { className?: string }) {
-  const { debugPhysics } = useStore();
+  const { debug } = useStore();
 
   return (
     <div className={className}>
@@ -18,7 +18,7 @@ export function CanvasPanel({ className }: { className?: string }) {
       <Canvas camera={{ position: [50, 20, 0] }}>
         <Suspense>
           <Stage adjustCamera={false} center={{ disable: true }} shadows={false}>
-            <World debug={debugPhysics} key={`world-${debugPhysics.toString()}`}>
+            <World debug={debug} key={`world-${debug.toString()}`}>
               <Robot />
             </World>
           </Stage>
@@ -31,14 +31,14 @@ export function CanvasPanel({ className }: { className?: string }) {
 }
 
 function DebugCheckbox({ className }: { className?: string }) {
-  const { debugPhysics, setDebugPhysics } = useStore();
+  const { debug, setDebug } = useStore();
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
-    setDebugPhysics(event.target.checked);
+    setDebug(event.target.checked);
   };
 
   return (
-    <Checkbox className={className} color="primary" isSelected={debugPhysics} onChange={handleChange}>
-      Debug physics
+    <Checkbox className={className} color="primary" isSelected={debug} onChange={handleChange}>
+      Debug
     </Checkbox>
   );
 }

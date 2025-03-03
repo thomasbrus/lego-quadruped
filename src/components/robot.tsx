@@ -63,9 +63,9 @@ function Shoulder() {
 function Model({ url }: { url: string }) {
   const { scene } = useLoader(GLTFLoader, url);
   const copiedScene = useMemo(() => scene.clone(), [scene]);
-  const debugPhysics = useStore((state) => state.debugPhysics);
+  const debug = useStore((state) => state.debug);
 
-  return debugPhysics ? null : <primitive object={copiedScene} scale={0.05} />;
+  return debug ? null : <primitive object={copiedScene} scale={0.05} />;
 }
 
 function Hip() {
