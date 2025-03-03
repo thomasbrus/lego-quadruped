@@ -210,7 +210,7 @@ function CanvasPanel({ className }: { className?: string }) {
       <Canvas camera={{ position: [50, 20, 0] }}>
         <Suspense>
           <Stage adjustCamera={false} center={{ disable: true }} shadows={false}>
-            <Physics debug={debugPhysics} colliders={false}>
+            <Physics debug={debugPhysics} colliders={false} key={`physics-${debugPhysics.toString()}`}>
               <Skeleton />
               <Floor />
             </Physics>
