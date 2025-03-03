@@ -195,9 +195,9 @@ function useLimits(jointRef: ReturnType<typeof useRevoluteJoint>, min: number, m
   });
 }
 
-function useMotor(jointRef: ReturnType<typeof useRevoluteJoint>, targetVel: number) {
+function useMotorPosition(jointRef: ReturnType<typeof useRevoluteJoint>, targetPos: number) {
   return useFrame(() => {
-    jointRef.current?.configureMotorVelocity(targetVel, 0);
+    jointRef.current?.configureMotorPosition(targetPos, 2000, 250);
   });
 }
 
@@ -212,12 +212,13 @@ export function Skeleton() {
     const shoulderRange = degToRad(360 * (12 / 60));
     const jointRef = useRevoluteJoint(bodyRef, shoulderRef, [shoulderAnchors[i], zeroAnchor, shoulderAxes[i]]);
     useLimits(jointRef, -shoulderRange / 2, shoulderRange / 2);
+    useMotorPosition(jointRef, 0);
   });
 
   hipRefs.current.map((hipRef, i) => {
     const jointRef = useRevoluteJoint(shoulderRefs.current[Math.floor(i / 2)], hipRef, [hipAnchors[i % 4], zeroAnchor, hipAxes[i % 2]]);
     useLimits(jointRef, degToRad(0), degToRad(90));
-    useMotor(jointRef, 1);
+    useMotorPosition(jointRef, degToRad(45));
   });
 
   kneeRefs.current.map((kneeRef, i) => {

@@ -215,6 +215,7 @@ function CanvasPanel({ className }: { className?: string }) {
               <Floor />
             </Physics>
           </Stage>
+          <hemisphereLight intensity={1} color="white" />
           <OrbitControls minDistance={17} maxDistance={75} dampingFactor={0.25} target={[0, 17 / 2, 0]} />
         </Suspense>
       </Canvas>
