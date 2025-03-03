@@ -8,7 +8,7 @@ interface StoreState {
 }
 
 export const useStore = create<StoreState>((set) => ({
-  debugPhysics: true,
+  debugPhysics: false,
   setDebugPhysics: (debugPhysics: boolean) => set({ debugPhysics }),
   shoulderAngles: [0, 0, 0, 0],
   hipAngles: [0, 0, 0, 0, 0, 0, 0, 0],

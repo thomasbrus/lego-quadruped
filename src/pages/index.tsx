@@ -207,9 +207,9 @@ function CanvasPanel({ className }: { className?: string }) {
 
   return (
     <main className={className}>
-      <Canvas camera={{ position: [40, 35, 30] }}>
+      <Canvas camera={{ position: [50, 20, 0] }}>
         <Suspense>
-          <Stage adjustCamera={false} center={{ disable: true }}>
+          <Stage adjustCamera={false} center={{ disable: true }} shadows={false}>
             <Physics debug={debugPhysics} colliders={false}>
               <Skeleton />
               <Floor />

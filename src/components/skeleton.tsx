@@ -1,6 +1,15 @@
+import { useStore } from "@/store";
 import { commonColors } from "@heroui/react";
 import { useFrame, useLoader } from "@react-three/fiber";
-import { BallCollider, CylinderCollider, interactionGroups, RapierRigidBody, RigidBody, useRevoluteJoint } from "@react-three/rapier";
+import {
+  BallCollider,
+  CylinderCollider,
+  interactionGroups,
+  RapierRigidBody,
+  RigidBody,
+  useFixedJoint,
+  useRevoluteJoint,
+} from "@react-three/rapier";
 import { createRef, RefObject, useMemo, useRef } from "react";
 import { Group, Object3DEventMap, Quaternion, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/Addons.js";
@@ -16,6 +25,7 @@ interface LinkProps {
 }
 
 function Link({ type, name, position, children }: LinkProps) {
+  const debugPhysics = useStore((state) => state.debugPhysics);
   const vector = new Vector3(...position);
   const length = vector.length();
   const midpoint = new Vector3().addVectors(new Vector3(0, 0, 0), vector).multiplyScalar(0.5);
@@ -24,8 +34,8 @@ function Link({ type, name, position, children }: LinkProps) {
 
   return (
     <mesh name={name && `${name}-link`} position={midpoint} quaternion={quaternion}>
-      <cylinderGeometry args={[0.1, 0.2, length, 32]} />
-      <meshStandardMaterial color={color} />
+      {debugPhysics && <cylinderGeometry args={[0.1, 0.2, length, 32]} />}
+      {debugPhysics && <meshStandardMaterial color={color} />}
       <CylinderCollider args={[length / 2, 0.2]} collisionGroups={collisionGroups} />
       <group position={[0, length / 2, 0]}>{children}</group>
     </mesh>
@@ -39,6 +49,8 @@ interface JointProps {
 }
 
 function Joint({ type, name, children }: JointProps) {
+  const debugPhysics = useStore((state) => state.debugPhysics);
+
   const color = {
     start: commonColors.red[500],
     fixed: commonColors.zinc[500],
@@ -49,9 +61,9 @@ function Joint({ type, name, children }: JointProps) {
 
   return (
     <mesh userData={{ isJoint: true, type }} name={name && `${name}-joint`}>
-      <sphereGeometry args={[0.5, 32, 32]} />
-      <meshStandardMaterial color={color} />
-      <BallCollider args={[0.5]} collisionGroups={collisionGroups} />
+      {debugPhysics && <sphereGeometry args={[0.5, 32, 32]} />}
+      {debugPhysics && <meshStandardMaterial color={color} />}
+      {type !== "end" && <BallCollider args={[0.5]} collisionGroups={collisionGroups} />}
       {children}
     </mesh>
   );
@@ -76,7 +88,7 @@ const hipAxes = [negativeXAxis, positiveXAxis];
 const kneeAnchors = [new Vector3(-2, 0, -4), new Vector3(2, 0, 4)];
 const kneeAxes = [positiveXAxis, negativeXAxis];
 
-const ankleAnchors = [new Vector3(0, -11, -3), new Vector3(0, -11, 3)];
+const ankleAnchors = [new Vector3(0, -9, -3), new Vector3(0, -9, 3)];
 const ankleAxes = [positiveXAxis, negativeXAxis];
 
 function Body() {
@@ -124,8 +136,9 @@ function Shoulder() {
 function Model({ url }: { url: string }) {
   const { scene } = useLoader(GLTFLoader, url);
   const copiedScene = useMemo(() => scene.clone(), [scene]);
+  const debugPhysics = useStore((state) => state.debugPhysics);
 
-  return <primitive object={copiedScene} scale={0.05} />;
+  return debugPhysics ? null : <primitive object={copiedScene} scale={0.05} />;
 }
 
 function Hip() {
@@ -134,7 +147,7 @@ function Hip() {
       <Link type="axle" position={[-2, 0, 0]}>
         <Joint type="fixed">
           <Link type="fixed" position={[0, 0, -4]}>
-            <group position={[-1.6, -5.5, 2.5]} rotation={[degToRad(-90), degToRad(0), degToRad(-90)]}>
+            <group position={[-1.6, -5.5, 2.5]} rotation={[degToRad(-90), 0, degToRad(-90)]}>
               <Model url="/models/quadruped_hip.gltf" />
             </group>
           </Link>
@@ -151,11 +164,14 @@ function Knee() {
         <Joint type="revolute">
           <Link type="fixed" position={[5, 0, 0]}>
             <Link type="fixed" position={[0, 2, 2]}>
-              <Link type="fixed" position={[0, 2, 2]} />
+              <Link type="fixed" position={[0, Math.sqrt(2), Math.sqrt(2)]} />
             </Link>
           </Link>
         </Joint>
       </Link>
+      <group position={[-4.5, -7.5, -1.5]} rotation={[degToRad(0), degToRad(90), degToRad(0)]}>
+        <Model url="/models/quadruped_knee.gltf" />
+      </group>
     </Joint>
   );
 }
@@ -166,6 +182,9 @@ function Ankle() {
       <Link type="axle" position={[2, 0, 0]}>
         <Joint type="end" />
       </Link>
+      <group position={[1.9, -0.5, -2]} rotation={[degToRad(0), degToRad(90), degToRad(0)]}>
+        <Model url="/models/quadruped_ankle.gltf" />
+      </group>
     </Joint>
   );
 }
@@ -173,6 +192,12 @@ function Ankle() {
 function useLimits(jointRef: ReturnType<typeof useRevoluteJoint>, min: number, max: number) {
   return useFrame(() => {
     jointRef.current?.setLimits(min, max);
+  });
+}
+
+function useMotor(jointRef: ReturnType<typeof useRevoluteJoint>, targetVel: number) {
+  return useFrame(() => {
+    jointRef.current?.configureMotorVelocity(targetVel, 0);
   });
 }
 
@@ -192,6 +217,7 @@ export function Skeleton() {
   hipRefs.current.map((hipRef, i) => {
     const jointRef = useRevoluteJoint(shoulderRefs.current[Math.floor(i / 2)], hipRef, [hipAnchors[i % 4], zeroAnchor, hipAxes[i % 2]]);
     useLimits(jointRef, degToRad(0), degToRad(90));
+    useMotor(jointRef, 1);
   });
 
   kneeRefs.current.map((kneeRef, i) => {
@@ -205,10 +231,10 @@ export function Skeleton() {
 
     const kneeRef1 = kneeRefs.current[k1];
     const kneeRef2 = kneeRefs.current[k2];
-    const kneeAnkleAcnhors = [new Vector3(1, -7, 2), new Vector3(-3, -7, -2)];
+    const kneeAnkleAnchors = [new Vector3(1, -7, 2), new Vector3(-3, -7, -2)];
 
-    useRevoluteJoint(kneeRef1, ankleRef, [kneeAnkleAcnhors[0], zeroAnchor, ankleAxes[0]]);
-    useRevoluteJoint(kneeRef2, ankleRef, [kneeAnkleAcnhors[1], zeroAnchor, ankleAxes[1]]);
+    useRevoluteJoint(kneeRef1, ankleRef, [kneeAnkleAnchors[0], zeroAnchor, ankleAxes[0]]);
+    useFixedJoint(kneeRef2, ankleRef, [kneeAnkleAnchors[1], [0, 0, 0, 1], zeroAnchor, [0, 0, 0, 1]]);
   });
 
   return (
