@@ -5,21 +5,33 @@ import { useStore } from "@/store";
 import { Checkbox } from "@heroui/react";
 import { World } from "./world";
 import { Robot } from "./robot";
+import { forwardKinematics } from "./kinematics";
+import { degToRad } from "three/src/math/MathUtils.js";
+import clsx from "clsx";
+import { Vector3 } from "three";
 
 export function CanvasPanel({ className }: { className?: string }) {
   const { debug } = useStore();
+  const limbAngles = { shoulderAngle: degToRad(0), leftHipAngle: degToRad(45), rightHipAngle: degToRad(45) };
 
   return (
-    <div className={className}>
+    <div className={clsx("overflow-hidden", className)}>
       <div className="mx-3 mt-3 flex gap-2 justify-end">
         <DebugCheckbox />
       </div>
 
-      <Canvas camera={{ position: [50, 20, 0] }}>
+      <Canvas camera={{ position: [40, 30, 30] }}>
         <Suspense>
           <Stage adjustCamera={false} center={{ disable: true }} shadows={false}>
             <World debug={debug} key={`world-${debug.toString()}`}>
-              <Robot />
+              <group position={[0, 17, 0]} rotation={[degToRad(3), 0, degToRad(5)]}>
+                <Robot>
+                  <EndEffector position={forwardKinematics(0, limbAngles)} />
+                  <EndEffector position={forwardKinematics(1, limbAngles)} />
+                  <EndEffector position={forwardKinematics(2, limbAngles)} />
+                  <EndEffector position={forwardKinematics(3, limbAngles)} />
+                </Robot>
+              </group>
             </World>
           </Stage>
           <hemisphereLight intensity={1} color="white" />
@@ -27,6 +39,15 @@ export function CanvasPanel({ className }: { className?: string }) {
         </Suspense>
       </Canvas>
     </div>
+  );
+}
+
+function EndEffector({ position }: { position: Vector3 }) {
+  return (
+    <mesh position={position}>
+      <sphereGeometry args={[0.5]} />
+      <meshStandardMaterial color="yellow" />
+    </mesh>
   );
 }
 

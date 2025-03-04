@@ -1,5 +1,5 @@
 import {
-  ankleAnchors,
+  shoulderAnkleAnchors,
   ankleAxes,
   hipAnchors,
   hipAxes,
@@ -128,7 +128,7 @@ function useMotorPosition(jointRef: ReturnType<typeof useRevoluteJoint>, targetP
   });
 }
 
-export function Robot() {
+export function Robot({ children }: { children?: React.ReactNode }) {
   const bodyRef = useRef<RapierRigidBody>(null);
   const shoulderRefs = useRef<RefObject<RapierRigidBody>[]>(Array.from({ length: 4 }, () => createRef()));
   const hipRefs = useRef<RefObject<RapierRigidBody>[]>(Array.from({ length: 8 }, () => createRef()));
@@ -166,9 +166,10 @@ export function Robot() {
   });
 
   return (
-    <group position={[0, 17, 0]}>
+    <group>
       <RigidBody name="body" collisionGroups={robotCollisionGroups} ref={bodyRef}>
         <Body />
+        {children}
       </RigidBody>
 
       {shoulderRefs.current.map((shoulderRef, i) => (
@@ -186,6 +187,7 @@ export function Robot() {
           collisionGroups={robotCollisionGroups}
           ref={hipRef}
           position={shoulderAnchors[Math.floor(i / 2)].clone().add(hipAnchors[i % 4])}
+          canSleep={false}
         >
           <group quaternion={new Quaternion().setFromUnitVectors(hipAxes[0].clone(), hipAxes[i % 2].clone().normalize())}>
             <Hip />
@@ -203,6 +205,7 @@ export function Robot() {
             .clone()
             .add(hipAnchors[i % 4])
             .add(kneeAnchors[i % 2])}
+          canSleep={false}
         >
           <group quaternion={new Quaternion().setFromUnitVectors(kneeAxes[0].clone(), kneeAxes[i % 2].clone().normalize())}>
             <Knee />
@@ -217,7 +220,8 @@ export function Robot() {
           key={i}
           collisionGroups={robotCollisionGroups}
           ref={ankleRef}
-          position={shoulderAnchors[i].clone().add(ankleAnchors[i % 2])}
+          position={shoulderAnchors[i].clone().add(shoulderAnkleAnchors[i % 2])}
+          canSleep={false}
         >
           <Ankle />
         </RigidBody>
