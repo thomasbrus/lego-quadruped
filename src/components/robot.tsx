@@ -8,7 +8,7 @@ import {
   shoulderAnchors,
   shoulderAxes,
   zeroAnchor,
-} from "@/kinematics";
+} from "@/components/kinematics";
 import { Joint, Link, robotCollisionGroups } from "@/components/physics";
 import { useStore } from "@/store";
 import { useFrame, useLoader } from "@react-three/fiber";
