@@ -8,6 +8,10 @@ import {
   shoulderAnchors,
   shoulderAxes,
   zeroAnchor,
+  hipRange,
+  shoulderRange,
+  makeHipAngle,
+  makeShoulderAngle,
 } from "@/components/kinematics";
 import { Joint, Link, robotCollisionGroups } from "@/components/physics";
 import { useStore } from "@/store";
@@ -63,7 +67,7 @@ function Shoulder() {
 function Model({ url }: { url: string }) {
   const { scene } = useLoader(GLTFLoader, url);
   const copiedScene = useMemo(() => scene.clone(), [scene]);
-  const debug = useStore((state) => state.debug);
+  const debug = useStore(({ debug }) => debug);
 
   return debug ? null : <primitive object={copiedScene} scale={0.05} />;
 }
@@ -135,17 +139,19 @@ export function Robot({ children }: { children?: React.ReactNode }) {
   const kneeRefs = useRef<RefObject<RapierRigidBody>[]>(Array.from({ length: 8 }, () => createRef()));
   const ankleRefs = useRef<RefObject<RapierRigidBody>[]>(Array.from({ length: 4 }, () => createRef()));
 
+  const { shoulderAngles, frontHipAngles, backHipAngles } = useStore();
+  const hipAngles = [...frontHipAngles, ...backHipAngles];
+
   shoulderRefs.current.map((shoulderRef, i) => {
-    const shoulderRange = degToRad(360 * (12 / 60));
     const jointRef = useRevoluteJoint(bodyRef, shoulderRef, [shoulderAnchors[i], zeroAnchor, shoulderAxes[i]]);
-    useLimits(jointRef, -shoulderRange / 2, shoulderRange / 2);
-    useMotorPosition(jointRef, 0);
+    useLimits(jointRef, -degToRad(shoulderRange) / 2, degToRad(shoulderRange) / 2);
+    useMotorPosition(jointRef, makeShoulderAngle(shoulderAngles[i]));
   });
 
   hipRefs.current.map((hipRef, i) => {
     const jointRef = useRevoluteJoint(shoulderRefs.current[Math.floor(i / 2)], hipRef, [hipAnchors[i % 4], zeroAnchor, hipAxes[i % 2]]);
-    useLimits(jointRef, degToRad(0), degToRad(90));
-    useMotorPosition(jointRef, degToRad(45));
+    useLimits(jointRef, 0, hipRange);
+    useMotorPosition(jointRef, makeHipAngle(hipAngles[i]));
   });
 
   kneeRefs.current.map((kneeRef, i) => {

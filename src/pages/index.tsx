@@ -11,7 +11,7 @@ export default function IndexPage() {
   return (
     <DefaultLayout>
       <div className="flex h-full divide-x divide-neutral-700">
-        <Column className="max-w-md shrink-0 max-md:hidden">
+        <Column className="max-w-md shrink-0 hidden">
           <HubsPanel />
           <Divider />
           <MessagesPanel />
@@ -19,7 +19,7 @@ export default function IndexPage() {
         <Column className="grow relative">
           <CanvasPanel className="absolute inset-0" />
         </Column>
-        <Column className="max-w-md shrink-0 max-lg:hidden">
+        <Column className="max-w-md shrink-0">
           <PosePanel />
           <Divider />
           <MotorsPanel />

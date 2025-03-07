@@ -1,5 +1,5 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { LimbAngles } from "../store";
+import { degToRad } from "three/src/math/MathUtils.js";
 
 export const negativeXAxis = new Vector3(-1, 0, 0);
 export const positiveXAxis = new Vector3(1, 0, 0);
@@ -22,6 +22,15 @@ export const shoulderAnkleAnchors = [new Vector3(0, -9, -3), new Vector3(0, -9, 
 
 export const ankleAnchors = [new Vector3(0, -7, 2), new Vector3(0, -7, -2)];
 export const ankleAxes = [positiveXAxis, negativeXAxis];
+
+export const shoulderRange = 360 * (12 / 60);
+export const hipRange = 90;
+
+interface LimbAngles {
+  shoulderAngle: number;
+  leftHipAngle: number;
+  rightHipAngle: number;
+}
 
 function hipAnchorsForShoulder(shoulderIndex: number) {
   if (shoulderIndex === 0 || shoulderIndex === 2) {
@@ -46,15 +55,23 @@ function bodyShoulderMatrix(shoulderIndex: number) {
   return new Matrix4().makeTranslation(shoulderAnchor.x, shoulderAnchor.y, shoulderAnchor.z);
 }
 
+export function makeShoulderAngle(percentage: number) {
+  return (degToRad(shoulderRange / 2) * percentage) / 200;
+}
+
+export function makeHipAngle(percentage: number) {
+  return degToRad(45) + (degToRad(hipRange) * percentage) / 200;
+}
+
 function shoulderKneeMatrixes(shoulderIndex: number, limbAngles: LimbAngles) {
   const shoulderAxis = shoulderAxes[shoulderIndex];
   const [leftHipAnchor, rightHipAnchor] = hipAnchorsForShoulder(shoulderIndex);
 
-  const shoulderLeftHipMatrix = makeTransformationMatrix(shoulderAxis, limbAngles.shoulderAngle, leftHipAnchor);
-  const shoulderRightHipMatrix = makeTransformationMatrix(shoulderAxis, limbAngles.shoulderAngle, rightHipAnchor);
+  const shoulderLeftHipMatrix = makeTransformationMatrix(shoulderAxis, makeShoulderAngle(limbAngles.shoulderAngle), leftHipAnchor);
+  const shoulderRightHipMatrix = makeTransformationMatrix(shoulderAxis, makeShoulderAngle(limbAngles.shoulderAngle), rightHipAnchor);
 
-  const hipLeftKneeMatrix = makeTransformationMatrix(hipAxes[0], limbAngles.leftHipAngle, kneeAnchors[0]);
-  const hipRightKneeMatrix = makeTransformationMatrix(hipAxes[1], limbAngles.rightHipAngle, kneeAnchors[1]);
+  const hipLeftKneeMatrix = makeTransformationMatrix(hipAxes[0], makeHipAngle(limbAngles.leftHipAngle), kneeAnchors[0]);
+  const hipRightKneeMatrix = makeTransformationMatrix(hipAxes[1], makeHipAngle(limbAngles.rightHipAngle), kneeAnchors[1]);
 
   return [shoulderLeftHipMatrix.multiply(hipLeftKneeMatrix), shoulderRightHipMatrix.multiply(hipRightKneeMatrix)];
 }

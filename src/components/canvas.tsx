@@ -8,11 +8,9 @@ import { Robot } from "./robot";
 import { forwardKinematics } from "./kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
 import clsx from "clsx";
-import { Vector3 } from "three";
 
 export function CanvasPanel({ className }: { className?: string }) {
   const { debug } = useStore();
-  const limbAngles = { shoulderAngle: degToRad(0), leftHipAngle: degToRad(45), rightHipAngle: degToRad(45) };
 
   return (
     <div className={clsx("overflow-hidden", className)}>
@@ -26,10 +24,10 @@ export function CanvasPanel({ className }: { className?: string }) {
             <World debug={debug} key={`world-${debug.toString()}`}>
               <group position={[0, 17, 0]} rotation={[degToRad(3), 0, degToRad(5)]}>
                 <Robot>
-                  <EndEffector position={forwardKinematics(0, limbAngles)} />
-                  <EndEffector position={forwardKinematics(1, limbAngles)} />
-                  <EndEffector position={forwardKinematics(2, limbAngles)} />
-                  <EndEffector position={forwardKinematics(3, limbAngles)} />
+                  <EndEffector limbIndex={0} />
+                  <EndEffector limbIndex={1} />
+                  <EndEffector limbIndex={2} />
+                  <EndEffector limbIndex={3} />
                 </Robot>
               </group>
             </World>
@@ -42,7 +40,22 @@ export function CanvasPanel({ className }: { className?: string }) {
   );
 }
 
-function EndEffector({ position }: { position: Vector3 }) {
+function EndEffector({ limbIndex }: { limbIndex: number }) {
+  const { shoulderAngles, frontHipAngles, backHipAngles } = useStore();
+
+  const hipAngles = [
+    [frontHipAngles[0], frontHipAngles[1]],
+    [frontHipAngles[2], frontHipAngles[3]],
+    [backHipAngles[0], backHipAngles[1]],
+    [backHipAngles[2], backHipAngles[3]],
+  ];
+
+  const position = forwardKinematics(limbIndex, {
+    shoulderAngle: shoulderAngles[limbIndex],
+    leftHipAngle: hipAngles[limbIndex][0],
+    rightHipAngle: hipAngles[limbIndex][1],
+  });
+
   return (
     <mesh position={position}>
       <sphereGeometry args={[0.5]} />
