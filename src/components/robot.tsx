@@ -128,7 +128,7 @@ function useLimits(jointRef: ReturnType<typeof useRevoluteJoint>, min: number, m
 
 function useMotorPosition(jointRef: ReturnType<typeof useRevoluteJoint>, targetPos: number) {
   return useFrame(() => {
-    jointRef.current?.configureMotorPosition(targetPos, 2000, 250);
+    jointRef.current?.configureMotorPosition(targetPos, 2000, 1000);
   });
 }
 

@@ -14,6 +14,7 @@ import {
 } from "@heroicons/react/16/solid";
 import { Button, Slider, Tab, Tabs } from "@heroui/react";
 import { Panel } from "./dashboard";
+import { useStore } from "@/store";
 
 function PoseSlider({ label, icons }: { label: string; icons: React.ReactNode[] }) {
   return (
@@ -32,6 +33,82 @@ function PoseSlider({ label, icons }: { label: string; icons: React.ReactNode[] 
 }
 
 export function PosePanel() {
+  const { setShoulderAngles, setFrontHipAngles, setBackHipAngles } = useStore();
+
+  const poses = [
+    {
+      name: "Up",
+      handlePress: () => {
+        setShoulderAngles([0, 0, 0, 0]);
+        setFrontHipAngles([100, 100, 100, 100]);
+        setBackHipAngles([100, 100, 100, 100]);
+      },
+    },
+    {
+      name: "Down",
+      handlePress: () => {
+        setShoulderAngles([0, 0, 0, 0]);
+        setFrontHipAngles([-100, -100, -100, -100]);
+        setBackHipAngles([-100, -100, -100, -100]);
+      },
+    },
+    {
+      name: "Tilt up",
+      handlePress: () => {
+        setShoulderAngles([100, -100, 100, -100]);
+        setFrontHipAngles([100, 100, 100, 100]);
+        setBackHipAngles([-100, -100, -100, -100]);
+      },
+    },
+    {
+      name: "Tilt down",
+      handlePress: () => {
+        setShoulderAngles([-100, 100, -100, 100]);
+        setFrontHipAngles([-100, -100, -100, -100]);
+        setBackHipAngles([100, 100, 100, 100]);
+      },
+    },
+    {
+      name: "Lean left",
+      handlePress: () => {},
+    },
+    { name: "Lean right", handlePress: () => {} },
+    { name: "Turn left", handlePress: () => {} },
+    { name: "Turn right", handlePress: () => {} },
+    {
+      name: "Left",
+      handlePress: () => {
+        setShoulderAngles([0, 0, 0, 0]);
+        setFrontHipAngles([100, -100, 100, -100]);
+        setBackHipAngles([100, -100, 100, -100]);
+      },
+    },
+    {
+      name: "Right",
+      handlePress: () => {
+        setShoulderAngles([0, 0, 0, 0]);
+        setFrontHipAngles([-100, 100, -100, 100]);
+        setBackHipAngles([-100, 100, -100, 100]);
+      },
+    },
+    {
+      name: "Forward",
+      handlePress: () => {
+        setShoulderAngles([100, -100, 100, -100]);
+        setFrontHipAngles([100, 100, 100, 100]);
+        setBackHipAngles([100, 100, 100, 100]);
+      },
+    },
+    {
+      name: "Backward",
+      handlePress: () => {
+        setShoulderAngles([-100, 100, -100, 100]);
+        setFrontHipAngles([100, 100, 100, 100]);
+        setBackHipAngles([100, 100, 100, 100]);
+      },
+    },
+  ];
+
   return (
     <Panel
       title="Pose control"
@@ -44,42 +121,11 @@ export function PosePanel() {
       <Tabs fullWidth>
         <Tab key="presets" title="Presets">
           <div className="grid grid-cols-4 gap-3">
-            <Button variant="solid" size="sm">
-              Up
-            </Button>
-            <Button variant="solid" size="sm">
-              Down
-            </Button>
-            <Button variant="solid" size="sm">
-              Tilt up
-            </Button>
-            <Button variant="solid" size="sm">
-              Tilt down
-            </Button>
-            <Button variant="solid" size="sm">
-              Lean left
-            </Button>
-            <Button variant="solid" size="sm">
-              Lean right
-            </Button>
-            <Button variant="solid" size="sm">
-              Turn left
-            </Button>
-            <Button variant="solid" size="sm">
-              Turn right
-            </Button>
-            <Button variant="solid" size="sm">
-              Left
-            </Button>
-            <Button variant="solid" size="sm">
-              Right
-            </Button>
-            <Button variant="solid" size="sm">
-              Forward
-            </Button>
-            <Button variant="solid" size="sm">
-              Backward
-            </Button>
+            {poses.map((pose) => (
+              <Button key={pose.name} variant="solid" size="sm" onPress={pose.handlePress}>
+                {pose.name}
+              </Button>
+            ))}
           </div>
         </Tab>
         <Tab key="position" title="Positiion">
