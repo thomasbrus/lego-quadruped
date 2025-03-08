@@ -188,13 +188,20 @@ export function Robot({ children }: { children?: React.ReactNode }) {
 
   return (
     <group>
-      <RigidBody name="body" collisionGroups={robotCollisionGroups} ref={bodyRef}>
+      <RigidBody name="body" collisionGroups={robotCollisionGroups} ref={bodyRef} density={4}>
         <Body />
         {children}
       </RigidBody>
 
       {shoulderRefs.current.map((shoulderRef, i) => (
-        <RigidBody name="shoulder" key={i} collisionGroups={robotCollisionGroups} ref={shoulderRef} position={shoulderAnchors[i]}>
+        <RigidBody
+          name="shoulder"
+          key={i}
+          collisionGroups={robotCollisionGroups}
+          ref={shoulderRef}
+          position={shoulderAnchors[i]}
+          density={2}
+        >
           {i % 2 === 0 ? <LeftShoulder /> : <RightShoulder />}
         </RigidBody>
       ))}

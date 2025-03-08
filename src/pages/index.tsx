@@ -1,7 +1,7 @@
 import DefaultLayout from "@/layouts/default";
 import { Divider } from "@heroui/react";
 import { CanvasPanel } from "@/components/canvas";
-import { PosePanel } from "@/components/pose";
+import { PosePanel } from "@/components/pose-control";
 import { MotorsPanel } from "@/components/motors";
 import { MessagesPanel } from "@/components/messages";
 import { HubsPanel } from "@/components/hubs";

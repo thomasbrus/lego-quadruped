@@ -13,7 +13,7 @@ function Floor() {
 
 export function World({ debug, children }: { debug: boolean; children: React.ReactNode }) {
   return (
-    <Physics debug={debug} colliders={false} gravity={[0, -15, 0]}>
+    <Physics debug={debug} colliders={false} gravity={[0, -16, 0]}>
       {children}
       <Floor />
     </Physics>

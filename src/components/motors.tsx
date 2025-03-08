@@ -1,6 +1,7 @@
 import { Button, Slider, Tab, Table, TableBody, TableCell, TableColumn, TableHeader, TableRow, Tabs } from "@heroui/react";
 import { Panel } from "./dashboard";
-import { Angles, useStore } from "@/store";
+import { useStore } from "@/store";
+import { Angles } from "./poses";
 
 function MotorsTable({ values, onChange }: { values: Angles; onChange: (value: number[]) => void }) {
   const motors = [
@@ -53,13 +54,13 @@ function MotorAngleSlider({ label, value, onChange }: { label: string; value: nu
 }
 
 export function MotorsPanel() {
-  const { shoulderAngles, frontHipAngles, backHipAngles, setShoulderAngles, setFrontHipAngles, setBackHipAngles, resetAngles } = useStore();
+  const { shoulderAngles, frontHipAngles, backHipAngles, setShoulderAngles, setFrontHipAngles, setBackHipAngles, resetPose } = useStore();
 
   return (
     <Panel
       title="Motor control"
       actions={
-        <Button variant="faded" size="sm" onPress={resetAngles}>
+        <Button variant="faded" size="sm" onPress={resetPose}>
           Reset
         </Button>
       }
