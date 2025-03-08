@@ -1,6 +1,6 @@
 import { Vector2 } from "three";
 
-export function bottomCircleIntersection(center1: Vector2, radius1: number, center2: Vector2, radius2: number): Vector2 {
+export function circleIntersection(center1: Vector2, radius1: number, center2: Vector2, radius2: number): Vector2 {
   const d = center1.distanceTo(center2);
 
   if (d > radius1 + radius2) {
@@ -22,11 +22,5 @@ export function bottomCircleIntersection(center1: Vector2, radius1: number, cent
   const centerIntersection = new Vector2().copy(center1).add(direction.clone().multiplyScalar(a));
 
   // We want the bottom intersection, so we subtract the perpendicular vector
-  const bottomIntersection = new Vector2().copy(centerIntersection).sub(perpendicular.clone().multiplyScalar(h));
-
-  if (d === radius1 + radius2 || d === Math.abs(radius1 - radius2)) {
-    return bottomIntersection;
-  }
-
-  return bottomIntersection;
+  return new Vector2().copy(centerIntersection).sub(perpendicular.clone().multiplyScalar(h));
 }
