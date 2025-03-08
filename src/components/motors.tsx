@@ -53,13 +53,13 @@ function MotorAngleSlider({ label, value, onChange }: { label: string; value: nu
 }
 
 export function MotorsPanel() {
-  const { shoulderAngles, frontHipAngles, backHipAngles, setShoulderAngles, setFrontHipAngles, setBackHipAngles } = useStore();
+  const { shoulderAngles, frontHipAngles, backHipAngles, setShoulderAngles, setFrontHipAngles, setBackHipAngles, resetAngles } = useStore();
 
   return (
     <Panel
       title="Motor control"
       actions={
-        <Button variant="faded" size="sm">
+        <Button variant="faded" size="sm" onPress={resetAngles}>
           Reset
         </Button>
       }

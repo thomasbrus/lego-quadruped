@@ -33,7 +33,7 @@ function PoseSlider({ label, icons }: { label: string; icons: React.ReactNode[] 
 }
 
 export function PosePanel() {
-  const { setShoulderAngles, setFrontHipAngles, setBackHipAngles } = useStore();
+  const { setShoulderAngles, setFrontHipAngles, setBackHipAngles, resetAngles } = useStore();
 
   const poses = [
     {
@@ -113,7 +113,7 @@ export function PosePanel() {
     <Panel
       title="Pose control"
       actions={
-        <Button variant="faded" size="sm">
+        <Button variant="faded" size="sm" onPress={resetAngles}>
           Reset
         </Button>
       }
@@ -128,7 +128,7 @@ export function PosePanel() {
             ))}
           </div>
         </Tab>
-        <Tab key="position" title="Positiion">
+        <Tab key="position" title="Position">
           <div className="grid gap-4">
             <PoseSlider label="Down/Up" icons={[<ArrowLongDownIcon className="w-4" />, <ArrowLongUpIcon className="w-4" />]} />
             <PoseSlider label="Left/Right" icons={[<ArrowDownLeftIcon className="w-4" />, <ArrowUpRightIcon className="w-4" />]} />
