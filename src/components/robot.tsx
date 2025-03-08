@@ -6,12 +6,13 @@ import {
   kneeAnchors,
   kneeAxes,
   shoulderAnchors,
-  shoulderAxes,
+  shoulderAxis,
   zeroAnchor,
   hipRange,
   shoulderRange,
   hipAngleRad,
   shoulderAngleRad,
+  ankleAnchors,
 } from "@/components/kinematics";
 import { Joint, Link, robotCollisionGroups } from "@/components/physics";
 import { useStore } from "@/store";
@@ -44,40 +45,46 @@ function Body() {
   );
 }
 
-function Shoulder() {
+function Shoulder({ children }: { children?: React.ReactNode }) {
   return (
     <Joint type="gear">
-      <Link type="axle" position={[0, 0, -3]}>
+      <Link type="fixed" position={[0, hipAnchors[0].y, 0]}>
         <Joint type="fixed">
-          <Link type="fixed" position={[0, 0, -5]}>
-            <Joint type="fixed">
-              <Link type="fixed" position={[0, 0, -2]} />
-              <Link type="fixed" position={[0, 0, 2]} />
-            </Joint>
-            <group position={[0.5, 1.5, -0.5]} rotation={[0, degToRad(-90), degToRad(180)]}>
-              <Model url="/models/quadruped_shoulder.gltf" />
-            </group>
-          </Link>
+          <Link type="fixed" position={[0, 0, hipAnchors[0].z]} />
+          <Link type="fixed" position={[0, 0, hipAnchors[1].z]} />
         </Joint>
+        {children}
       </Link>
     </Joint>
   );
 }
 
-function Model({ url }: { url: string }) {
-  const { scene } = useLoader(GLTFLoader, url);
-  const copiedScene = useMemo(() => scene.clone(), [scene]);
-  const debug = useStore(({ debug }) => debug);
+function LeftShoulder() {
+  return (
+    <Shoulder>
+      <group position={[-0.5, 1.5, 0.5]} rotation={[0, degToRad(90), degToRad(180)]}>
+        <Model url="/models/quadruped_shoulder.gltf" />
+      </group>
+    </Shoulder>
+  );
+}
 
-  return debug ? null : <primitive object={copiedScene} scale={0.05} />;
+function RightShoulder() {
+  return (
+    <Shoulder>
+      <group position={[0.5, 1.5, -0.5]} rotation={[0, degToRad(-90), degToRad(180)]}>
+        <Model url="/models/quadruped_shoulder.gltf" />
+      </group>
+    </Shoulder>
+  );
 }
 
 function Hip() {
   return (
     <Joint type="gear">
-      <Link type="axle" position={[-2, 0, 0]}>
+      <Link type="axle" position={[kneeAnchors[0].x, 0, 0]}>
         <Joint type="fixed">
-          <Link type="fixed" position={[0, 0, -4]}>
+          <Link type="fixed" position={[0, 0, kneeAnchors[0].z]}>
             <group position={[-1.6, -5.5, 2.5]} rotation={[degToRad(-90), 0, degToRad(-90)]}>
               <Model url="/models/quadruped_hip.gltf" />
             </group>
@@ -91,11 +98,11 @@ function Hip() {
 function Knee() {
   return (
     <Joint type="revolute">
-      <Link type="fixed" position={[1, 0, 0]}>
+      <Link type="fixed" position={[ankleAnchors[0].x, 0, 0]}>
         <Joint type="revolute">
-          <Link type="fixed" position={[5, 0, 0]}>
-            <Link type="fixed" position={[0, 2, 2]}>
-              <Link type="fixed" position={[0, Math.sqrt(2), Math.sqrt(2)]} />
+          <Link type="fixed" position={[-ankleAnchors[0].y - ankleAnchors[0].z, 0, 0]}>
+            <Link type="fixed" position={[0, ankleAnchors[0].z, ankleAnchors[0].z]}>
+              <Link type="fixed" position={[0, Math.sqrt(ankleAnchors[0].z), Math.sqrt(ankleAnchors[0].z)]} />
             </Link>
           </Link>
         </Joint>
@@ -118,6 +125,14 @@ function Ankle() {
       </group>
     </Joint>
   );
+}
+
+function Model({ url }: { url: string }) {
+  const { scene } = useLoader(GLTFLoader, url);
+  const copiedScene = useMemo(() => scene.clone(), [scene]);
+  const debug = useStore(({ debug }) => debug);
+
+  return debug ? null : <primitive object={copiedScene} scale={0.05} />;
 }
 
 function useLimits(jointRef: ReturnType<typeof useRevoluteJoint>, min: number, max: number) {
@@ -143,13 +158,13 @@ export function Robot({ children }: { children?: React.ReactNode }) {
   const hipAngles = [...frontHipAngles, ...backHipAngles];
 
   shoulderRefs.current.map((shoulderRef, i) => {
-    const jointRef = useRevoluteJoint(bodyRef, shoulderRef, [shoulderAnchors[i], zeroAnchor, shoulderAxes[i]]);
+    const jointRef = useRevoluteJoint(bodyRef, shoulderRef, [shoulderAnchors[i], zeroAnchor, shoulderAxis]);
     useLimits(jointRef, -degToRad(shoulderRange) / 2, degToRad(shoulderRange) / 2);
-    useMotorPosition(jointRef, shoulderAngleRad(i, shoulderAngles[i]));
+    useMotorPosition(jointRef, shoulderAngleRad(shoulderAngles[i]));
   });
 
   hipRefs.current.map((hipRef, i) => {
-    const jointRef = useRevoluteJoint(shoulderRefs.current[Math.floor(i / 2)], hipRef, [hipAnchors[i % 4], zeroAnchor, hipAxes[i % 2]]);
+    const jointRef = useRevoluteJoint(shoulderRefs.current[Math.floor(i / 2)], hipRef, [hipAnchors[i % 2], zeroAnchor, hipAxes[i % 2]]);
     useLimits(jointRef, 0, hipRange);
     useMotorPosition(jointRef, hipAngleRad(hipAngles[i]));
   });
@@ -180,9 +195,7 @@ export function Robot({ children }: { children?: React.ReactNode }) {
 
       {shoulderRefs.current.map((shoulderRef, i) => (
         <RigidBody name="shoulder" key={i} collisionGroups={robotCollisionGroups} ref={shoulderRef} position={shoulderAnchors[i]}>
-          <group quaternion={new Quaternion().setFromUnitVectors(shoulderAxes[0].clone(), shoulderAxes[i].clone().normalize())}>
-            <Shoulder />
-          </group>
+          {i % 2 === 0 ? <LeftShoulder /> : <RightShoulder />}
         </RigidBody>
       ))}
 
@@ -192,7 +205,7 @@ export function Robot({ children }: { children?: React.ReactNode }) {
           key={i}
           collisionGroups={robotCollisionGroups}
           ref={hipRef}
-          position={shoulderAnchors[Math.floor(i / 2)].clone().add(hipAnchors[i % 4])}
+          position={shoulderAnchors[Math.floor(i / 2)].clone().add(hipAnchors[i % 2])}
           canSleep={false}
         >
           <group quaternion={new Quaternion().setFromUnitVectors(hipAxes[0].clone(), hipAxes[i % 2].clone().normalize())}>
@@ -209,7 +222,7 @@ export function Robot({ children }: { children?: React.ReactNode }) {
           ref={kneeRef}
           position={shoulderAnchors[Math.floor(i / 2)]
             .clone()
-            .add(hipAnchors[i % 4])
+            .add(hipAnchors[i % 2])
             .add(kneeAnchors[i % 2])}
           canSleep={false}
         >

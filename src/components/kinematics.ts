@@ -10,10 +10,10 @@ export const positiveZAxis = new Vector3(0, 0, 1);
 
 export const zeroAnchor = new Vector3(0, 0, 0);
 
-export const shoulderAnchors = [new Vector3(13, 0, -10), new Vector3(13, 0, 10), new Vector3(-13, 0, -10), new Vector3(-13, 0, 10)];
-export const shoulderAxes = [negativeZAxis, positiveZAxis, negativeZAxis, positiveZAxis];
+export const shoulderAnchors = [new Vector3(13, 0, -13), new Vector3(13, 0, 13), new Vector3(-13, 0, -13), new Vector3(-13, 0, 13)];
+export const shoulderAxis = negativeZAxis;
 
-export const hipAnchors = [new Vector3(0, -5, -5), new Vector3(0, -5, -1), new Vector3(0, -5, 1), new Vector3(0, -5, 5)];
+export const hipAnchors = [new Vector3(0, -5, -2), new Vector3(0, -5, 2)];
 export const hipAxes = [negativeXAxis, positiveXAxis];
 
 export const kneeAnchors = [new Vector3(-2, 0, -4), new Vector3(2, 0, 4)];
@@ -24,7 +24,7 @@ const rightThighLength = new Vector2(kneeAnchors[1].y, kneeAnchors[1].z).length(
 
 export const shoulderAnkleAnchors = [new Vector3(0, -9, -3), new Vector3(0, -9, 3)];
 
-export const ankleAnchors = [new Vector3(0, -7, 2), new Vector3(0, -7, -2)];
+export const ankleAnchors = [new Vector3(1, -7, 2), new Vector3(-1, -7, -2)];
 export const ankleAxes = [positiveXAxis, negativeXAxis];
 
 const leftShinLength = new Vector2(ankleAnchors[0].y, ankleAnchors[0].z).length();
@@ -37,14 +37,6 @@ interface LimbAngles {
   shoulderAngle: number;
   leftHipAngle: number;
   rightHipAngle: number;
-}
-
-function hipAnchorsForShoulder(shoulderIndex: number) {
-  if (shoulderIndex === 0 || shoulderIndex === 2) {
-    return [hipAnchors[0], hipAnchors[1]];
-  } else {
-    return [hipAnchors[2], hipAnchors[3]];
-  }
 }
 
 function getPosition(matrix: Matrix4) {
@@ -62,9 +54,8 @@ function bodyShoulderMatrix(shoulderIndex: number) {
   return new Matrix4().makeTranslation(shoulderAnchor.x, shoulderAnchor.y, shoulderAnchor.z);
 }
 
-export function shoulderAngleRad(shoulderIndex: number, percentage: number) {
-  const sign = shoulderIndex % 2 === 0 ? 1 : -1;
-  return (sign * (degToRad(shoulderRange / 2) * percentage)) / 200;
+export function shoulderAngleRad(percentage: number) {
+  return (degToRad(shoulderRange / 2) * percentage) / 200;
 }
 
 export function hipAngleRad(percentage: number) {
@@ -76,9 +67,8 @@ function shoulderAnglePercentage(radians: number) {
   return (degrees * 200) / (shoulderRange / 2);
 }
 
-function shoulderKneePositions(shoulderIndex: number, leftHipAngle: number, rightHipAngle: number) {
-  const shoulderAxis = shoulderAxes[shoulderIndex];
-  const [leftHipAnchor, rightHipAnchor] = hipAnchorsForShoulder(shoulderIndex);
+function shoulderKneePositions(leftHipAngle: number, rightHipAngle: number) {
+  const [leftHipAnchor, rightHipAnchor] = hipAnchors;
 
   const shoulderLeftHipMatrix = makeTransformationMatrix(shoulderAxis, 0, leftHipAnchor);
   const shoulderRightHipMatrix = makeTransformationMatrix(shoulderAxis, 0, rightHipAnchor);
@@ -99,16 +89,16 @@ function kneesAnklePosition(leftKneePosition: Vector3, rightKneePosition: Vector
   return circleIntersection(v1, leftShinLength, v2, rightShinLength);
 }
 
-function shoulderAnkleMatrix(limbIndex: number, limbAngles: LimbAngles) {
-  const [leftKneePosition, rightKneePosition] = shoulderKneePositions(limbIndex, limbAngles.leftHipAngle, limbAngles.rightHipAngle);
+function shoulderAnkleMatrix(limbAngles: LimbAngles) {
+  const [leftKneePosition, rightKneePosition] = shoulderKneePositions(limbAngles.leftHipAngle, limbAngles.rightHipAngle);
   const position = kneesAnklePosition(leftKneePosition, rightKneePosition);
   const shoulderAnkleTranslation = new Vector3(0, position.y, position.x);
 
-  return makeTransformationMatrix(shoulderAxes[limbIndex], shoulderAngleRad(limbIndex, limbAngles.shoulderAngle), shoulderAnkleTranslation);
+  return makeTransformationMatrix(shoulderAxis, shoulderAngleRad(limbAngles.shoulderAngle), shoulderAnkleTranslation);
 }
 
 export function forwardKinematics(limbIndex: number, limbAngles: LimbAngles) {
-  return getPosition(bodyShoulderMatrix(limbIndex).multiply(shoulderAnkleMatrix(limbIndex, limbAngles)));
+  return getPosition(bodyShoulderMatrix(limbIndex).multiply(shoulderAnkleMatrix(limbAngles)));
 }
 
 // Returns the limb angles for a given ankle position
@@ -141,7 +131,7 @@ function solveHipAngles(shoulderAnklePosition: Vector3) {
   const ankleY = -Math.sqrt(shoulderAnklePosition.x ** 2 + shoulderAnklePosition.y ** 2);
   const anklePosition = new Vector2(ankleX, ankleY);
 
-  const [leftHipAnchor, rightHipAnchor] = hipAnchorsForShoulder(0);
+  const [leftHipAnchor, rightHipAnchor] = hipAnchors;
 
   const leftHipPosition = new Vector2(leftHipAnchor.z, leftHipAnchor.y);
   const rightHipPosition = new Vector2(rightHipAnchor.z, rightHipAnchor.y);
