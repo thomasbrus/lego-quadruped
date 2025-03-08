@@ -55,7 +55,7 @@ export function PosePanel() {
     {
       name: "Tilt up",
       handlePress: () => {
-        setShoulderAngles([100, -100, 100, -100]);
+        setShoulderAngles([100, 100, 100, 100]);
         setFrontHipAngles([100, 100, 100, 100]);
         setBackHipAngles([-100, -100, -100, -100]);
       },
@@ -63,7 +63,7 @@ export function PosePanel() {
     {
       name: "Tilt down",
       handlePress: () => {
-        setShoulderAngles([-100, 100, -100, 100]);
+        setShoulderAngles([-100, -100, -100, -100]);
         setFrontHipAngles([-100, -100, -100, -100]);
         setBackHipAngles([100, 100, 100, 100]);
       },
@@ -94,7 +94,7 @@ export function PosePanel() {
     {
       name: "Forward",
       handlePress: () => {
-        setShoulderAngles([100, -100, 100, -100]);
+        setShoulderAngles([100, 100, 100, 100]);
         setFrontHipAngles([100, 100, 100, 100]);
         setBackHipAngles([100, 100, 100, 100]);
       },
@@ -102,7 +102,7 @@ export function PosePanel() {
     {
       name: "Backward",
       handlePress: () => {
-        setShoulderAngles([-100, 100, -100, 100]);
+        setShoulderAngles([-100, -100, -100, -100]);
         setFrontHipAngles([100, 100, 100, 100]);
         setBackHipAngles([100, 100, 100, 100]);
       },

@@ -145,7 +145,7 @@ export function Robot({ children }: { children?: React.ReactNode }) {
   shoulderRefs.current.map((shoulderRef, i) => {
     const jointRef = useRevoluteJoint(bodyRef, shoulderRef, [shoulderAnchors[i], zeroAnchor, shoulderAxes[i]]);
     useLimits(jointRef, -degToRad(shoulderRange) / 2, degToRad(shoulderRange) / 2);
-    useMotorPosition(jointRef, makeShoulderAngle(shoulderAngles[i]));
+    useMotorPosition(jointRef, makeShoulderAngle(i, shoulderAngles[i]));
   });
 
   hipRefs.current.map((hipRef, i) => {
