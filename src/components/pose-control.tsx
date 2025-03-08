@@ -34,7 +34,7 @@ function PoseSlider({ label, icons }: { label: string; icons: React.ReactNode[] 
 }
 
 export function PosePanel() {
-  const { applyPose } = useStore();
+  const { setPose } = useStore();
 
   const zeroPose = Pose.zero();
 
@@ -57,7 +57,7 @@ export function PosePanel() {
     <Panel
       title="Pose control"
       actions={
-        <Button variant="faded" size="sm" onPress={() => applyPose(zeroPose)}>
+        <Button variant="faded" size="sm" onPress={() => setPose(zeroPose)}>
           Reset
         </Button>
       }
@@ -66,7 +66,7 @@ export function PosePanel() {
         <Tab key="presets" title="Presets">
           <div className="grid grid-cols-4 gap-3">
             {presets.map((preset) => (
-              <Button key={preset.name} variant="solid" size="sm" onPress={() => applyPose(preset.pose)}>
+              <Button key={preset.name} variant="solid" size="sm" onPress={() => setPose(preset.pose)}>
                 {preset.name}
               </Button>
             ))}

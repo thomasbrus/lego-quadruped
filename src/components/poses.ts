@@ -9,6 +9,18 @@ export class Pose {
     this.backHipAngles = backHipAngles;
   }
 
+  withShoulderAngles(angles: Angles): Pose {
+    return new Pose(angles, this.frontHipAngles, this.backHipAngles);
+  }
+
+  withFrontHipAngles(angles: Angles): Pose {
+    return new Pose(this.shoulderAngles, angles, this.backHipAngles);
+  }
+
+  withBackHipAngles(angles: Angles): Pose {
+    return new Pose(this.shoulderAngles, this.frontHipAngles, angles);
+  }
+
   getLimbAngles(limbIndex: number): LimbAngles {
     return {
       shoulderAngle: this.shoulderAngles[limbIndex],

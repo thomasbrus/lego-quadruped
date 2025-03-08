@@ -154,7 +154,8 @@ export function Robot({ children }: { children?: React.ReactNode }) {
   const kneeRefs = useRef<RefObject<RapierRigidBody>[]>(Array.from({ length: 8 }, () => createRef()));
   const ankleRefs = useRef<RefObject<RapierRigidBody>[]>(Array.from({ length: 4 }, () => createRef()));
 
-  const { shoulderAngles, frontHipAngles, backHipAngles } = useStore();
+  const { pose } = useStore();
+  const { shoulderAngles, frontHipAngles, backHipAngles } = pose;
   const hipAngles = [...frontHipAngles, ...backHipAngles];
 
   shoulderRefs.current.map((shoulderRef, i) => {

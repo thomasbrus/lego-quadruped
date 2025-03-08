@@ -41,7 +41,8 @@ export function CanvasPanel({ className }: { className?: string }) {
 }
 
 function EndEffector({ limbIndex }: { limbIndex: number }) {
-  const { shoulderAngles, frontHipAngles, backHipAngles } = useStore();
+  const { pose } = useStore();
+  const { shoulderAngles, frontHipAngles, backHipAngles } = pose;
 
   const hipAngles = [
     [frontHipAngles[0], frontHipAngles[1]],

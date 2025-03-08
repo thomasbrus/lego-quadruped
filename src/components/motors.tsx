@@ -54,7 +54,7 @@ function MotorAngleSlider({ label, value, onChange }: { label: string; value: nu
 }
 
 export function MotorsPanel() {
-  const { shoulderAngles, frontHipAngles, backHipAngles, setShoulderAngles, setFrontHipAngles, setBackHipAngles, resetPose } = useStore();
+  const { pose, setPose, resetPose } = useStore();
 
   return (
     <Panel
@@ -67,13 +67,13 @@ export function MotorsPanel() {
     >
       <Tabs fullWidth>
         <Tab key="center" title="Center">
-          <MotorsTable values={shoulderAngles} onChange={(values) => setShoulderAngles(values)} />
+          <MotorsTable values={pose.shoulderAngles} onChange={(values) => setPose(pose.withShoulderAngles(values))} />
         </Tab>
         <Tab key="front" title="Front">
-          <MotorsTable values={frontHipAngles} onChange={(values) => setFrontHipAngles(values)} />
+          <MotorsTable values={pose.frontHipAngles} onChange={(values) => setPose(pose.withFrontHipAngles(values))} />
         </Tab>
         <Tab key="back" title="Back">
-          <MotorsTable values={backHipAngles} onChange={(values) => setBackHipAngles(values)} />
+          <MotorsTable values={pose.backHipAngles} onChange={(values) => setPose(pose.withBackHipAngles(values))} />
         </Tab>
       </Tabs>
     </Panel>
