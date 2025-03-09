@@ -1,6 +1,13 @@
 import { expect, test, describe } from "vitest";
-import { shoulderAngleFromPercentage, shoulderAngleFromRad, hipAngleFromPercentage, hipAngleFromRad } from "./kinematics";
+import {
+  shoulderAngleFromPercentage,
+  shoulderAngleFromRad,
+  hipAngleFromPercentage,
+  hipAngleFromRad,
+  getEndEffectorPosition,
+} from "./kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
+import { Configuration } from "./configurations";
 
 describe("shoulderAngleFromPercentage", () => {
   test("converts percentage to radians", () => {
@@ -51,5 +58,88 @@ describe("hipAngleFromRad", () => {
   test("throws error for out of range values", () => {
     expect(() => hipAngleFromRad(degToRad(91))).toThrowError("Value is out of range: 91 (0, 90)");
     expect(() => hipAngleFromRad(degToRad(-1))).toThrowError("Value is out of range: -1 (0, 90)");
+  });
+});
+
+describe("getEndEffectorPosition", () => {
+  const x = 13;
+  const y = -13.28;
+  const z = -13;
+
+  const calculatePosition = (limbIndex: number, configuration: Configuration) => {
+    return getEndEffectorPosition(limbIndex, configuration.getLimbConfiguration(0));
+  };
+
+  test("handles zero configuration", () => {
+    const position = calculatePosition(0, Configuration.zero());
+    expect(position.x).toBeCloseTo(x);
+    expect(position.y).toBeCloseTo(y);
+    expect(position.z).toBeCloseTo(z);
+  });
+
+  test("handles up configuration", () => {
+    const position = calculatePosition(0, Configuration.up());
+    expect(position.y).toBeLessThan(y);
+  });
+
+  test("handles down configuration", () => {
+    const position = calculatePosition(0, Configuration.down());
+    expect(position.y).toBeGreaterThan(y);
+  });
+
+  test("handles left configuration", () => {
+    const position = calculatePosition(0, Configuration.left());
+    expect(position.x).toBeCloseTo(x);
+    expect(position.y).toBeGreaterThan(y);
+    expect(position.z).toBeGreaterThan(z);
+  });
+
+  test("handles right configuration", () => {
+    const position = calculatePosition(0, Configuration.right());
+    expect(position.x).toBeCloseTo(x);
+    expect(position.y).toBeGreaterThan(y);
+    expect(position.z).toBeLessThan(z);
+  });
+
+  test("handles forward configuration", () => {
+    const position = calculatePosition(0, Configuration.forward());
+    expect(position.x).toBeLessThan(x);
+    expect(position.y).toBeGreaterThan(y);
+    expect(position.z).toBeCloseTo(z);
+  });
+
+  test("handles backward configuration", () => {
+    const position = calculatePosition(0, Configuration.backward());
+    expect(position.x).toBeGreaterThan(x);
+    expect(position.y).toBeGreaterThan(y);
+    expect(position.z).toBeCloseTo(z);
+  });
+
+  test("handles fall left configuration", () => {
+    const position = calculatePosition(0, Configuration.fallLeft());
+    expect(position.x).toBeCloseTo(x);
+    expect(position.y).toBeGreaterThan(y);
+    expect(position.z).toBeCloseTo(z);
+  });
+
+  test("handles fall right configuration", () => {
+    const position = calculatePosition(0, Configuration.fallRight());
+    expect(position.x).toBeCloseTo(x);
+    expect(position.y).toBeLessThan(y);
+    expect(position.z).toBeCloseTo(z);
+  });
+
+  test("handles fall forward configuration", () => {
+    const position = calculatePosition(0, Configuration.fallForward());
+    expect(position.x).toBeCloseTo(x);
+    expect(position.y).toBeGreaterThan(y);
+    expect(position.z).toBeCloseTo(z);
+  });
+
+  test("handles fall backward configuration", () => {
+    const position = calculatePosition(0, Configuration.fallBackward());
+    expect(position.x).toBeCloseTo(x);
+    expect(position.y).toBeLessThan(y);
+    expect(position.z).toBeCloseTo(z);
   });
 });

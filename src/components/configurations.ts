@@ -1,5 +1,5 @@
 import { Euler, Vector3 } from "three";
-import { bodySupportPose, getEndEffectorPosition, solveLimbConfiguration } from "./kinematics";
+import { bodySupportPose, getEndEffectorPosition } from "./kinematics";
 
 export type Angles = number[];
 
