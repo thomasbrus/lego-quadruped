@@ -109,17 +109,21 @@ export function limbForwardKinematics(limbIndex: number, limbConfiguration: Limb
   return getPosition(bodyShoulderPose(limbIndex).multiply(shoulderAnkleMatrix(limbConfiguration)));
 }
 
-export function limbInverseKinematics(limbIndex: number, endEffectorPosition: Vector3) {
+export function limbInverseKinematics(limbIndex: number, endEffector: Vector3) {
   const shoulderAnchor = shoulderAnchors[limbIndex];
-  const shoulderAnklePosition = new Vector3().copy(endEffectorPosition).sub(shoulderAnchor);
+  const shoulderAnklePosition = new Vector3().copy(endEffector).sub(shoulderAnchor);
   const shoulderAngle = solveShoulderAngle(shoulderAnklePosition);
   const [leftHipAngle, rightHipAngle] = solveHipAngles(shoulderAnklePosition);
 
   return new LimbConfiguration(shoulderAngleFromRad(shoulderAngle), hipAngleFromRad(leftHipAngle), hipAngleFromRad(rightHipAngle));
 }
 
-function inverseKinematics(endEffectorPositions: Vector3[]): Configuration {
-  const limbConfigurations = endEffectorPositions.map((endEffectorPosition, i) => limbInverseKinematics(i, endEffectorPosition));
+export function forwardKinematics(configuration: Configuration) {
+  return [0, 1, 2, 3].map((limbIndex) => limbForwardKinematics(limbIndex, configuration.getLimbConfiguration(limbIndex)));
+}
+
+export function inverseKinematics(endEffectors: Vector3[]): Configuration {
+  const limbConfigurations = endEffectors.map((endEffector, i) => limbInverseKinematics(i, endEffector));
   return Configuration.fromLimbConfigurations(limbConfigurations);
 }
 
@@ -146,22 +150,37 @@ function solveHipAngles(shoulderAnklePosition: Vector3) {
   return [degToRad(45) - leftHipAngle, degToRad(45) - rightHipAngle];
 }
 
-export function bodySupportPose(configuration: Configuration) {
-  const endEffectors = [0, 1, 2, 3].map((limbIndex) => limbForwardKinematics(limbIndex, configuration.getLimbConfiguration(limbIndex)));
-  const shoulderPositions = endEffectors.map((_e, i) => getPosition(bodyShoulderPose(i)));
+export function planeForwardKinematics(limbIndex: number, rotation: Quaternion, translation: Vector3, scale: Vector3) {
+  const plane = planeInverseKinematics(forwardKinematics(Configuration.zero()));
+  const shoulderAnchor = shoulderAnchors[limbIndex].clone();
 
+  // Make a transformation matrix from the rotation and translation and scale
+  const rotationMatrix = new Matrix4().makeRotationFromQuaternion(rotation);
+  const translationMatrix = new Matrix4().makeTranslation(
+    translation.x + shoulderAnchor.x * scale.x,
+    translation.y + shoulderAnchor.y * scale.y,
+    translation.z + shoulderAnchor.z * scale.z
+  );
+  const transformationMatrix = new Matrix4().multiplyMatrices(rotationMatrix, translationMatrix);
+
+  // Apply the transformation matrix to the zero support pose
+  return getPosition(plane.multiply(transformationMatrix));
+}
+
+export function planeInverseKinematics(endEffectors: Vector3[]) {
+  const shoulderPositions = endEffectors.map((_e, i) => getPosition(bodyShoulderPose(i)));
   return createPlaneTransformationMatrix(shoulderPositions, endEffectors);
 }
 
-function createPlaneTransformationMatrix(shoulderPlanePoints: Vector3[], supportPlanePoints: Vector3[]) {
+function createPlaneTransformationMatrix(shoulderPlanePoints: Vector3[], planePoints: Vector3[]) {
   const shoulderNormal = calculatePlaneNormal(shoulderPlanePoints);
-  const supportNormal = calculatePlaneNormal(supportPlanePoints);
+  const supportNormal = calculatePlaneNormal(planePoints);
 
   const quaternion = new Quaternion().setFromUnitVectors(shoulderNormal, supportNormal);
   const rotationMatrix = new Matrix4().makeRotationFromQuaternion(quaternion);
 
   const shoulderCentroid = calculateCentroid(shoulderPlanePoints);
-  const supportCentroid = calculateCentroid(supportPlanePoints);
+  const supportCentroid = calculateCentroid(planePoints);
   const translationVector = supportCentroid.clone().sub(shoulderCentroid);
   const translationMatrix = new Matrix4().makeTranslation(translationVector.x, translationVector.y, translationVector.z);
 

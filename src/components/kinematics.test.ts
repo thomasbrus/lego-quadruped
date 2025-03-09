@@ -6,10 +6,13 @@ import {
   hipAngleFromRad,
   limbForwardKinematics,
   limbInverseKinematics,
+  planeForwardKinematics,
 } from "./kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
 import { LimbConfiguration } from "./configurations";
-import { Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
+
+const endEffector = new Vector3(13, -13.28, -13);
 
 describe("shoulderAngleFromPercentage", () => {
   test("converts percentage to radians", () => {
@@ -64,81 +67,77 @@ describe("hipAngleFromRad", () => {
 });
 
 describe("limbForwardKinematics", () => {
-  const x = 13;
-  const y = -13.28;
-  const z = -13;
-
   test("handles zero configuration", () => {
     const position = limbForwardKinematics(0, LimbConfiguration.zero());
-    expect(position.x).toBeCloseTo(x);
-    expect(position.y).toBeCloseTo(y);
-    expect(position.z).toBeCloseTo(z);
+    expect(position.x).toBeCloseTo(endEffector.x);
+    expect(position.y).toBeCloseTo(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z);
   });
 
   test("handles up configuration", () => {
     const position = limbForwardKinematics(0, LimbConfiguration.up());
-    expect(position.y).toBeLessThan(y);
+    expect(position.y).toBeLessThan(endEffector.y);
   });
 
   test("handles down configuration", () => {
     const position = limbForwardKinematics(0, LimbConfiguration.down());
-    expect(position.y).toBeGreaterThan(y);
+    expect(position.y).toBeGreaterThan(endEffector.y);
   });
 
   test("handles left configuration", () => {
     const position = limbForwardKinematics(0, LimbConfiguration.left());
-    expect(position.x).toBeCloseTo(x);
-    expect(position.y).toBeGreaterThan(y);
-    expect(position.z).toBeGreaterThan(z);
+    expect(position.x).toBeCloseTo(endEffector.x);
+    expect(position.y).toBeGreaterThan(endEffector.y);
+    expect(position.z).toBeGreaterThan(endEffector.z);
   });
 
   test("handles right configuration", () => {
     const position = limbForwardKinematics(0, LimbConfiguration.right());
-    expect(position.x).toBeCloseTo(x);
-    expect(position.y).toBeGreaterThan(y);
-    expect(position.z).toBeLessThan(z);
+    expect(position.x).toBeCloseTo(endEffector.x);
+    expect(position.y).toBeGreaterThan(endEffector.y);
+    expect(position.z).toBeLessThan(endEffector.z);
   });
 
   test("handles forward configuration", () => {
     const position = limbForwardKinematics(0, LimbConfiguration.forward());
-    expect(position.x).toBeLessThan(x);
-    expect(position.y).toBeGreaterThan(y);
-    expect(position.z).toBeCloseTo(z);
+    expect(position.x).toBeLessThan(endEffector.x);
+    expect(position.y).toBeGreaterThan(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z);
   });
 
   test("handles backward configuration", () => {
     const position = limbForwardKinematics(0, LimbConfiguration.backward());
-    expect(position.x).toBeGreaterThan(x);
-    expect(position.y).toBeGreaterThan(y);
-    expect(position.z).toBeCloseTo(z);
+    expect(position.x).toBeGreaterThan(endEffector.x);
+    expect(position.y).toBeGreaterThan(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z);
   });
 
   test("handles fall left configuration", () => {
     const position = limbForwardKinematics(0, LimbConfiguration.fallLeft(0));
-    expect(position.x).toBeCloseTo(x);
-    expect(position.y).toBeGreaterThan(y);
-    expect(position.z).toBeCloseTo(z);
+    expect(position.x).toBeCloseTo(endEffector.x);
+    expect(position.y).toBeGreaterThan(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z);
   });
 
   test("handles fall right configuration", () => {
     const position = limbForwardKinematics(0, LimbConfiguration.fallRight(0));
-    expect(position.x).toBeCloseTo(x);
-    expect(position.y).toBeLessThan(y);
-    expect(position.z).toBeCloseTo(z);
+    expect(position.x).toBeCloseTo(endEffector.x);
+    expect(position.y).toBeLessThan(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z);
   });
 
   test("handles fall forward configuration", () => {
     const position = limbForwardKinematics(0, LimbConfiguration.fallForward(0));
-    expect(position.x).toBeCloseTo(x);
-    expect(position.y).toBeGreaterThan(y);
-    expect(position.z).toBeCloseTo(z);
+    expect(position.x).toBeCloseTo(endEffector.x);
+    expect(position.y).toBeGreaterThan(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z);
   });
 
   test("handles fall backward configuration", () => {
     const position = limbForwardKinematics(0, LimbConfiguration.fallBackward(0));
-    expect(position.x).toBeCloseTo(x);
-    expect(position.y).toBeLessThan(y);
-    expect(position.z).toBeCloseTo(z);
+    expect(position.x).toBeCloseTo(endEffector.x);
+    expect(position.y).toBeLessThan(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z);
   });
 
   test("acts as the inverse of limbInverseKinematics", () => {
@@ -256,5 +255,80 @@ describe("limbInverseKinematics", () => {
     expect(solvedLimbConfiguration.shoulderAngle).toBeCloseTo(shoulderAngle);
     expect(solvedLimbConfiguration.leftHipAngle).toBeCloseTo(leftHipAngle);
     expect(solvedLimbConfiguration.rightHipAngle).toBeCloseTo(rightHipAngle);
+  });
+});
+
+describe("planeForwardKinematics", () => {
+  test("returns the correct initial position", () => {
+    const position = planeForwardKinematics(0, new Quaternion(), new Vector3(), new Vector3(1, 1, 1));
+    expect(position.x).toBeCloseTo(endEffector.x);
+    expect(position.y).toBeCloseTo(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z);
+  });
+
+  test("handles rotation along the x-axis", () => {
+    const rotation = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), degToRad(10));
+    const position = planeForwardKinematics(0, rotation, new Vector3(), new Vector3(1, 1, 1));
+    expect(position.x).toBeCloseTo(endEffector.x);
+    expect(position.y).toBeGreaterThan(endEffector.y);
+    expect(position.z).toBeGreaterThan(endEffector.z);
+  });
+
+  test("handles translation along the x-axis", () => {
+    const position = planeForwardKinematics(0, new Quaternion(), new Vector3(1, 0, 0), new Vector3(1, 1, 1));
+    expect(position.x).toBeCloseTo(endEffector.x + 1);
+    expect(position.y).toBeCloseTo(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z);
+  });
+
+  test("handles scaling along the x-axis", () => {
+    const position = planeForwardKinematics(0, new Quaternion(), new Vector3(), new Vector3(2, 1, 1));
+    expect(position.x).toBeCloseTo(endEffector.x * 2);
+    expect(position.y).toBeCloseTo(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z);
+  });
+
+  test("handles rotation along the y-axis", () => {
+    const rotation = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), degToRad(10));
+    const position = planeForwardKinematics(0, rotation, new Vector3(), new Vector3(1, 1, 1));
+    expect(position.x).toBeLessThan(endEffector.x);
+    expect(position.y).toBeCloseTo(endEffector.y);
+    expect(position.z).toBeLessThan(endEffector.z);
+  });
+
+  test("handles translation along the y-axis", () => {
+    const position = planeForwardKinematics(0, new Quaternion(), new Vector3(0, 1, 0), new Vector3(1, 1, 1));
+    expect(position.x).toBeCloseTo(endEffector.x);
+    expect(position.y).toBeCloseTo(endEffector.y + 1);
+    expect(position.z).toBeCloseTo(endEffector.z);
+  });
+
+  test("ignores scaling along the y-axis", () => {
+    const position = planeForwardKinematics(0, new Quaternion(), new Vector3(), new Vector3(1, 2, 1));
+    expect(position.x).toBeCloseTo(endEffector.x);
+    expect(position.y).toBeCloseTo(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z);
+  });
+
+  test("handles rotation along the z-axis", () => {
+    const rotation = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), degToRad(10));
+    const position = planeForwardKinematics(0, rotation, new Vector3(), new Vector3(1, 1, 1));
+    expect(position.x).toBeLessThan(endEffector.x);
+    expect(position.y).toBeGreaterThan(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z);
+  });
+
+  test("handles translation along the z-axis", () => {
+    const position = planeForwardKinematics(0, new Quaternion(), new Vector3(0, 0, 1), new Vector3(1, 1, 1));
+    expect(position.x).toBeCloseTo(endEffector.x);
+    expect(position.y).toBeCloseTo(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z + 1);
+  });
+
+  test("handles scaling along the z-axis", () => {
+    const position = planeForwardKinematics(0, new Quaternion(), new Vector3(), new Vector3(1, 1, 2));
+    expect(position.x).toBeCloseTo(endEffector.x);
+    expect(position.y).toBeCloseTo(endEffector.y);
+    expect(position.z).toBeCloseTo(endEffector.z * 2);
   });
 });

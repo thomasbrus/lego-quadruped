@@ -5,7 +5,7 @@ import { useStore } from "@/store";
 import { Checkbox, commonColors } from "@heroui/react";
 import { World } from "./world";
 import { Robot } from "./robot";
-import { bodySupportPose, limbForwardKinematics } from "./kinematics";
+import { planeInverseKinematics, limbForwardKinematics, forwardKinematics } from "./kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
 import clsx from "clsx";
 import { DoubleSide, Vector3 } from "three";
@@ -30,7 +30,7 @@ export function CanvasPanel({ className }: { className?: string }) {
                   <EndEffector limbIndex={1} />
                   <EndEffector limbIndex={2} />
                   <EndEffector limbIndex={3} />
-                  <SupportPlane />
+                  <Plane />
                 </Robot>
               </group>
             </World>
@@ -56,10 +56,10 @@ function EndEffector({ limbIndex }: { limbIndex: number }) {
   );
 }
 
-function SupportPlane() {
+function Plane() {
   const { configuration } = useStore();
 
-  const matrix = bodySupportPose(configuration);
+  const matrix = planeInverseKinematics(forwardKinematics(configuration));
   const position = new Vector3().setFromMatrixPosition(matrix);
   const euler = new Euler().setFromRotationMatrix(matrix);
 
