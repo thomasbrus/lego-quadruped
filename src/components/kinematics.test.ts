@@ -10,6 +10,12 @@ import {
   minTranslationY,
   maxTranslationY,
   translationY,
+  minTranslationX,
+  maxTranslationX,
+  translationX,
+  minTranslationZ,
+  maxTranslationZ,
+  translationZ,
 } from "./kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
 import { Configuration, LimbConfiguration } from "./configurations";
@@ -336,6 +342,27 @@ describe("planeForwardKinematics", () => {
   });
 });
 
+describe("minTranslationX", () => {
+  test("returns the correct minimum translation along the x-axis", () => {
+    const x = minTranslationX();
+    expect(x).toBeCloseTo(-9.4);
+  });
+});
+
+describe("maxTranslationX", () => {
+  test("returns the correct maximum translation along the x-axis", () => {
+    const x = maxTranslationX();
+    expect(x).toBeCloseTo(9.4);
+  });
+});
+
+describe("translationX", () => {
+  test("returns the correct translation along the x-axis for zero configuration", () => {
+    const x = translationX(Configuration.zero());
+    expect(x).toBeCloseTo(0);
+  });
+});
+
 describe("minTranslationY", () => {
   test("returns the correct minimum translation along the y-axis", () => {
     const y = minTranslationY();
@@ -354,5 +381,26 @@ describe("translationY", () => {
   test("returns the correct translation along the y-axis for zero configuration", () => {
     const y = translationY(Configuration.zero());
     expect(y).toBeCloseTo(-13.28);
+  });
+});
+
+describe("minTranslationZ", () => {
+  test("returns the correct minimum translation along the z-axis", () => {
+    const z = minTranslationZ();
+    expect(z).toBeCloseTo(-4.57);
+  });
+});
+
+describe("maxTranslationZ", () => {
+  test("returns the correct maximum translation along the z-axis", () => {
+    const z = maxTranslationZ();
+    expect(z).toBeCloseTo(4.57);
+  });
+});
+
+describe("translationZ", () => {
+  test("returns the correct translation along the z-axis for zero configuration", () => {
+    const z = translationZ(Configuration.zero());
+    expect(z).toBeCloseTo(0);
   });
 });

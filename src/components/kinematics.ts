@@ -167,6 +167,19 @@ export function planeForwardKinematics(limbIndex: number, rotation: Quaternion, 
   return getPosition(plane.multiply(transformationMatrix));
 }
 
+export function minTranslationX() {
+  return translationX(Configuration.forward());
+}
+
+export function maxTranslationX() {
+  return translationX(Configuration.backward());
+}
+
+export function translationX(configuration: Configuration) {
+  const plane = planeInverseKinematics(forwardKinematics(configuration));
+  return getPosition(plane).x;
+}
+
 export function minTranslationY() {
   return translationY(Configuration.up());
 }
@@ -178,6 +191,19 @@ export function maxTranslationY() {
 export function translationY(configuration: Configuration) {
   const plane = planeInverseKinematics(forwardKinematics(configuration));
   return getPosition(plane).y;
+}
+
+export function minTranslationZ() {
+  return translationZ(Configuration.right());
+}
+
+export function maxTranslationZ() {
+  return translationZ(Configuration.left());
+}
+
+export function translationZ(configuration: Configuration) {
+  const plane = planeInverseKinematics(forwardKinematics(configuration));
+  return getPosition(plane).z;
 }
 
 export function planeInverseKinematics(endEffectors: Vector3[]) {

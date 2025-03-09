@@ -18,7 +18,19 @@ import { useStore } from "@/store";
 import { Configuration } from "./configurations";
 import { PercentageSlider } from "./sliders";
 import { MathUtils, Quaternion, Vector3 } from "three";
-import { inverseKinematics, maxTranslationY, minTranslationY, planeForwardKinematics, translationY } from "./kinematics";
+import {
+  inverseKinematics,
+  maxTranslationX,
+  maxTranslationY,
+  minTranslationX,
+  minTranslationY,
+  minTranslationZ,
+  maxTranslationZ,
+  planeForwardKinematics,
+  translationX,
+  translationY,
+  translationZ,
+} from "./kinematics";
 import { useDeferredValue, useEffect, useState } from "react";
 
 class Posture {
@@ -69,10 +81,13 @@ export function PosturePanel() {
   const { configuration, setConfiguration } = useStore();
   const zeroConfiguration = Configuration.zero();
 
-  const applyTranslationY = (mappedValue: number) => {
-    const zeroTranslateY = translationY(zeroConfiguration);
-    const translateY = mappedValue - zeroTranslateY;
-    const translation = new Vector3(0, translateY, 0);
+  const zeroTranslateX = translationX(zeroConfiguration);
+  const zeroTranslateY = translationY(zeroConfiguration);
+  const zeroTranslateZ = translationZ(zeroConfiguration);
+
+  const applyTranslationX = (mappedValue: number) => {
+    const translateX = mappedValue - zeroTranslateX;
+    const translation = new Vector3(translateX, translationY(configuration) - zeroTranslateY, translationZ(configuration) - zeroTranslateZ);
 
     const endEffectors = [
       planeForwardKinematics(0, new Quaternion(), translation, new Vector3(1, 1, 1)),
@@ -81,7 +96,39 @@ export function PosturePanel() {
       planeForwardKinematics(3, new Quaternion(), translation, new Vector3(1, 1, 1)),
     ];
 
-    setConfiguration(inverseKinematics(endEffectors));
+    try {
+      setConfiguration(inverseKinematics(endEffectors));
+    } catch (error) {}
+  };
+
+  const applyTranslationY = (mappedValue: number) => {
+    const translateY = mappedValue - zeroTranslateY;
+    const translation = new Vector3(translationX(configuration) - zeroTranslateX, translateY, translationZ(configuration) - zeroTranslateZ);
+
+    const endEffectors = [
+      planeForwardKinematics(0, new Quaternion(), translation, new Vector3(1, 1, 1)),
+      planeForwardKinematics(1, new Quaternion(), translation, new Vector3(1, 1, 1)),
+      planeForwardKinematics(2, new Quaternion(), translation, new Vector3(1, 1, 1)),
+      planeForwardKinematics(3, new Quaternion(), translation, new Vector3(1, 1, 1)),
+    ];
+
+    try {
+      setConfiguration(inverseKinematics(endEffectors));
+    } catch (error) {}
+  };
+
+  const applyTranslationZ = (mappedValue: number) => {
+    const translateZ = mappedValue - zeroTranslateZ;
+    const translation = new Vector3(translationX(configuration) - zeroTranslateX, translationY(configuration) - zeroTranslateY, translateZ);
+    const endEffectors = [
+      planeForwardKinematics(0, new Quaternion(), translation, new Vector3(1, 1, 1)),
+      planeForwardKinematics(1, new Quaternion(), translation, new Vector3(1, 1, 1)),
+      planeForwardKinematics(2, new Quaternion(), translation, new Vector3(1, 1, 1)),
+      planeForwardKinematics(3, new Quaternion(), translation, new Vector3(1, 1, 1)),
+    ];
+    try {
+      setConfiguration(inverseKinematics(endEffectors));
+    } catch (error) {}
   };
 
   const [downUp, handleDownUpChange, handleDownUpChangeEnd] = usePostureControl(
@@ -89,6 +136,20 @@ export function PosturePanel() {
     minTranslationY(),
     maxTranslationY(),
     applyTranslationY
+  );
+
+  const [leftRight, handleLeftRightChange, handleLeftRightChangeEnd] = usePostureControl(
+    translationZ(configuration),
+    minTranslationZ(),
+    maxTranslationZ(),
+    applyTranslationZ
+  );
+
+  const [backwardForward, handleBackwardForwardChange, handleBackwardForwardChangeEnd] = usePostureControl(
+    translationX(configuration),
+    minTranslationX(),
+    maxTranslationX(),
+    applyTranslationX
   );
 
   function sliderEndContent(Icon1: React.ComponentType<{ className?: string }>, Icon2: React.ComponentType<{ className?: string }>) {
@@ -130,15 +191,17 @@ export function PosturePanel() {
             />
             <PercentageSlider
               label="Left/Right"
+              value={leftRight}
+              onChange={handleLeftRightChange}
+              onChangeEnd={handleLeftRightChangeEnd}
               endContent={sliderEndContent(ArrowDownLeftIcon, ArrowUpRightIcon)}
-              value={0}
-              onChange={() => {}}
             />
             <PercentageSlider
               label="Backward/Forward"
+              value={backwardForward}
+              onChange={handleBackwardForwardChange}
+              onChangeEnd={handleBackwardForwardChangeEnd}
               endContent={sliderEndContent(ArrowLongLeftIcon, ArrowLongRightIcon)}
-              value={0}
-              onChange={() => {}}
             />
           </div>
         </Tab>
@@ -146,21 +209,21 @@ export function PosturePanel() {
           <div className="grid gap-4">
             <PercentageSlider
               label="Tilt down/up"
-              endContent={sliderEndContent(ArrowTurnRightDownIcon, ArrowTurnRightUpIcon)}
               value={0}
               onChange={() => {}}
+              endContent={sliderEndContent(ArrowTurnRightDownIcon, ArrowTurnRightUpIcon)}
             />
             <PercentageSlider
               label="Lean left/right"
-              endContent={sliderEndContent(ArrowUturnDownIcon, ArrowUturnUpIcon)}
               value={0}
               onChange={() => {}}
+              endContent={sliderEndContent(ArrowUturnDownIcon, ArrowUturnUpIcon)}
             />
             <PercentageSlider
               label="Turn left/right"
-              endContent={sliderEndContent(ArrowUturnLeftIcon, ArrowUturnRightIcon)}
               value={0}
               onChange={() => {}}
+              endContent={sliderEndContent(ArrowUturnLeftIcon, ArrowUturnRightIcon)}
             />
           </div>
         </Tab>
