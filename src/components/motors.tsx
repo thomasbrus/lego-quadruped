@@ -1,7 +1,8 @@
-import { Button, Slider, Tab, Table, TableBody, TableCell, TableColumn, TableHeader, TableRow, Tabs } from "@heroui/react";
+import { Button, Tab, Table, TableBody, TableCell, TableColumn, TableHeader, TableRow, Tabs } from "@heroui/react";
 import { Panel } from "./dashboard";
 import { useStore } from "@/store";
-import { Angles } from "./poses";
+import { Angles } from "./configurations";
+import { PercentageSlider } from "./sliders";
 
 function MotorsTable({ values, onChange }: { values: Angles; onChange: (value: number[]) => void }) {
   const motors = [
@@ -27,7 +28,7 @@ function MotorsTable({ values, onChange }: { values: Angles; onChange: (value: n
           <TableRow key={name}>
             <TableCell>
               <div className="flex gap-2">
-                <MotorAngleSlider label={name} value={value} onChange={(value) => handleChange(index, value)} />
+                <PercentageSlider label={name} value={value} onChange={(value) => handleChange(index, value)} />
               </div>
             </TableCell>
           </TableRow>
@@ -37,43 +38,36 @@ function MotorsTable({ values, onChange }: { values: Angles; onChange: (value: n
   );
 }
 
-function MotorAngleSlider({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
-  return (
-    <Slider
-      color="foreground"
-      showSteps
-      step={10}
-      value={value}
-      onChange={(value) => onChange([value].flat()[0])}
-      minValue={-100}
-      maxValue={100}
-      getValue={(value) => `${value}%`}
-      label={label}
-    />
-  );
-}
-
 export function MotorsPanel() {
-  const { pose, setPose, resetPose } = useStore();
+  const { configuration, setConfiguration, resetConfiguration } = useStore();
 
   return (
     <Panel
       title="Motor control"
       actions={
-        <Button variant="faded" size="sm" onPress={resetPose}>
+        <Button variant="faded" size="sm" onPress={resetConfiguration}>
           Reset
         </Button>
       }
     >
       <Tabs fullWidth>
         <Tab key="center" title="Center">
-          <MotorsTable values={pose.shoulderAngles} onChange={(values) => setPose(pose.withShoulderAngles(values))} />
+          <MotorsTable
+            values={configuration.shoulderAngles}
+            onChange={(values) => setConfiguration(configuration.withShoulderAngles(values))}
+          />
         </Tab>
         <Tab key="front" title="Front">
-          <MotorsTable values={pose.frontHipAngles} onChange={(values) => setPose(pose.withFrontHipAngles(values))} />
+          <MotorsTable
+            values={configuration.frontHipAngles}
+            onChange={(values) => setConfiguration(configuration.withFrontHipAngles(values))}
+          />
         </Tab>
         <Tab key="back" title="Back">
-          <MotorsTable values={pose.backHipAngles} onChange={(values) => setPose(pose.withBackHipAngles(values))} />
+          <MotorsTable
+            values={configuration.backHipAngles}
+            onChange={(values) => setConfiguration(configuration.withBackHipAngles(values))}
+          />
         </Tab>
       </Tabs>
     </Panel>

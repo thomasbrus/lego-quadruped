@@ -1,30 +1,10 @@
 import DefaultLayout from "@/layouts/default";
-import { Divider } from "@heroui/react";
-import { CanvasPanel } from "@/components/canvas";
-import { PosePanel } from "@/components/pose-control";
-import { MotorsPanel } from "@/components/motors";
-import { MessagesPanel } from "@/components/messages";
-import { HubsPanel } from "@/components/hubs";
-import { Column } from "@/components/dashboard";
+import { Dashboard } from "@/components/dashboard";
 
 export default function IndexPage() {
   return (
     <DefaultLayout>
-      <div className="flex h-full divide-x divide-neutral-700">
-        <Column className="max-w-md shrink-0 hidden">
-          <HubsPanel />
-          <Divider />
-          <MessagesPanel />
-        </Column>
-        <Column className="grow relative">
-          <CanvasPanel className="absolute inset-0" />
-        </Column>
-        <Column className="max-w-md shrink-0">
-          <PosePanel />
-          <Divider />
-          <MotorsPanel />
-        </Column>
-      </div>
+      <Dashboard />
     </DefaultLayout>
   );
 }

@@ -1,18 +1,18 @@
 import { create } from "zustand";
-import { Pose } from "./components/poses";
+import { Configuration } from "@/components/configurations";
 
 interface StoreState {
   debug: boolean;
   setDebug: (debug: boolean) => void;
-  pose: Pose;
-  setPose: (pose: Pose) => void;
-  resetPose: () => void;
+  configuration: Configuration;
+  setConfiguration: (configuration: Configuration) => void;
+  resetConfiguration: () => void;
 }
 
 export const useStore = create<StoreState>((set) => ({
   debug: false,
   setDebug: (debug: boolean) => set({ debug }),
-  pose: Pose.zero(),
-  setPose: (pose: Pose) => set({ pose }),
-  resetPose: () => set({ pose: Pose.zero() }),
+  configuration: Configuration.zero(),
+  setConfiguration: (configuration: Configuration) => set({ configuration }),
+  resetConfiguration: () => set({ configuration: Configuration.zero() }),
 }));

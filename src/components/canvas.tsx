@@ -5,7 +5,7 @@ import { useStore } from "@/store";
 import { Checkbox } from "@heroui/react";
 import { World } from "./world";
 import { Robot } from "./robot";
-import { forwardKinematics } from "./kinematics";
+import { endEffectorPosition } from "./kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
 import clsx from "clsx";
 
@@ -41,21 +41,8 @@ export function CanvasPanel({ className }: { className?: string }) {
 }
 
 function EndEffector({ limbIndex }: { limbIndex: number }) {
-  const { pose } = useStore();
-  const { shoulderAngles, frontHipAngles, backHipAngles } = pose;
-
-  const hipAngles = [
-    [frontHipAngles[0], frontHipAngles[1]],
-    [frontHipAngles[2], frontHipAngles[3]],
-    [backHipAngles[0], backHipAngles[1]],
-    [backHipAngles[2], backHipAngles[3]],
-  ];
-
-  const position = forwardKinematics(limbIndex, {
-    shoulderAngle: shoulderAngles[limbIndex],
-    leftHipAngle: hipAngles[limbIndex][0],
-    rightHipAngle: hipAngles[limbIndex][1],
-  });
+  const { configuration } = useStore();
+  const position = endEffectorPosition(limbIndex, configuration.getLimbConfiguration(limbIndex));
 
   return (
     <mesh position={position}>
