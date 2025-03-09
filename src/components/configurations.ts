@@ -30,8 +30,18 @@ export class Configuration {
     return new Configuration(this.shoulderAngles, this.frontHipAngles, angles);
   }
 
+  getHipAngles(limbIndex: number): [number, number] {
+    const arr: [number, number][] = [
+      [this.frontHipAngles[0], this.frontHipAngles[1]],
+      [this.frontHipAngles[2], this.frontHipAngles[3]],
+      [this.backHipAngles[0], this.backHipAngles[1]],
+      [this.backHipAngles[2], this.backHipAngles[3]],
+    ];
+    return arr[limbIndex];
+  }
+
   getLimbConfiguration(limbIndex: number): LimbConfiguration {
-    return new LimbConfiguration(this.shoulderAngles[limbIndex], this.frontHipAngles[limbIndex], this.backHipAngles[limbIndex]);
+    return new LimbConfiguration(this.shoulderAngles[limbIndex], ...this.getHipAngles(limbIndex));
   }
 
   static zero() {

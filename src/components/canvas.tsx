@@ -8,7 +8,8 @@ import { Robot } from "./robot";
 import { bodySupportPose, getEndEffectorPosition } from "./kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
 import clsx from "clsx";
-import { DoubleSide, Euler, Vector3 } from "three";
+import { DoubleSide, Vector3 } from "three";
+import { Euler } from "three";
 
 export function CanvasPanel({ className }: { className?: string }) {
   const { debug } = useStore();
@@ -29,7 +30,7 @@ export function CanvasPanel({ className }: { className?: string }) {
                   <EndEffector limbIndex={1} />
                   <EndEffector limbIndex={2} />
                   <EndEffector limbIndex={3} />
-                  {/* <SupportPlane /> */}
+                  <SupportPlane />
                 </Robot>
               </group>
             </World>
@@ -44,10 +45,11 @@ export function CanvasPanel({ className }: { className?: string }) {
 
 function EndEffector({ limbIndex }: { limbIndex: number }) {
   const { configuration } = useStore();
-  const endEffectorPosition = getEndEffectorPosition(limbIndex, configuration.getLimbConfiguration(limbIndex));
+  const limbConfiguration = configuration.getLimbConfiguration(limbIndex);
+  const position = getEndEffectorPosition(limbIndex, limbConfiguration);
 
   return (
-    <mesh position={endEffectorPosition}>
+    <mesh position={position}>
       <sphereGeometry args={[0.5]} />
       <meshStandardMaterial color="yellow" />
     </mesh>
@@ -56,16 +58,13 @@ function EndEffector({ limbIndex }: { limbIndex: number }) {
 
 function SupportPlane() {
   const { configuration } = useStore();
-  const matrix = bodySupportPose(configuration);
 
+  const matrix = bodySupportPose(configuration);
   const position = new Vector3().setFromMatrixPosition(matrix);
   const euler = new Euler().setFromRotationMatrix(matrix);
 
-  console.log("Support plane position", position);
-  console.log("Support plane rotation", euler);
-
   return (
-    <group rotation={euler} position={position}>
+    <group position={position} rotation={euler}>
       <mesh rotation={[degToRad(90), 0, 0]}>
         <planeGeometry args={[30, 30]} />
         <meshStandardMaterial color={commonColors.red[200]} side={DoubleSide} />

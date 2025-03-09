@@ -1,7 +1,7 @@
-import { Euler, Matrix4, Quaternion, Vector2, Vector3 } from "three";
-import { degToRad, MathUtils, radToDeg } from "three/src/math/MathUtils.js";
+import { Matrix4, Quaternion, Vector2, Vector3 } from "three";
+import { degToRad, radToDeg } from "three/src/math/MathUtils.js";
 import { circleIntersection } from "./geometry";
-import { LimbConfiguration, Configuration } from "./configurations";
+import { Configuration, LimbConfiguration } from "./configurations";
 
 export const negativeXAxis = new Vector3(-1, 0, 0);
 export const positiveXAxis = new Vector3(1, 0, 0);
@@ -38,7 +38,7 @@ function getPosition(matrix: Matrix4) {
   return new Vector3().setFromMatrixPosition(matrix);
 }
 
-function makeTransformationMatrix(axis: Vector3, angle: number, translation: Vector3) {
+function createTransformationMatrix(axis: Vector3, angle: number, translation: Vector3) {
   const quaternion = new Quaternion().setFromAxisAngle(axis, angle);
   const translationMatrix = new Matrix4().makeTranslation(translation.x, translation.y, translation.z);
   return new Matrix4().makeRotationFromQuaternion(quaternion).multiply(translationMatrix);
@@ -60,16 +60,16 @@ export function hipAngleRad(percentage: number) {
 function shoulderKneePositions(leftHipAngle: number, rightHipAngle: number) {
   const [leftHipAnchor, rightHipAnchor] = hipAnchors;
 
-  const shoulderLeftHipPose = makeTransformationMatrix(shoulderAxis, 0, leftHipAnchor);
-  const shoulderRightHipPose = makeTransformationMatrix(shoulderAxis, 0, rightHipAnchor);
+  const leftShoulderHipPose = createTransformationMatrix(shoulderAxis, 0, leftHipAnchor);
+  const rightShoulderHipPose = createTransformationMatrix(shoulderAxis, 0, rightHipAnchor);
 
-  const leftHipPose = makeTransformationMatrix(hipAxes[0], hipAngleRad(leftHipAngle), kneeAnchors[0]);
-  const rightHipPose = makeTransformationMatrix(hipAxes[1], hipAngleRad(rightHipAngle), kneeAnchors[1]);
+  const leftHipKneePose = createTransformationMatrix(hipAxes[0], hipAngleRad(leftHipAngle), kneeAnchors[0]);
+  const rightHipKneePose = createTransformationMatrix(hipAxes[1], hipAngleRad(rightHipAngle), kneeAnchors[1]);
 
-  const leftKneeMatrix = shoulderLeftHipPose.multiply(leftHipPose);
-  const rightKneeMatrix = shoulderRightHipPose.multiply(rightHipPose);
+  const leftShoulderKneePose = leftShoulderHipPose.multiply(leftHipKneePose);
+  const rightShoulderKneePose = rightShoulderHipPose.multiply(rightHipKneePose);
 
-  return [getPosition(leftKneeMatrix), getPosition(rightKneeMatrix)];
+  return [getPosition(leftShoulderKneePose), getPosition(rightShoulderKneePose)];
 }
 
 function kneesAnklePosition(leftKneePosition: Vector3, rightKneePosition: Vector3) {
@@ -79,48 +79,16 @@ function kneesAnklePosition(leftKneePosition: Vector3, rightKneePosition: Vector
   return circleIntersection(v1, leftShinLength, v2, rightShinLength);
 }
 
-function shoulderAnklePose(limbConfiguration: LimbConfiguration) {
+function shoulderAnkleMatrix(limbConfiguration: LimbConfiguration) {
   const [leftKneePosition, rightKneePosition] = shoulderKneePositions(limbConfiguration.leftHipAngle, limbConfiguration.rightHipAngle);
   const position = kneesAnklePosition(leftKneePosition, rightKneePosition);
   const shoulderAnkleTranslation = new Vector3(0, position.y, position.x);
 
-  return makeTransformationMatrix(shoulderAxis, shoulderAngleRad(limbConfiguration.shoulderAngle), shoulderAnkleTranslation);
-}
-
-function endEffectorPose(limbIndex: number, limbConfiguration: LimbConfiguration) {
-  return bodyShoulderPose(limbIndex).multiply(shoulderAnklePose(limbConfiguration));
+  return createTransformationMatrix(shoulderAxis, shoulderAngleRad(limbConfiguration.shoulderAngle), shoulderAnkleTranslation);
 }
 
 export function getEndEffectorPosition(limbIndex: number, limbConfiguration: LimbConfiguration) {
-  return getPosition(endEffectorPose(limbIndex, limbConfiguration));
-}
-
-function getEndEffectorPositions(configuration: Configuration) {
-  return [0, 1, 2, 3].map((limbIndex) => getEndEffectorPosition(limbIndex, configuration.getLimbConfiguration(limbIndex)));
-}
-
-function getCenterPosition(positions: Vector3[]) {
-  const sum = positions.reduce((acc, position) => acc.add(position), new Vector3());
-  return sum.divideScalar(positions.length);
-}
-
-export function bodySupportPose(configuration: Configuration) {
-  const endEffectors = getEndEffectorPositions(configuration);
-  const centerPosition = getCenterPosition(endEffectors);
-  const frontCenterPosition = getCenterPosition(endEffectors.slice(0, 2));
-  const backCenterPosition = getCenterPosition(endEffectors.slice(2, 4));
-  const leftCenterPosition = getCenterPosition([endEffectors[0], endEffectors[2]]);
-  const rightCenterPosition = getCenterPosition([endEffectors[1], endEffectors[3]]);
-  const depth = Math.abs(frontCenterPosition.x - backCenterPosition.x);
-  const width = Math.abs(leftCenterPosition.z - rightCenterPosition.z);
-
-  const translationMatrix = new Matrix4().makeTranslation(centerPosition.x, centerPosition.y, centerPosition.z);
-  const rotationX = Math.atan2(rightCenterPosition.y - leftCenterPosition.y, width);
-  const rotationY = Math.atan2(frontCenterPosition.z - backCenterPosition.z, frontCenterPosition.x - backCenterPosition.x);
-  const rotationZ = Math.atan2(backCenterPosition.y - frontCenterPosition.y, depth);
-  const quaternion = new Quaternion().setFromEuler(new Euler(rotationX, rotationY, rotationZ));
-
-  return new Matrix4().makeRotationFromQuaternion(quaternion).multiply(translationMatrix);
+  return getPosition(bodyShoulderPose(limbIndex).multiply(shoulderAnkleMatrix(limbConfiguration)));
 }
 
 function shoulderAnglePercentage(radians: number) {
@@ -133,25 +101,20 @@ function hipAnglePercentage(radians: number) {
   return ((45 - degrees) * 200) / hipRange;
 }
 
-function solveLimbConfiguration(limbIndex: number, endEffectorPosition: Vector3) {
+export function solveLimbConfiguration(limbIndex: number, endEffectorPosition: Vector3) {
   const shoulderAnchor = shoulderAnchors[limbIndex];
   const shoulderAnklePosition = new Vector3().copy(endEffectorPosition).sub(shoulderAnchor);
-  const shoulderAngle = solveShoulderAnkleAngle(shoulderAnklePosition);
-  const [leftHipAngle, rightHipAngle] = solveShoulderHipAngles(shoulderAnklePosition);
+  const shoulderAngle = solveShoulderAngle(shoulderAnklePosition);
+  const [leftHipAngle, rightHipAngle] = solveHipAngles(shoulderAnklePosition);
 
   return new LimbConfiguration(shoulderAnglePercentage(shoulderAngle), hipAnglePercentage(leftHipAngle), hipAnglePercentage(rightHipAngle));
 }
 
-export function solveConfiguration(endEffectorPositions: Vector3[]) {
-  const limbConfigurations = endEffectorPositions.map((endEffectorPosition, index) => solveLimbConfiguration(index, endEffectorPosition));
-  return Configuration.fromLimbConfigurations(limbConfigurations);
-}
-
-function solveShoulderAnkleAngle(shoulderAnklePosition: Vector3) {
+function solveShoulderAngle(shoulderAnklePosition: Vector3) {
   return Math.atan2(shoulderAnklePosition.x, shoulderAnklePosition.y);
 }
 
-function solveShoulderHipAngles(shoulderAnklePosition: Vector3) {
+function solveHipAngles(shoulderAnklePosition: Vector3) {
   const ankleX = shoulderAnklePosition.z;
   const ankleY = -Math.sqrt(shoulderAnklePosition.x ** 2 + shoulderAnklePosition.y ** 2);
   const anklePosition = new Vector2(ankleX, ankleY);
@@ -168,4 +131,44 @@ function solveShoulderHipAngles(shoulderAnklePosition: Vector3) {
   const rightHipAngle = -Math.atan2(rightHipPosition.x - rightKneePosition.x, rightHipPosition.y - rightKneePosition.y);
 
   return [leftHipAngle, rightHipAngle];
+}
+
+function getEndEffectorPositions(configuration: Configuration) {
+  return [0, 1, 2, 3].map((limbIndex) => getEndEffectorPosition(limbIndex, configuration.getLimbConfiguration(limbIndex)));
+}
+
+export function bodySupportPose(configuration: Configuration) {
+  const endEffectors = getEndEffectorPositions(configuration);
+
+  const supportEndEffectors = endEffectors;
+  const shoulderEndEffectors = supportEndEffectors.map((_e, i) => getPosition(bodyShoulderPose(i)));
+
+  return createPlaneTransformationMatrix(shoulderEndEffectors, supportEndEffectors);
+}
+
+function createPlaneTransformationMatrix(shoulderPlanePoints: Vector3[], supportPlanePoints: Vector3[]) {
+  const shoulderNormal = calculatePlaneNormal(shoulderPlanePoints);
+  const supportNormal = calculatePlaneNormal(supportPlanePoints);
+
+  const quaternion = new Quaternion().setFromUnitVectors(shoulderNormal, supportNormal);
+  const rotationMatrix = new Matrix4().makeRotationFromQuaternion(quaternion);
+
+  const shoulderCentroid = calculateCentroid(shoulderPlanePoints);
+  const supportCentroid = calculateCentroid(supportPlanePoints);
+  const translationVector = supportCentroid.clone().sub(shoulderCentroid);
+  const translationMatrix = new Matrix4().makeTranslation(translationVector.x, translationVector.y, translationVector.z);
+
+  return new Matrix4().multiplyMatrices(translationMatrix, rotationMatrix);
+}
+
+function calculatePlaneNormal(points: Vector3[]) {
+  const v1 = points[1].clone().sub(points[0]);
+  const v2 = points[2].clone().sub(points[0]);
+  return v1.cross(v2).normalize();
+}
+
+function calculateCentroid(points: Vector3[]) {
+  const centroid = new Vector3();
+  points.forEach((point) => centroid.add(point));
+  return centroid.divideScalar(points.length);
 }

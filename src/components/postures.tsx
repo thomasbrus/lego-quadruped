@@ -60,7 +60,7 @@ export function PosturePanel() {
         </Button>
       }
     >
-      <Tabs fullWidth destroyInactiveTabPanel={false}>
+      <Tabs fullWidth>
         <Tab key="presets" title="Presets">
           <div className="grid grid-cols-4 gap-3">
             {Posture.presets.map((preset) => (
