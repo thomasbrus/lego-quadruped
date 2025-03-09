@@ -1,3 +1,6 @@
+import { Euler, Vector3 } from "three";
+import { bodySupportPose, getEndEffectorPosition, solveLimbConfiguration } from "./kinematics";
+
 export type Angles = number[];
 
 export class Configuration {
@@ -9,13 +12,6 @@ export class Configuration {
     this.shoulderAngles = shoulderAngles;
     this.frontHipAngles = frontHipAngles;
     this.backHipAngles = backHipAngles;
-  }
-
-  static fromLimbConfigurations(limbConfigurations: LimbConfiguration[]): Configuration {
-    const shoulderAngles = limbConfigurations.map((config) => config.shoulderAngle);
-    const frontHipAngles = limbConfigurations.map((config) => config.leftHipAngle);
-    const backHipAngles = limbConfigurations.map((config) => config.rightHipAngle);
-    return new Configuration(shoulderAngles, frontHipAngles, backHipAngles);
   }
 
   withShoulderAngles(angles: Angles): Configuration {
@@ -44,6 +40,13 @@ export class Configuration {
     return new LimbConfiguration(this.shoulderAngles[limbIndex], ...this.getHipAngles(limbIndex));
   }
 
+  static fromLimbConfigurations(limbConfigurations: LimbConfiguration[]): Configuration {
+    const shoulderAngles = limbConfigurations.map((config) => config.shoulderAngle);
+    const frontHipAngles = limbConfigurations.map((config) => config.leftHipAngle);
+    const backHipAngles = limbConfigurations.map((config) => config.rightHipAngle);
+    return new Configuration(shoulderAngles, frontHipAngles, backHipAngles);
+  }
+
   static zero() {
     return new Configuration([0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]);
   }
@@ -69,6 +72,37 @@ export class Configuration {
   }
 
   static leanLeft() {
+    const fallLeft = Configuration.fallLeft();
+    const pose = bodySupportPose(fallLeft);
+    const angle = new Euler().setFromRotationMatrix(pose).x;
+
+    const endEffector1 = getEndEffectorPosition(0, fallLeft.getLimbConfiguration(0));
+    const endEffector2 = getEndEffectorPosition(1, fallLeft.getLimbConfiguration(1));
+    const endEffector3 = getEndEffectorPosition(2, fallLeft.getLimbConfiguration(2));
+    const endEffector4 = getEndEffectorPosition(3, fallLeft.getLimbConfiguration(3));
+
+    const delta = endEffector1.y * Math.sin(angle);
+    const newEndEffector1 = endEffector1.clone().add(new Vector3(0, delta, delta));
+    const newEndEffector2 = endEffector2.clone().add(new Vector3(0, -delta, delta));
+    const newEndEffector3 = endEffector3.clone().add(new Vector3(0, delta, delta));
+    const newEndEffector4 = endEffector4.clone().add(new Vector3(0, -delta, delta));
+
+    console.log("endEffector1", endEffector1, "newEndEffector1", newEndEffector1);
+    console.log("endEffector2", endEffector2, "newEndEffector2", newEndEffector2);
+    console.log("endEffector3", endEffector3, "newEndEffector3", newEndEffector3);
+    console.log("endEffector4", endEffector4, "newEndEffector4", newEndEffector4);
+
+    // TODO: Fix bugs in inverse kinematics
+    const lc1 = solveLimbConfiguration(0, newEndEffector1);
+    const lc2 = solveLimbConfiguration(1, newEndEffector2);
+    const lc3 = solveLimbConfiguration(2, newEndEffector3);
+    const lc4 = solveLimbConfiguration(3, newEndEffector4);
+
+    console.log("lc1", lc1);
+    console.log("lc2", lc2);
+    console.log("lc3", lc3);
+    console.log("lc4", lc4);
+
     return Configuration.zero();
   }
 
