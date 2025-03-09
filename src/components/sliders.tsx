@@ -2,17 +2,19 @@ import { Slider } from "@heroui/react";
 
 export function PercentageSlider({
   label,
-  icons,
+  endContent,
   value,
   onChange,
 }: {
   label: string;
-  icons?: React.ReactNode[];
   value: number;
   onChange: (value: number) => void;
+  endContent?: React.ReactNode;
 }) {
   return (
     <Slider
+      label={label}
+      endContent={endContent}
       color="foreground"
       showSteps
       step={10}
@@ -21,8 +23,6 @@ export function PercentageSlider({
       minValue={-100}
       maxValue={100}
       getValue={(value) => `${value}%`}
-      label={label}
-      endContent={icons && <span className="inline-flex gap-1">{icons}</span>}
     />
   );
 }

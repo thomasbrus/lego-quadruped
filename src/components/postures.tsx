@@ -51,6 +51,15 @@ export function PosturePanel() {
   const { setConfiguration } = useStore();
   const zeroConfiguration = Configuration.zero();
 
+  function sliderEndContent(Icon1: React.ComponentType<{ className?: string }>, Icon2: React.ComponentType<{ className?: string }>) {
+    return (
+      <div className="inline-flex gap-1">
+        <Icon1 className="w-4" />
+        <Icon2 className="w-4" />
+      </div>
+    );
+  }
+
   return (
     <Panel
       title="Posture control"
@@ -74,50 +83,44 @@ export function PosturePanel() {
           <div className="grid gap-4">
             <PercentageSlider
               label="Down/Up"
-              icons={[<ArrowLongDownIcon className="w-4" />, <ArrowLongUpIcon className="w-4" />]}
               value={0}
               onChange={() => {}}
+              endContent={sliderEndContent(ArrowLongDownIcon, ArrowLongUpIcon)}
             />
             <PercentageSlider
               label="Left/Right"
-              icons={[<ArrowDownLeftIcon className="w-4" />, <ArrowUpRightIcon className="w-4" />]}
+              endContent={sliderEndContent(ArrowDownLeftIcon, ArrowUpRightIcon)}
               value={0}
               onChange={() => {}}
             />
             <PercentageSlider
               label="Backward/Forward"
-              icons={[<ArrowLongLeftIcon className="w-4" />, <ArrowLongRightIcon className="w-4" />]}
+              endContent={sliderEndContent(ArrowLongLeftIcon, ArrowLongRightIcon)}
               value={0}
               onChange={() => {}}
             />
-            <Button variant="solid" size="sm">
-              Apply
-            </Button>
           </div>
         </Tab>
         <Tab key="rotation" title="Rotation">
           <div className="grid gap-4">
             <PercentageSlider
               label="Tilt down/up"
-              icons={[<ArrowTurnRightDownIcon className="w-4" />, <ArrowTurnRightUpIcon className="w-4" />]}
+              endContent={sliderEndContent(ArrowTurnRightDownIcon, ArrowTurnRightUpIcon)}
               value={0}
               onChange={() => {}}
             />
             <PercentageSlider
               label="Lean left/right"
-              icons={[<ArrowUturnDownIcon className="w-4" />, <ArrowUturnUpIcon className="w-4" />]}
+              endContent={sliderEndContent(ArrowUturnDownIcon, ArrowUturnUpIcon)}
               value={0}
               onChange={() => {}}
             />
             <PercentageSlider
               label="Turn left/right"
-              icons={[<ArrowUturnLeftIcon className="w-4" />, <ArrowUturnRightIcon className="w-4" />]}
+              endContent={sliderEndContent(ArrowUturnLeftIcon, ArrowUturnRightIcon)}
               value={0}
               onChange={() => {}}
             />
-            <Button variant="solid" size="sm">
-              Apply
-            </Button>
           </div>
         </Tab>
       </Tabs>

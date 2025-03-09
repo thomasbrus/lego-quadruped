@@ -118,6 +118,11 @@ export function limbInverseKinematics(limbIndex: number, endEffectorPosition: Ve
   return new LimbConfiguration(shoulderAngleFromRad(shoulderAngle), hipAngleFromRad(leftHipAngle), hipAngleFromRad(rightHipAngle));
 }
 
+function inverseKinematics(endEffectorPositions: Vector3[]): Configuration {
+  const limbConfigurations = endEffectorPositions.map((endEffectorPosition, i) => limbInverseKinematics(i, endEffectorPosition));
+  return Configuration.fromLimbConfigurations(limbConfigurations);
+}
+
 function solveShoulderAngle(shoulderAnklePosition: Vector3) {
   return -Math.atan2(shoulderAnklePosition.x, -shoulderAnklePosition.y);
 }
@@ -141,12 +146,8 @@ function solveHipAngles(shoulderAnklePosition: Vector3) {
   return [degToRad(45) - leftHipAngle, degToRad(45) - rightHipAngle];
 }
 
-function limbForwardKinematicss(configuration: Configuration) {
-  return [0, 1, 2, 3].map((limbIndex) => limbForwardKinematics(limbIndex, configuration.getLimbConfiguration(limbIndex)));
-}
-
 export function bodySupportPose(configuration: Configuration) {
-  const endEffectors = limbForwardKinematicss(configuration);
+  const endEffectors = [0, 1, 2, 3].map((limbIndex) => limbForwardKinematics(limbIndex, configuration.getLimbConfiguration(limbIndex)));
   const shoulderPositions = endEffectors.map((_e, i) => getPosition(bodyShoulderPose(i)));
 
   return createPlaneTransformationMatrix(shoulderPositions, endEffectors);
