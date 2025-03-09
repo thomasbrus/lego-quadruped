@@ -1,6 +1,3 @@
-import { Euler, Vector3 } from "three";
-import { bodySupportPose, getEndEffectorPosition } from "./kinematics";
-
 export type Angles = number[];
 
 export class Configuration {
@@ -40,10 +37,15 @@ export class Configuration {
     return new LimbConfiguration(this.shoulderAngles[limbIndex], ...this.getHipAngles(limbIndex));
   }
 
+  static fromLimbConfiguration(limbConfiguration: LimbConfiguration): Configuration {
+    return Configuration.fromLimbConfigurations([limbConfiguration, limbConfiguration, limbConfiguration, limbConfiguration]);
+  }
+
   static fromLimbConfigurations(limbConfigurations: LimbConfiguration[]): Configuration {
     const shoulderAngles = limbConfigurations.map((config) => config.shoulderAngle);
-    const frontHipAngles = limbConfigurations.map((config) => config.leftHipAngle);
-    const backHipAngles = limbConfigurations.map((config) => config.rightHipAngle);
+    const frontHipAngles = limbConfigurations.slice(0, 2).flatMap((config) => [config.leftHipAngle, config.rightHipAngle]);
+    const backHipAngles = limbConfigurations.slice(2, 4).flatMap((config) => [config.leftHipAngle, config.rightHipAngle]);
+
     return new Configuration(shoulderAngles, frontHipAngles, backHipAngles);
   }
 
@@ -56,11 +58,11 @@ export class Configuration {
   }
 
   static up() {
-    return new Configuration([0, 0, 0, 0], [100, 100, 100, 100], [100, 100, 100, 100]);
+    return Configuration.fromLimbConfiguration(LimbConfiguration.up());
   }
 
   static down() {
-    return new Configuration([0, 0, 0, 0], [-100, -100, -100, -100], [-100, -100, -100, -100]);
+    return Configuration.fromLimbConfiguration(LimbConfiguration.down());
   }
 
   static tiltUp() {
@@ -72,37 +74,6 @@ export class Configuration {
   }
 
   static leanLeft() {
-    const fallLeft = Configuration.fallLeft();
-    const pose = bodySupportPose(fallLeft);
-    const angle = new Euler().setFromRotationMatrix(pose).x;
-
-    const endEffector1 = getEndEffectorPosition(0, fallLeft.getLimbConfiguration(0));
-    const endEffector2 = getEndEffectorPosition(1, fallLeft.getLimbConfiguration(1));
-    const endEffector3 = getEndEffectorPosition(2, fallLeft.getLimbConfiguration(2));
-    const endEffector4 = getEndEffectorPosition(3, fallLeft.getLimbConfiguration(3));
-
-    const delta = endEffector1.y * Math.sin(angle);
-    const newEndEffector1 = endEffector1.clone().add(new Vector3(0, delta, delta));
-    const newEndEffector2 = endEffector2.clone().add(new Vector3(0, -delta, delta));
-    const newEndEffector3 = endEffector3.clone().add(new Vector3(0, delta, delta));
-    const newEndEffector4 = endEffector4.clone().add(new Vector3(0, -delta, delta));
-
-    console.log("endEffector1", endEffector1, "newEndEffector1", newEndEffector1);
-    console.log("endEffector2", endEffector2, "newEndEffector2", newEndEffector2);
-    console.log("endEffector3", endEffector3, "newEndEffector3", newEndEffector3);
-    console.log("endEffector4", endEffector4, "newEndEffector4", newEndEffector4);
-
-    // TODO: Fix bugs in inverse kinematics
-    // const lc1 = solveLimbConfiguration(0, newEndEffector1);
-    // const lc2 = solveLimbConfiguration(1, newEndEffector2);
-    // const lc3 = solveLimbConfiguration(2, newEndEffector3);
-    // const lc4 = solveLimbConfiguration(3, newEndEffector4);
-
-    // console.log("lc1", lc1);
-    // console.log("lc2", lc2);
-    // console.log("lc3", lc3);
-    // console.log("lc4", lc4);
-
     return Configuration.zero();
   }
 
@@ -119,35 +90,55 @@ export class Configuration {
   }
 
   static left() {
-    return new Configuration([0, 0, 0, 0], [100, -100, 100, -100], [100, -100, 100, -100]);
+    return Configuration.fromLimbConfiguration(LimbConfiguration.left());
   }
 
   static right() {
-    return new Configuration([0, 0, 0, 0], [-100, 100, -100, 100], [-100, 100, -100, 100]);
+    return Configuration.fromLimbConfiguration(LimbConfiguration.right());
   }
 
   static forward() {
-    return new Configuration([100, 100, 100, 100], [100, 100, 100, 100], [100, 100, 100, 100]);
+    return Configuration.fromLimbConfiguration(LimbConfiguration.forward());
   }
 
   static backward() {
-    return new Configuration([-100, -100, -100, -100], [100, 100, 100, 100], [100, 100, 100, 100]);
+    return Configuration.fromLimbConfiguration(LimbConfiguration.backward());
   }
 
   static fallLeft() {
-    return new Configuration([0, 0, 0, 0], [-100, -100, 100, 100], [-100, -100, 100, 100]);
+    return Configuration.fromLimbConfigurations([
+      LimbConfiguration.fallLeft(0),
+      LimbConfiguration.fallLeft(1),
+      LimbConfiguration.fallLeft(2),
+      LimbConfiguration.fallLeft(3),
+    ]);
   }
 
   static fallRight() {
-    return new Configuration([0, 0, 0, 0], [100, 100, -100, -100], [100, 100, -100, -100]);
+    return Configuration.fromLimbConfigurations([
+      LimbConfiguration.fallRight(0),
+      LimbConfiguration.fallRight(1),
+      LimbConfiguration.fallRight(2),
+      LimbConfiguration.fallRight(3),
+    ]);
   }
 
   static fallForward() {
-    return new Configuration([0, 0, 0, 0], [-100, -100, -100, -100], [100, 100, 100, 100]);
+    return Configuration.fromLimbConfigurations([
+      LimbConfiguration.fallForward(0),
+      LimbConfiguration.fallForward(1),
+      LimbConfiguration.fallForward(2),
+      LimbConfiguration.fallForward(3),
+    ]);
   }
 
   static fallBackward() {
-    return new Configuration([0, 0, 0, 0], [100, 100, 100, 100], [-100, -100, -100, -100]);
+    return Configuration.fromLimbConfigurations([
+      LimbConfiguration.fallBackward(0),
+      LimbConfiguration.fallBackward(1),
+      LimbConfiguration.fallBackward(2),
+      LimbConfiguration.fallBackward(3),
+    ]);
   }
 }
 
@@ -160,5 +151,65 @@ export class LimbConfiguration {
     this.shoulderAngle = shoulderAngle;
     this.leftHipAngle = leftHipAngle;
     this.rightHipAngle = rightHipAngle;
+  }
+
+  flipX(): LimbConfiguration {
+    return new LimbConfiguration(this.shoulderAngle, this.rightHipAngle, this.leftHipAngle);
+  }
+
+  flipZ(): LimbConfiguration {
+    return new LimbConfiguration(-this.shoulderAngle, this.leftHipAngle, this.rightHipAngle);
+  }
+
+  static zero() {
+    return new LimbConfiguration(0, 0, 0);
+  }
+
+  static center() {
+    // ...
+  }
+
+  static up() {
+    return new LimbConfiguration(0, 100, 100);
+  }
+
+  static down() {
+    return new LimbConfiguration(0, -100, -100);
+  }
+
+  static left() {
+    return new LimbConfiguration(0, 100, -100);
+  }
+
+  static right() {
+    return new LimbConfiguration(0, -100, 100);
+  }
+
+  static forward() {
+    return new LimbConfiguration(100, 100, 100);
+  }
+
+  static backward() {
+    return new LimbConfiguration(-100, 100, 100);
+  }
+
+  static fallLeft(limbIndex: number) {
+    const hipAngle = [-100, 100][limbIndex % 2];
+    return new LimbConfiguration(0, hipAngle, hipAngle);
+  }
+
+  static fallRight(limbIndex: number) {
+    const hipAngle = [100, -100][limbIndex % 2];
+    return new LimbConfiguration(0, hipAngle, hipAngle);
+  }
+
+  static fallForward(limbIndex: number) {
+    const hipAngle = [-100, 100][Math.floor(limbIndex / 2)];
+    return new LimbConfiguration(0, hipAngle, hipAngle);
+  }
+
+  static fallBackward(limbIndex: number) {
+    const hipAngle = [100, -100][Math.floor(limbIndex / 2)];
+    return new LimbConfiguration(0, hipAngle, hipAngle);
   }
 }

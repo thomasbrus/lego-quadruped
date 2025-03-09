@@ -4,11 +4,12 @@ import {
   shoulderAngleFromRad,
   hipAngleFromPercentage,
   hipAngleFromRad,
-  getEndEffectorPosition,
-  solveLimbConfiguration,
+  limbForwardKinematics,
+  limbInverseKinematics,
 } from "./kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
-import { Configuration } from "./configurations";
+import { LimbConfiguration } from "./configurations";
+import { Vector3 } from "three";
 
 describe("shoulderAngleFromPercentage", () => {
   test("converts percentage to radians", () => {
@@ -62,189 +63,198 @@ describe("hipAngleFromRad", () => {
   });
 });
 
-describe("getEndEffectorPosition", () => {
+describe("limbForwardKinematics", () => {
   const x = 13;
   const y = -13.28;
   const z = -13;
 
-  const calculatePosition = (limbIndex: number, configuration: Configuration) => {
-    return getEndEffectorPosition(limbIndex, configuration.getLimbConfiguration(0));
-  };
-
   test("handles zero configuration", () => {
-    const position = calculatePosition(0, Configuration.zero());
+    const position = limbForwardKinematics(0, LimbConfiguration.zero());
     expect(position.x).toBeCloseTo(x);
     expect(position.y).toBeCloseTo(y);
     expect(position.z).toBeCloseTo(z);
   });
 
   test("handles up configuration", () => {
-    const position = calculatePosition(0, Configuration.up());
+    const position = limbForwardKinematics(0, LimbConfiguration.up());
     expect(position.y).toBeLessThan(y);
   });
 
   test("handles down configuration", () => {
-    const position = calculatePosition(0, Configuration.down());
+    const position = limbForwardKinematics(0, LimbConfiguration.down());
     expect(position.y).toBeGreaterThan(y);
   });
 
   test("handles left configuration", () => {
-    const position = calculatePosition(0, Configuration.left());
+    const position = limbForwardKinematics(0, LimbConfiguration.left());
     expect(position.x).toBeCloseTo(x);
     expect(position.y).toBeGreaterThan(y);
     expect(position.z).toBeGreaterThan(z);
   });
 
   test("handles right configuration", () => {
-    const position = calculatePosition(0, Configuration.right());
+    const position = limbForwardKinematics(0, LimbConfiguration.right());
     expect(position.x).toBeCloseTo(x);
     expect(position.y).toBeGreaterThan(y);
     expect(position.z).toBeLessThan(z);
   });
 
   test("handles forward configuration", () => {
-    const position = calculatePosition(0, Configuration.forward());
+    const position = limbForwardKinematics(0, LimbConfiguration.forward());
     expect(position.x).toBeLessThan(x);
     expect(position.y).toBeGreaterThan(y);
     expect(position.z).toBeCloseTo(z);
   });
 
   test("handles backward configuration", () => {
-    const position = calculatePosition(0, Configuration.backward());
+    const position = limbForwardKinematics(0, LimbConfiguration.backward());
     expect(position.x).toBeGreaterThan(x);
     expect(position.y).toBeGreaterThan(y);
     expect(position.z).toBeCloseTo(z);
   });
 
   test("handles fall left configuration", () => {
-    const position = calculatePosition(0, Configuration.fallLeft());
+    const position = limbForwardKinematics(0, LimbConfiguration.fallLeft(0));
     expect(position.x).toBeCloseTo(x);
     expect(position.y).toBeGreaterThan(y);
     expect(position.z).toBeCloseTo(z);
   });
 
   test("handles fall right configuration", () => {
-    const position = calculatePosition(0, Configuration.fallRight());
+    const position = limbForwardKinematics(0, LimbConfiguration.fallRight(0));
     expect(position.x).toBeCloseTo(x);
     expect(position.y).toBeLessThan(y);
     expect(position.z).toBeCloseTo(z);
   });
 
   test("handles fall forward configuration", () => {
-    const position = calculatePosition(0, Configuration.fallForward());
+    const position = limbForwardKinematics(0, LimbConfiguration.fallForward(0));
     expect(position.x).toBeCloseTo(x);
     expect(position.y).toBeGreaterThan(y);
     expect(position.z).toBeCloseTo(z);
   });
 
   test("handles fall backward configuration", () => {
-    const position = calculatePosition(0, Configuration.fallBackward());
+    const position = limbForwardKinematics(0, LimbConfiguration.fallBackward(0));
     expect(position.x).toBeCloseTo(x);
     expect(position.y).toBeLessThan(y);
     expect(position.z).toBeCloseTo(z);
   });
+
+  test("acts as the inverse of limbInverseKinematics", () => {
+    const x = 14;
+    const y = -12;
+    const z = -11;
+
+    const position = new Vector3(x, y, z);
+    const limbConfiguration = limbInverseKinematics(0, position);
+    const solvedPosition = limbForwardKinematics(0, limbConfiguration);
+
+    expect(solvedPosition.x).toBeCloseTo(x);
+    expect(solvedPosition.y).toBeCloseTo(y);
+    expect(solvedPosition.z).toBeCloseTo(z);
+  });
 });
 
-describe("solveLimbConfiguration", () => {
-  const calculatePosition = (limbIndex: number, configuration: Configuration) => {
-    return getEndEffectorPosition(limbIndex, configuration.getLimbConfiguration(0));
-  };
-
+describe("limbInverseKinematics", () => {
   test("handles zero configuration", () => {
-    const position = calculatePosition(0, Configuration.zero());
-    const limbConfiguration = solveLimbConfiguration(0, position);
+    const position = limbForwardKinematics(0, LimbConfiguration.zero());
+    const limbConfiguration = limbInverseKinematics(0, position);
     expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
     expect(limbConfiguration.leftHipAngle).toBeCloseTo(0);
     expect(limbConfiguration.rightHipAngle).toBeCloseTo(0);
   });
 
   test("handles up configuration", () => {
-    const position = calculatePosition(0, Configuration.up());
-    const limbConfiguration = solveLimbConfiguration(0, position);
-
+    const position = limbForwardKinematics(0, LimbConfiguration.up());
+    const limbConfiguration = limbInverseKinematics(0, position);
     expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
     expect(limbConfiguration.leftHipAngle).toBeCloseTo(100);
     expect(limbConfiguration.rightHipAngle).toBeCloseTo(100);
   });
 
   test("handles down configuration", () => {
-    const position = calculatePosition(0, Configuration.down());
-    const limbConfiguration = solveLimbConfiguration(0, position);
-
+    const position = limbForwardKinematics(0, LimbConfiguration.down());
+    const limbConfiguration = limbInverseKinematics(0, position);
     expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
     expect(limbConfiguration.leftHipAngle).toBeCloseTo(-100);
     expect(limbConfiguration.rightHipAngle).toBeCloseTo(-100);
   });
 
   test("handles left configuration", () => {
-    const position = calculatePosition(0, Configuration.left());
-    const limbConfiguration = solveLimbConfiguration(0, position);
-
+    const position = limbForwardKinematics(0, LimbConfiguration.left());
+    const limbConfiguration = limbInverseKinematics(0, position);
     expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
     expect(limbConfiguration.leftHipAngle).toBeCloseTo(100);
     expect(limbConfiguration.rightHipAngle).toBeCloseTo(-100);
   });
 
   test("handles right configuration", () => {
-    const position = calculatePosition(0, Configuration.right());
-    const limbConfiguration = solveLimbConfiguration(0, position);
-
+    const position = limbForwardKinematics(0, LimbConfiguration.right());
+    const limbConfiguration = limbInverseKinematics(0, position);
     expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
     expect(limbConfiguration.leftHipAngle).toBeCloseTo(-100);
     expect(limbConfiguration.rightHipAngle).toBeCloseTo(100);
   });
 
   test("handles forward configuration", () => {
-    const position = calculatePosition(0, Configuration.forward());
-    const limbConfiguration = solveLimbConfiguration(0, position);
-
+    const position = limbForwardKinematics(0, LimbConfiguration.forward());
+    const limbConfiguration = limbInverseKinematics(0, position);
     expect(limbConfiguration.shoulderAngle).toBeCloseTo(100);
     expect(limbConfiguration.leftHipAngle).toBeCloseTo(100);
     expect(limbConfiguration.rightHipAngle).toBeCloseTo(100);
   });
 
   test("handles backward configuration", () => {
-    const position = calculatePosition(0, Configuration.backward());
-    const limbConfiguration = solveLimbConfiguration(0, position);
-
+    const position = limbForwardKinematics(0, LimbConfiguration.backward());
+    const limbConfiguration = limbInverseKinematics(0, position);
     expect(limbConfiguration.shoulderAngle).toBeCloseTo(-100);
     expect(limbConfiguration.leftHipAngle).toBeCloseTo(100);
     expect(limbConfiguration.rightHipAngle).toBeCloseTo(100);
   });
 
   test("handles fall left configuration", () => {
-    const position = calculatePosition(0, Configuration.fallLeft());
-    const limbConfiguration = solveLimbConfiguration(0, position);
-
+    const position = limbForwardKinematics(0, LimbConfiguration.fallLeft(0));
+    const limbConfiguration = limbInverseKinematics(0, position);
     expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
     expect(limbConfiguration.leftHipAngle).toBeCloseTo(-100);
     expect(limbConfiguration.rightHipAngle).toBeCloseTo(-100);
   });
 
   test("handles fall right configuration", () => {
-    const position = calculatePosition(0, Configuration.fallRight());
-    const limbConfiguration = solveLimbConfiguration(0, position);
-
+    const position = limbForwardKinematics(0, LimbConfiguration.fallRight(0));
+    const limbConfiguration = limbInverseKinematics(0, position);
     expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
     expect(limbConfiguration.leftHipAngle).toBeCloseTo(100);
     expect(limbConfiguration.rightHipAngle).toBeCloseTo(100);
   });
 
   test("handles fall forward configuration", () => {
-    const position = calculatePosition(0, Configuration.fallForward());
-    const limbConfiguration = solveLimbConfiguration(0, position);
-
+    const position = limbForwardKinematics(0, LimbConfiguration.fallForward(0));
+    const limbConfiguration = limbInverseKinematics(0, position);
     expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
     expect(limbConfiguration.leftHipAngle).toBeCloseTo(-100);
     expect(limbConfiguration.rightHipAngle).toBeCloseTo(-100);
   });
 
   test("handles fall backward configuration", () => {
-    const position = calculatePosition(0, Configuration.fallBackward());
-    const limbConfiguration = solveLimbConfiguration(0, position);
-
+    const position = limbForwardKinematics(0, LimbConfiguration.fallBackward(0));
+    const limbConfiguration = limbInverseKinematics(0, position);
     expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
     expect(limbConfiguration.leftHipAngle).toBeCloseTo(100);
     expect(limbConfiguration.rightHipAngle).toBeCloseTo(100);
+  });
+
+  test("acts as the inverse of limbForwardKinematics", () => {
+    const shoulderAngle = degToRad(5);
+    const leftHipAngle = degToRad(10);
+    const rightHipAngle = degToRad(25);
+
+    const limbConfiguration = new LimbConfiguration(shoulderAngle, leftHipAngle, rightHipAngle);
+    const position = limbForwardKinematics(0, limbConfiguration);
+    const solvedLimbConfiguration = limbInverseKinematics(0, position);
+    expect(solvedLimbConfiguration.shoulderAngle).toBeCloseTo(shoulderAngle);
+    expect(solvedLimbConfiguration.leftHipAngle).toBeCloseTo(leftHipAngle);
+    expect(solvedLimbConfiguration.rightHipAngle).toBeCloseTo(rightHipAngle);
   });
 });

@@ -5,7 +5,7 @@ import { useStore } from "@/store";
 import { Checkbox, commonColors } from "@heroui/react";
 import { World } from "./world";
 import { Robot } from "./robot";
-import { bodySupportPose, getEndEffectorPosition } from "./kinematics";
+import { bodySupportPose, limbForwardKinematics } from "./kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
 import clsx from "clsx";
 import { DoubleSide, Vector3 } from "three";
@@ -46,7 +46,7 @@ export function CanvasPanel({ className }: { className?: string }) {
 function EndEffector({ limbIndex }: { limbIndex: number }) {
   const { configuration } = useStore();
   const limbConfiguration = configuration.getLimbConfiguration(limbIndex);
-  const position = getEndEffectorPosition(limbIndex, limbConfiguration);
+  const position = limbForwardKinematics(limbIndex, limbConfiguration);
 
   return (
     <mesh position={position}>
