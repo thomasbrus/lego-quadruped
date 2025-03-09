@@ -49,12 +49,36 @@ function bodyShoulderPose(shoulderIndex: number) {
   return new Matrix4().makeTranslation(shoulderAnchor.x, shoulderAnchor.y, shoulderAnchor.z);
 }
 
-export function shoulderAngleRad(percentage: number) {
-  return (degToRad(shoulderRange / 2) * percentage) / 200;
+function assertBetween(value: number, min: number, max: number) {
+  if (value < min || value > max) {
+    throw new Error(`Value is out of range: ${value} (${min}, ${max})`);
+  }
 }
 
-export function hipAngleRad(percentage: number) {
+export function shoulderAngleFromPercentage(percentage: number) {
+  assertBetween(percentage, -100, 100);
+
+  return (degToRad(shoulderRange / 2) * percentage) / 100;
+}
+
+export function shoulderAngleFromRad(radians: number) {
+  assertBetween(radToDeg(radians), -shoulderRange / 2, shoulderRange / 2);
+
+  const degrees = radToDeg(radians);
+  return (degrees / (shoulderRange / 2)) * 100;
+}
+
+export function hipAngleFromPercentage(percentage: number) {
+  assertBetween(percentage, -100, 100);
+
   return degToRad(45) + (degToRad(hipRange) * percentage) / 200;
+}
+
+export function hipAngleFromRad(radians: number) {
+  assertBetween(radToDeg(radians), 0, hipRange);
+
+  const degrees = radToDeg(radians);
+  return (degrees / hipRange) * 200 - 100;
 }
 
 function shoulderKneePositions(leftHipAngle: number, rightHipAngle: number) {
@@ -63,8 +87,8 @@ function shoulderKneePositions(leftHipAngle: number, rightHipAngle: number) {
   const leftShoulderHipPose = createTransformationMatrix(shoulderAxis, 0, leftHipAnchor);
   const rightShoulderHipPose = createTransformationMatrix(shoulderAxis, 0, rightHipAnchor);
 
-  const leftHipKneePose = createTransformationMatrix(hipAxes[0], hipAngleRad(leftHipAngle), kneeAnchors[0]);
-  const rightHipKneePose = createTransformationMatrix(hipAxes[1], hipAngleRad(rightHipAngle), kneeAnchors[1]);
+  const leftHipKneePose = createTransformationMatrix(hipAxes[0], hipAngleFromPercentage(leftHipAngle), kneeAnchors[0]);
+  const rightHipKneePose = createTransformationMatrix(hipAxes[1], hipAngleFromPercentage(rightHipAngle), kneeAnchors[1]);
 
   const leftShoulderKneePose = leftShoulderHipPose.multiply(leftHipKneePose);
   const rightShoulderKneePose = rightShoulderHipPose.multiply(rightHipKneePose);
@@ -84,21 +108,11 @@ function shoulderAnkleMatrix(limbConfiguration: LimbConfiguration) {
   const position = kneesAnklePosition(leftKneePosition, rightKneePosition);
   const shoulderAnkleTranslation = new Vector3(0, position.y, position.x);
 
-  return createTransformationMatrix(shoulderAxis, shoulderAngleRad(limbConfiguration.shoulderAngle), shoulderAnkleTranslation);
+  return createTransformationMatrix(shoulderAxis, shoulderAngleFromPercentage(limbConfiguration.shoulderAngle), shoulderAnkleTranslation);
 }
 
 export function getEndEffectorPosition(limbIndex: number, limbConfiguration: LimbConfiguration) {
   return getPosition(bodyShoulderPose(limbIndex).multiply(shoulderAnkleMatrix(limbConfiguration)));
-}
-
-function shoulderAnglePercentage(radians: number) {
-  const degrees = radToDeg(radians);
-  return (degrees * 200) / (shoulderRange / 2);
-}
-
-function hipAnglePercentage(radians: number) {
-  const degrees = radToDeg(radians);
-  return ((45 - degrees) * 200) / hipRange;
 }
 
 export function solveLimbConfiguration(limbIndex: number, endEffectorPosition: Vector3) {
@@ -107,7 +121,7 @@ export function solveLimbConfiguration(limbIndex: number, endEffectorPosition: V
   const shoulderAngle = solveShoulderAngle(shoulderAnklePosition);
   const [leftHipAngle, rightHipAngle] = solveHipAngles(shoulderAnklePosition);
 
-  return new LimbConfiguration(shoulderAnglePercentage(shoulderAngle), hipAnglePercentage(leftHipAngle), hipAnglePercentage(rightHipAngle));
+  return new LimbConfiguration(shoulderAngleFromRad(shoulderAngle), hipAngleFromRad(leftHipAngle), hipAngleFromRad(rightHipAngle));
 }
 
 function solveShoulderAngle(shoulderAnklePosition: Vector3) {

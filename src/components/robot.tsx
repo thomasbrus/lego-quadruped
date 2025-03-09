@@ -10,8 +10,8 @@ import {
   zeroAnchor,
   hipRange,
   shoulderRange,
-  hipAngleRad,
-  shoulderAngleRad,
+  hipAngleFromPercentage,
+  shoulderAngleFromPercentage,
   ankleAnchors,
 } from "@/components/kinematics";
 import { Joint, Link, robotCollisionGroups } from "@/components/physics";
@@ -161,13 +161,13 @@ export function Robot({ children }: { children?: React.ReactNode }) {
   shoulderRefs.current.map((shoulderRef, i) => {
     const jointRef = useRevoluteJoint(bodyRef, shoulderRef, [shoulderAnchors[i], zeroAnchor, shoulderAxis]);
     useLimits(jointRef, -degToRad(shoulderRange) / 2, degToRad(shoulderRange) / 2);
-    useMotorPosition(jointRef, shoulderAngleRad(shoulderAngles[i]));
+    useMotorPosition(jointRef, shoulderAngleFromPercentage(shoulderAngles[i]));
   });
 
   hipRefs.current.map((hipRef, i) => {
     const jointRef = useRevoluteJoint(shoulderRefs.current[Math.floor(i / 2)], hipRef, [hipAnchors[i % 2], zeroAnchor, hipAxes[i % 2]]);
     useLimits(jointRef, 0, hipRange);
-    useMotorPosition(jointRef, hipAngleRad(hipAngles[i]));
+    useMotorPosition(jointRef, hipAngleFromPercentage(hipAngles[i]));
   });
 
   kneeRefs.current.map((kneeRef, i) => {

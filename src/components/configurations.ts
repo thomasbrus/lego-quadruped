@@ -64,11 +64,11 @@ export class Configuration {
   }
 
   static tiltUp() {
-    return new Configuration([100, 100, 100, 100], [100, 100, 100, 100], [-100, -100, -100, -100]);
+    return Configuration.zero();
   }
 
   static tiltDown() {
-    return new Configuration([-100, -100, -100, -100], [-100, -100, -100, -100], [100, 100, 100, 100]);
+    return Configuration.zero();
   }
 
   static leanLeft() {
@@ -93,15 +93,15 @@ export class Configuration {
     console.log("endEffector4", endEffector4, "newEndEffector4", newEndEffector4);
 
     // TODO: Fix bugs in inverse kinematics
-    const lc1 = solveLimbConfiguration(0, newEndEffector1);
-    const lc2 = solveLimbConfiguration(1, newEndEffector2);
-    const lc3 = solveLimbConfiguration(2, newEndEffector3);
-    const lc4 = solveLimbConfiguration(3, newEndEffector4);
+    // const lc1 = solveLimbConfiguration(0, newEndEffector1);
+    // const lc2 = solveLimbConfiguration(1, newEndEffector2);
+    // const lc3 = solveLimbConfiguration(2, newEndEffector3);
+    // const lc4 = solveLimbConfiguration(3, newEndEffector4);
 
-    console.log("lc1", lc1);
-    console.log("lc2", lc2);
-    console.log("lc3", lc3);
-    console.log("lc4", lc4);
+    // console.log("lc1", lc1);
+    // console.log("lc2", lc2);
+    // console.log("lc3", lc3);
+    // console.log("lc4", lc4);
 
     return Configuration.zero();
   }
