@@ -3,11 +3,9 @@ import { degToRad, radToDeg } from "three/src/math/MathUtils.js";
 import { circleIntersection } from "./geometry";
 import { Configuration, LimbConfiguration } from "./configurations";
 
-export const negativeXAxis = new Vector3(-1, 0, 0);
-export const positiveXAxis = new Vector3(1, 0, 0);
-
-export const negativeZAxis = new Vector3(0, 0, -1);
-export const positiveZAxis = new Vector3(0, 0, 1);
+const negativeXAxis = new Vector3(-1, 0, 0);
+const positiveXAxis = new Vector3(1, 0, 0);
+const negativeZAxis = new Vector3(0, 0, -1);
 
 export const zeroAnchor = new Vector3(0, 0, 0);
 
@@ -56,29 +54,25 @@ function assertBetween(value: number, min: number, max: number) {
 }
 
 export function shoulderAngleFromPercentage(percentage: number) {
-  assertBetween(percentage, -100, 100);
-
+  assertBetween(Math.round(percentage), -100, 100);
   return (degToRad(shoulderRange / 2) * percentage) / 100;
 }
 
 export function shoulderAngleFromRad(radians: number) {
-  assertBetween(radToDeg(radians), -shoulderRange / 2, shoulderRange / 2);
-
+  assertBetween(Math.round(radToDeg(radians)), -shoulderRange / 2, shoulderRange / 2);
   const degrees = radToDeg(radians);
   return (degrees / (shoulderRange / 2)) * 100;
 }
 
 export function hipAngleFromPercentage(percentage: number) {
-  assertBetween(percentage, -100, 100);
-
-  return degToRad(45) + (degToRad(hipRange) * percentage) / 200;
+  assertBetween(Math.round(percentage), -100, 100);
+  return (degToRad(hipRange / 2) * percentage) / 100;
 }
 
 export function hipAngleFromRad(radians: number) {
-  assertBetween(radToDeg(radians), 0, hipRange);
-
+  assertBetween(Math.round(radToDeg(radians)), -hipRange / 2, hipRange / 2);
   const degrees = radToDeg(radians);
-  return (degrees / hipRange) * 200 - 100;
+  return (degrees / (hipRange / 2)) * 100;
 }
 
 function shoulderKneePositions(leftHipAngle: number, rightHipAngle: number) {
@@ -87,8 +81,8 @@ function shoulderKneePositions(leftHipAngle: number, rightHipAngle: number) {
   const leftShoulderHipPose = createTransformationMatrix(shoulderAxis, 0, leftHipAnchor);
   const rightShoulderHipPose = createTransformationMatrix(shoulderAxis, 0, rightHipAnchor);
 
-  const leftHipKneePose = createTransformationMatrix(hipAxes[0], hipAngleFromPercentage(leftHipAngle), kneeAnchors[0]);
-  const rightHipKneePose = createTransformationMatrix(hipAxes[1], hipAngleFromPercentage(rightHipAngle), kneeAnchors[1]);
+  const leftHipKneePose = createTransformationMatrix(hipAxes[0], degToRad(45) + hipAngleFromPercentage(leftHipAngle), kneeAnchors[0]);
+  const rightHipKneePose = createTransformationMatrix(hipAxes[1], degToRad(45) + hipAngleFromPercentage(rightHipAngle), kneeAnchors[1]);
 
   const leftShoulderKneePose = leftShoulderHipPose.multiply(leftHipKneePose);
   const rightShoulderKneePose = rightShoulderHipPose.multiply(rightHipKneePose);
@@ -125,7 +119,7 @@ export function solveLimbConfiguration(limbIndex: number, endEffectorPosition: V
 }
 
 function solveShoulderAngle(shoulderAnklePosition: Vector3) {
-  return Math.atan2(shoulderAnklePosition.x, shoulderAnklePosition.y);
+  return -Math.atan2(shoulderAnklePosition.x, -shoulderAnklePosition.y);
 }
 
 function solveHipAngles(shoulderAnklePosition: Vector3) {
@@ -144,7 +138,7 @@ function solveHipAngles(shoulderAnklePosition: Vector3) {
   const leftHipAngle = Math.atan2(leftHipPosition.x - leftKneePosition.x, leftHipPosition.y - leftKneePosition.y);
   const rightHipAngle = -Math.atan2(rightHipPosition.x - rightKneePosition.x, rightHipPosition.y - rightKneePosition.y);
 
-  return [leftHipAngle, rightHipAngle];
+  return [degToRad(45) - leftHipAngle, degToRad(45) - rightHipAngle];
 }
 
 function getEndEffectorPositions(configuration: Configuration) {
@@ -153,11 +147,9 @@ function getEndEffectorPositions(configuration: Configuration) {
 
 export function bodySupportPose(configuration: Configuration) {
   const endEffectors = getEndEffectorPositions(configuration);
+  const shoulderPositions = endEffectors.map((_e, i) => getPosition(bodyShoulderPose(i)));
 
-  const supportEndEffectors = endEffectors;
-  const shoulderEndEffectors = supportEndEffectors.map((_e, i) => getPosition(bodyShoulderPose(i)));
-
-  return createPlaneTransformationMatrix(shoulderEndEffectors, supportEndEffectors);
+  return createPlaneTransformationMatrix(shoulderPositions, endEffectors);
 }
 
 function createPlaneTransformationMatrix(shoulderPlanePoints: Vector3[], supportPlanePoints: Vector3[]) {

@@ -5,6 +5,7 @@ import {
   hipAngleFromPercentage,
   hipAngleFromRad,
   getEndEffectorPosition,
+  solveLimbConfiguration,
 } from "./kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
 import { Configuration } from "./configurations";
@@ -37,9 +38,9 @@ describe("shoulderAngleFromRad", () => {
 
 describe("hipAngleFromPercentage", () => {
   test("converts percentage to radians", () => {
-    expect(hipAngleFromPercentage(0)).toBeCloseTo(degToRad(45));
-    expect(hipAngleFromPercentage(100)).toBeCloseTo(degToRad(90));
-    expect(hipAngleFromPercentage(-100)).toBeCloseTo(degToRad(0));
+    expect(hipAngleFromPercentage(0)).toBeCloseTo(degToRad(0));
+    expect(hipAngleFromPercentage(100)).toBeCloseTo(degToRad(45));
+    expect(hipAngleFromPercentage(-100)).toBeCloseTo(degToRad(-45));
   });
 
   test("throws error for out of range values", () => {
@@ -50,14 +51,14 @@ describe("hipAngleFromPercentage", () => {
 
 describe("hipAngleFromRad", () => {
   test("converts radians to percentage", () => {
-    expect(hipAngleFromRad(degToRad(45))).toBeCloseTo(0);
-    expect(hipAngleFromRad(degToRad(90))).toBeCloseTo(100);
-    expect(hipAngleFromRad(degToRad(0))).toBeCloseTo(-100);
+    expect(hipAngleFromRad(degToRad(0))).toBeCloseTo(0);
+    expect(hipAngleFromRad(degToRad(45))).toBeCloseTo(100);
+    expect(hipAngleFromRad(degToRad(-45))).toBeCloseTo(-100);
   });
 
   test("throws error for out of range values", () => {
-    expect(() => hipAngleFromRad(degToRad(91))).toThrowError("Value is out of range: 91 (0, 90)");
-    expect(() => hipAngleFromRad(degToRad(-1))).toThrowError("Value is out of range: -1 (0, 90)");
+    expect(() => hipAngleFromRad(degToRad(46))).toThrowError("Value is out of range: 46 (-45, 45)");
+    expect(() => hipAngleFromRad(degToRad(-46))).toThrowError("Value is out of range: -46 (-45, 45)");
   });
 });
 
@@ -141,5 +142,109 @@ describe("getEndEffectorPosition", () => {
     expect(position.x).toBeCloseTo(x);
     expect(position.y).toBeLessThan(y);
     expect(position.z).toBeCloseTo(z);
+  });
+});
+
+describe("solveLimbConfiguration", () => {
+  const calculatePosition = (limbIndex: number, configuration: Configuration) => {
+    return getEndEffectorPosition(limbIndex, configuration.getLimbConfiguration(0));
+  };
+
+  test("handles zero configuration", () => {
+    const position = calculatePosition(0, Configuration.zero());
+    const limbConfiguration = solveLimbConfiguration(0, position);
+    expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
+    expect(limbConfiguration.leftHipAngle).toBeCloseTo(0);
+    expect(limbConfiguration.rightHipAngle).toBeCloseTo(0);
+  });
+
+  test("handles up configuration", () => {
+    const position = calculatePosition(0, Configuration.up());
+    const limbConfiguration = solveLimbConfiguration(0, position);
+
+    expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
+    expect(limbConfiguration.leftHipAngle).toBeCloseTo(100);
+    expect(limbConfiguration.rightHipAngle).toBeCloseTo(100);
+  });
+
+  test("handles down configuration", () => {
+    const position = calculatePosition(0, Configuration.down());
+    const limbConfiguration = solveLimbConfiguration(0, position);
+
+    expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
+    expect(limbConfiguration.leftHipAngle).toBeCloseTo(-100);
+    expect(limbConfiguration.rightHipAngle).toBeCloseTo(-100);
+  });
+
+  test("handles left configuration", () => {
+    const position = calculatePosition(0, Configuration.left());
+    const limbConfiguration = solveLimbConfiguration(0, position);
+
+    expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
+    expect(limbConfiguration.leftHipAngle).toBeCloseTo(100);
+    expect(limbConfiguration.rightHipAngle).toBeCloseTo(-100);
+  });
+
+  test("handles right configuration", () => {
+    const position = calculatePosition(0, Configuration.right());
+    const limbConfiguration = solveLimbConfiguration(0, position);
+
+    expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
+    expect(limbConfiguration.leftHipAngle).toBeCloseTo(-100);
+    expect(limbConfiguration.rightHipAngle).toBeCloseTo(100);
+  });
+
+  test("handles forward configuration", () => {
+    const position = calculatePosition(0, Configuration.forward());
+    const limbConfiguration = solveLimbConfiguration(0, position);
+
+    expect(limbConfiguration.shoulderAngle).toBeCloseTo(100);
+    expect(limbConfiguration.leftHipAngle).toBeCloseTo(100);
+    expect(limbConfiguration.rightHipAngle).toBeCloseTo(100);
+  });
+
+  test("handles backward configuration", () => {
+    const position = calculatePosition(0, Configuration.backward());
+    const limbConfiguration = solveLimbConfiguration(0, position);
+
+    expect(limbConfiguration.shoulderAngle).toBeCloseTo(-100);
+    expect(limbConfiguration.leftHipAngle).toBeCloseTo(100);
+    expect(limbConfiguration.rightHipAngle).toBeCloseTo(100);
+  });
+
+  test("handles fall left configuration", () => {
+    const position = calculatePosition(0, Configuration.fallLeft());
+    const limbConfiguration = solveLimbConfiguration(0, position);
+
+    expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
+    expect(limbConfiguration.leftHipAngle).toBeCloseTo(-100);
+    expect(limbConfiguration.rightHipAngle).toBeCloseTo(-100);
+  });
+
+  test("handles fall right configuration", () => {
+    const position = calculatePosition(0, Configuration.fallRight());
+    const limbConfiguration = solveLimbConfiguration(0, position);
+
+    expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
+    expect(limbConfiguration.leftHipAngle).toBeCloseTo(100);
+    expect(limbConfiguration.rightHipAngle).toBeCloseTo(100);
+  });
+
+  test("handles fall forward configuration", () => {
+    const position = calculatePosition(0, Configuration.fallForward());
+    const limbConfiguration = solveLimbConfiguration(0, position);
+
+    expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
+    expect(limbConfiguration.leftHipAngle).toBeCloseTo(-100);
+    expect(limbConfiguration.rightHipAngle).toBeCloseTo(-100);
+  });
+
+  test("handles fall backward configuration", () => {
+    const position = calculatePosition(0, Configuration.fallBackward());
+    const limbConfiguration = solveLimbConfiguration(0, position);
+
+    expect(limbConfiguration.shoulderAngle).toBeCloseTo(0);
+    expect(limbConfiguration.leftHipAngle).toBeCloseTo(100);
+    expect(limbConfiguration.rightHipAngle).toBeCloseTo(100);
   });
 });
