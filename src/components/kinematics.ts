@@ -167,6 +167,19 @@ export function planeForwardKinematics(limbIndex: number, rotation: Quaternion, 
   return getPosition(plane.multiply(transformationMatrix));
 }
 
+export function minTranslationY() {
+  return translationY(Configuration.up());
+}
+
+export function maxTranslationY() {
+  return translationY(Configuration.down());
+}
+
+export function translationY(configuration: Configuration) {
+  const plane = planeInverseKinematics(forwardKinematics(configuration));
+  return getPosition(plane).y;
+}
+
 export function planeInverseKinematics(endEffectors: Vector3[]) {
   const shoulderPositions = endEffectors.map((_e, i) => getPosition(bodyShoulderPose(i)));
   return createPlaneTransformationMatrix(shoulderPositions, endEffectors);

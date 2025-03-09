@@ -7,9 +7,12 @@ import {
   limbForwardKinematics,
   limbInverseKinematics,
   planeForwardKinematics,
+  minTranslationY,
+  maxTranslationY,
+  translationY,
 } from "./kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
-import { LimbConfiguration } from "./configurations";
+import { Configuration, LimbConfiguration } from "./configurations";
 import { Quaternion, Vector3 } from "three";
 
 const endEffector = new Vector3(13, -13.28, -13);
@@ -330,5 +333,26 @@ describe("planeForwardKinematics", () => {
     expect(position.x).toBeCloseTo(endEffector.x);
     expect(position.y).toBeCloseTo(endEffector.y);
     expect(position.z).toBeCloseTo(endEffector.z * 2);
+  });
+});
+
+describe("minTranslationY", () => {
+  test("returns the correct minimum translation along the y-axis", () => {
+    const y = minTranslationY();
+    expect(y).toBeCloseTo(-16);
+  });
+});
+
+describe("maxTranslationY", () => {
+  test("returns the correct maximum translation along the y-axis", () => {
+    const y = maxTranslationY();
+    expect(y).toBeCloseTo(-9.12);
+  });
+});
+
+describe("translationY", () => {
+  test("returns the correct translation along the y-axis for zero configuration", () => {
+    const y = translationY(Configuration.zero());
+    expect(y).toBeCloseTo(-13.28);
   });
 });
