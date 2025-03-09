@@ -1,5 +1,5 @@
-import { Matrix4, Quaternion, Vector2, Vector3 } from "three";
-import { degToRad, radToDeg } from "three/src/math/MathUtils.js";
+import { Euler, Matrix4, Quaternion, Vector2, Vector3 } from "three";
+import { degToRad, MathUtils, radToDeg } from "three/src/math/MathUtils.js";
 import { circleIntersection } from "./geometry";
 import { LimbConfiguration, Configuration } from "./configurations";
 
@@ -91,12 +91,36 @@ function endEffectorPose(limbIndex: number, limbConfiguration: LimbConfiguration
   return bodyShoulderPose(limbIndex).multiply(shoulderAnklePose(limbConfiguration));
 }
 
-export function endEffectorPosition(limbIndex: number, limbConfiguration: LimbConfiguration) {
+export function getEndEffectorPosition(limbIndex: number, limbConfiguration: LimbConfiguration) {
   return getPosition(endEffectorPose(limbIndex, limbConfiguration));
 }
 
-export function endEffectorPositions(configuration: Configuration) {
-  return [0, 1, 2, 3].map((limbIndex) => endEffectorPosition(limbIndex, configuration.getLimbConfiguration(limbIndex)));
+function getEndEffectorPositions(configuration: Configuration) {
+  return [0, 1, 2, 3].map((limbIndex) => getEndEffectorPosition(limbIndex, configuration.getLimbConfiguration(limbIndex)));
+}
+
+function getCenterPosition(positions: Vector3[]) {
+  const sum = positions.reduce((acc, position) => acc.add(position), new Vector3());
+  return sum.divideScalar(positions.length);
+}
+
+export function bodySupportPose(configuration: Configuration) {
+  const endEffectors = getEndEffectorPositions(configuration);
+  const centerPosition = getCenterPosition(endEffectors);
+  const frontCenterPosition = getCenterPosition(endEffectors.slice(0, 2));
+  const backCenterPosition = getCenterPosition(endEffectors.slice(2, 4));
+  const leftCenterPosition = getCenterPosition([endEffectors[0], endEffectors[2]]);
+  const rightCenterPosition = getCenterPosition([endEffectors[1], endEffectors[3]]);
+  const depth = Math.abs(frontCenterPosition.x - backCenterPosition.x);
+  const width = Math.abs(leftCenterPosition.z - rightCenterPosition.z);
+
+  const translationMatrix = new Matrix4().makeTranslation(centerPosition.x, centerPosition.y, centerPosition.z);
+  const rotationX = Math.atan2(rightCenterPosition.y - leftCenterPosition.y, width);
+  const rotationY = Math.atan2(frontCenterPosition.z - backCenterPosition.z, frontCenterPosition.x - backCenterPosition.x);
+  const rotationZ = Math.atan2(backCenterPosition.y - frontCenterPosition.y, depth);
+  const quaternion = new Quaternion().setFromEuler(new Euler(rotationX, rotationY, rotationZ));
+
+  return new Matrix4().makeRotationFromQuaternion(quaternion).multiply(translationMatrix);
 }
 
 function shoulderAnglePercentage(radians: number) {
@@ -109,17 +133,18 @@ function hipAnglePercentage(radians: number) {
   return ((45 - degrees) * 200) / hipRange;
 }
 
-export function inverseKinematics(limbIndex: number, bodyAnklePosition: Vector3) {
+function solveLimbConfiguration(limbIndex: number, endEffectorPosition: Vector3) {
   const shoulderAnchor = shoulderAnchors[limbIndex];
-  const shoulderAnklePosition = new Vector3().copy(bodyAnklePosition).sub(shoulderAnchor);
+  const shoulderAnklePosition = new Vector3().copy(endEffectorPosition).sub(shoulderAnchor);
   const shoulderAngle = solveShoulderAnkleAngle(shoulderAnklePosition);
   const [leftHipAngle, rightHipAngle] = solveShoulderHipAngles(shoulderAnklePosition);
 
-  return {
-    shoulderAngle: shoulderAnglePercentage(shoulderAngle),
-    leftHipAngle: hipAnglePercentage(leftHipAngle),
-    rightHipAngle: hipAnglePercentage(rightHipAngle),
-  };
+  return new LimbConfiguration(shoulderAnglePercentage(shoulderAngle), hipAnglePercentage(leftHipAngle), hipAnglePercentage(rightHipAngle));
+}
+
+export function solveConfiguration(endEffectorPositions: Vector3[]) {
+  const limbConfigurations = endEffectorPositions.map((endEffectorPosition, index) => solveLimbConfiguration(index, endEffectorPosition));
+  return Configuration.fromLimbConfigurations(limbConfigurations);
 }
 
 function solveShoulderAnkleAngle(shoulderAnklePosition: Vector3) {

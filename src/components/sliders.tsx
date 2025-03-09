@@ -11,8 +11,6 @@ export function PercentageSlider({
   value: number;
   onChange: (value: number) => void;
 }) {
-  console.log("Rendering PercentageSlider", label, value);
-
   return (
     <Slider
       color="foreground"

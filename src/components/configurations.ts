@@ -11,6 +11,13 @@ export class Configuration {
     this.backHipAngles = backHipAngles;
   }
 
+  static fromLimbConfigurations(limbConfigurations: LimbConfiguration[]): Configuration {
+    const shoulderAngles = limbConfigurations.map((config) => config.shoulderAngle);
+    const frontHipAngles = limbConfigurations.map((config) => config.leftHipAngle);
+    const backHipAngles = limbConfigurations.map((config) => config.rightHipAngle);
+    return new Configuration(shoulderAngles, frontHipAngles, backHipAngles);
+  }
+
   withShoulderAngles(angles: Angles): Configuration {
     return new Configuration(angles, this.frontHipAngles, this.backHipAngles);
   }
