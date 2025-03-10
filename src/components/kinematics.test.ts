@@ -344,14 +344,14 @@ describe("planeForwardKinematics", () => {
 
 describe("minTranslationX", () => {
   test("returns the correct minimum translation along the x-axis", () => {
-    const x = minTranslationX();
+    const x = minTranslationX;
     expect(x).toBeCloseTo(-9.4);
   });
 });
 
 describe("maxTranslationX", () => {
   test("returns the correct maximum translation along the x-axis", () => {
-    const x = maxTranslationX();
+    const x = maxTranslationX;
     expect(x).toBeCloseTo(9.4);
   });
 });
@@ -365,14 +365,14 @@ describe("translationX", () => {
 
 describe("minTranslationY", () => {
   test("returns the correct minimum translation along the y-axis", () => {
-    const y = minTranslationY();
+    const y = minTranslationY;
     expect(y).toBeCloseTo(-16);
   });
 });
 
 describe("maxTranslationY", () => {
   test("returns the correct maximum translation along the y-axis", () => {
-    const y = maxTranslationY();
+    const y = maxTranslationY;
     expect(y).toBeCloseTo(-9.12);
   });
 });
@@ -386,14 +386,14 @@ describe("translationY", () => {
 
 describe("minTranslationZ", () => {
   test("returns the correct minimum translation along the z-axis", () => {
-    const z = minTranslationZ();
+    const z = minTranslationZ;
     expect(z).toBeCloseTo(-4.57);
   });
 });
 
 describe("maxTranslationZ", () => {
   test("returns the correct maximum translation along the z-axis", () => {
-    const z = maxTranslationZ();
+    const z = maxTranslationZ;
     expect(z).toBeCloseTo(4.57);
   });
 });

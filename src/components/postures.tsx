@@ -81,13 +81,16 @@ export function PosturePanel() {
   const { configuration, setConfiguration } = useStore();
   const zeroConfiguration = Configuration.zero();
 
-  const zeroTranslateX = translationX(zeroConfiguration);
-  const zeroTranslateY = translationY(zeroConfiguration);
-  const zeroTranslateZ = translationZ(zeroConfiguration);
+  const applyTranslation = ({ translateX, translateY, translateZ }: { translateX?: number; translateY?: number; translateZ?: number }) => {
+    const zeroTranslateX = translationX(zeroConfiguration);
+    const zeroTranslateY = translationY(zeroConfiguration);
+    const zeroTranslateZ = translationZ(zeroConfiguration);
 
-  const applyTranslationX = (mappedValue: number) => {
-    const translateX = mappedValue - zeroTranslateX;
-    const translation = new Vector3(translateX, translationY(configuration) - zeroTranslateY, translationZ(configuration) - zeroTranslateZ);
+    const translation = new Vector3(
+      (translateX || translationX(configuration)) - zeroTranslateX,
+      (translateY || translationY(configuration)) - zeroTranslateY,
+      (translateZ || translationZ(configuration)) - zeroTranslateZ
+    );
 
     const endEffectors = [
       planeForwardKinematics(0, new Quaternion(), translation, new Vector3(1, 1, 1)),
@@ -99,56 +102,38 @@ export function PosturePanel() {
     try {
       setConfiguration(inverseKinematics(endEffectors));
     } catch (error) {}
+  };
+
+  const applyTranslationX = (mappedValue: number) => {
+    applyTranslation({ translateX: mappedValue });
   };
 
   const applyTranslationY = (mappedValue: number) => {
-    const translateY = mappedValue - zeroTranslateY;
-    const translation = new Vector3(translationX(configuration) - zeroTranslateX, translateY, translationZ(configuration) - zeroTranslateZ);
-
-    const endEffectors = [
-      planeForwardKinematics(0, new Quaternion(), translation, new Vector3(1, 1, 1)),
-      planeForwardKinematics(1, new Quaternion(), translation, new Vector3(1, 1, 1)),
-      planeForwardKinematics(2, new Quaternion(), translation, new Vector3(1, 1, 1)),
-      planeForwardKinematics(3, new Quaternion(), translation, new Vector3(1, 1, 1)),
-    ];
-
-    try {
-      setConfiguration(inverseKinematics(endEffectors));
-    } catch (error) {}
+    applyTranslation({ translateY: mappedValue });
   };
 
   const applyTranslationZ = (mappedValue: number) => {
-    const translateZ = mappedValue - zeroTranslateZ;
-    const translation = new Vector3(translationX(configuration) - zeroTranslateX, translationY(configuration) - zeroTranslateY, translateZ);
-    const endEffectors = [
-      planeForwardKinematics(0, new Quaternion(), translation, new Vector3(1, 1, 1)),
-      planeForwardKinematics(1, new Quaternion(), translation, new Vector3(1, 1, 1)),
-      planeForwardKinematics(2, new Quaternion(), translation, new Vector3(1, 1, 1)),
-      planeForwardKinematics(3, new Quaternion(), translation, new Vector3(1, 1, 1)),
-    ];
-    try {
-      setConfiguration(inverseKinematics(endEffectors));
-    } catch (error) {}
+    applyTranslation({ translateZ: mappedValue });
   };
 
   const [downUp, handleDownUpChange, handleDownUpChangeEnd] = usePostureControl(
     translationY(configuration),
-    minTranslationY(),
-    maxTranslationY(),
+    minTranslationY,
+    maxTranslationY,
     applyTranslationY
   );
 
   const [leftRight, handleLeftRightChange, handleLeftRightChangeEnd] = usePostureControl(
     translationZ(configuration),
-    minTranslationZ(),
-    maxTranslationZ(),
+    minTranslationZ,
+    maxTranslationZ,
     applyTranslationZ
   );
 
   const [backwardForward, handleBackwardForwardChange, handleBackwardForwardChangeEnd] = usePostureControl(
     translationX(configuration),
-    minTranslationX(),
-    maxTranslationX(),
+    minTranslationX,
+    maxTranslationX,
     applyTranslationX
   );
 
