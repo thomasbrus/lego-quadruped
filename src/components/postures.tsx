@@ -92,16 +92,9 @@ export function PosturePanel() {
       (translateZ || translationZ(configuration)) - zeroTranslateZ
     );
 
-    const endEffectors = [
-      planeForwardKinematics(0, new Quaternion(), translation, new Vector3(1, 1, 1)),
-      planeForwardKinematics(1, new Quaternion(), translation, new Vector3(1, 1, 1)),
-      planeForwardKinematics(2, new Quaternion(), translation, new Vector3(1, 1, 1)),
-      planeForwardKinematics(3, new Quaternion(), translation, new Vector3(1, 1, 1)),
-    ];
+    const endEffectors = planeForwardKinematics(new Quaternion(), translation, new Vector3(1, 1, 1));
 
-    try {
-      setConfiguration(inverseKinematics(endEffectors));
-    } catch (error) {}
+    inverseKinematics(endEffectors).map(setConfiguration);
   };
 
   const applyTranslationX = (mappedValue: number) => {

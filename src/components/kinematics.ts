@@ -1,7 +1,8 @@
 import { Matrix4, Quaternion, Vector2, Vector3 } from "three";
 import { degToRad, radToDeg } from "three/src/math/MathUtils.js";
-import { circleIntersection } from "./geometry";
+import { circleIntersection, CircleIntersectionError } from "./geometry";
 import { Configuration, LimbConfiguration } from "./configurations";
+import { just, Maybe, none } from "@sweet-monads/maybe";
 
 const negativeXAxis = new Vector3(-1, 0, 0);
 const positiveXAxis = new Vector3(1, 0, 0);
@@ -32,6 +33,10 @@ const rightShinLength = new Vector2(ankleAnchors[1].y, ankleAnchors[1].z).length
 export const shoulderRange = 360 * (12 / 60);
 export const hipRange = 90;
 
+export class ForwardKinematicsError extends Error {}
+export class InverseKinematicsError extends Error {}
+export class OutOfRangeError extends Error {}
+
 function getPosition(matrix: Matrix4) {
   return new Vector3().setFromMatrixPosition(matrix);
 }
@@ -49,7 +54,7 @@ function bodyShoulderPose(shoulderIndex: number) {
 
 function assertBetween(value: number, min: number, max: number) {
   if (value < min || value > max) {
-    throw new Error(`Value is out of range: ${value} (${min}, ${max})`);
+    throw new OutOfRangeError(`Value is out of range: ${value} (${min}, ${max})`);
   }
 }
 
@@ -94,7 +99,12 @@ function kneesAnklePosition(leftKneePosition: Vector3, rightKneePosition: Vector
   const v1 = new Vector2(leftKneePosition.z, leftKneePosition.y);
   const v2 = new Vector2(rightKneePosition.z, rightKneePosition.y);
 
-  return circleIntersection(v1, leftShinLength, v2, rightShinLength);
+  try {
+    return circleIntersection(v1, leftShinLength, v2, rightShinLength);
+  } catch (e) {
+    if (e instanceof CircleIntersectionError) throw new ForwardKinematicsError(`Cannot solve ankle position: ${e.message}`);
+    throw e;
+  }
 }
 
 function shoulderAnkleMatrix(limbConfiguration: LimbConfiguration) {
@@ -122,9 +132,15 @@ export function forwardKinematics(configuration: Configuration) {
   return [0, 1, 2, 3].map((limbIndex) => limbForwardKinematics(limbIndex, configuration.getLimbConfiguration(limbIndex)));
 }
 
-export function inverseKinematics(endEffectors: Vector3[]): Configuration {
-  const limbConfigurations = endEffectors.map((endEffector, i) => limbInverseKinematics(i, endEffector));
-  return Configuration.fromLimbConfigurations(limbConfigurations);
+export function inverseKinematics(endEffectors: Vector3[]): Maybe<Configuration> {
+  try {
+    const limbConfigurations = endEffectors.map((endEffector, i) => limbInverseKinematics(i, endEffector));
+    return just(Configuration.fromLimbConfigurations(limbConfigurations));
+  } catch (e) {
+    if (e instanceof InverseKinematicsError) return none();
+    if (e instanceof OutOfRangeError) return none();
+    throw e;
+  }
 }
 
 function solveShoulderAngle(shoulderAnklePosition: Vector3) {
@@ -141,20 +157,23 @@ function solveHipAngles(shoulderAnklePosition: Vector3) {
   const leftHipPosition = new Vector2(leftHipAnchor.z, leftHipAnchor.y);
   const rightHipPosition = new Vector2(rightHipAnchor.z, rightHipAnchor.y);
 
-  const leftKneePosition = circleIntersection(leftHipPosition, leftThighLength, anklePosition, leftShinLength);
-  const rightKneePosition = circleIntersection(anklePosition, rightShinLength, rightHipPosition, rightThighLength);
+  try {
+    const leftKneePosition = circleIntersection(leftHipPosition, leftThighLength, anklePosition, leftShinLength);
+    const rightKneePosition = circleIntersection(anklePosition, rightShinLength, rightHipPosition, rightThighLength);
 
-  const leftHipAngle = Math.atan2(leftHipPosition.x - leftKneePosition.x, leftHipPosition.y - leftKneePosition.y);
-  const rightHipAngle = -Math.atan2(rightHipPosition.x - rightKneePosition.x, rightHipPosition.y - rightKneePosition.y);
+    const leftHipAngle = Math.atan2(leftHipPosition.x - leftKneePosition.x, leftHipPosition.y - leftKneePosition.y);
+    const rightHipAngle = -Math.atan2(rightHipPosition.x - rightKneePosition.x, rightHipPosition.y - rightKneePosition.y);
 
-  return [degToRad(45) - leftHipAngle, degToRad(45) - rightHipAngle];
+    return [degToRad(45) - leftHipAngle, degToRad(45) - rightHipAngle];
+  } catch (e) {
+    if (e instanceof CircleIntersectionError) throw new InverseKinematicsError(`Cannot solve hip angles: ${e.message}`);
+    throw e;
+  }
 }
 
-export function planeForwardKinematics(limbIndex: number, rotation: Quaternion, translation: Vector3, scale: Vector3) {
+function planeLimbForwardKinematics(limbIndex: number, rotation: Quaternion, translation: Vector3, scale: Vector3) {
   const plane = planeInverseKinematics(forwardKinematics(Configuration.zero()));
   const shoulderAnchor = shoulderAnchors[limbIndex].clone();
-
-  // Make a transformation matrix from the rotation and translation and scale
   const rotationMatrix = new Matrix4().makeRotationFromQuaternion(rotation);
   const translationMatrix = new Matrix4().makeTranslation(
     translation.x + shoulderAnchor.x * scale.x,
@@ -163,8 +182,11 @@ export function planeForwardKinematics(limbIndex: number, rotation: Quaternion, 
   );
   const transformationMatrix = new Matrix4().multiplyMatrices(rotationMatrix, translationMatrix);
 
-  // Apply the transformation matrix to the zero support pose
   return getPosition(plane.multiply(transformationMatrix));
+}
+
+export function planeForwardKinematics(rotation: Quaternion, translation: Vector3, scale: Vector3) {
+  return [0, 1, 2, 3].map((limbIndex) => planeLimbForwardKinematics(limbIndex, rotation, translation, scale));
 }
 
 export const minTranslationX = translationX(Configuration.forward());
