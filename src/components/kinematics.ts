@@ -160,7 +160,6 @@ function solveHipAngles(shoulderAnklePosition: Vector3) {
   try {
     const leftKneePosition = circleIntersection(leftHipPosition, leftThighLength, anklePosition, leftShinLength);
     const rightKneePosition = circleIntersection(anklePosition, rightShinLength, rightHipPosition, rightThighLength);
-
     const leftHipAngle = Math.atan2(leftHipPosition.x - leftKneePosition.x, leftHipPosition.y - leftKneePosition.y);
     const rightHipAngle = -Math.atan2(rightHipPosition.x - rightKneePosition.x, rightHipPosition.y - rightKneePosition.y);
 
@@ -172,7 +171,7 @@ function solveHipAngles(shoulderAnklePosition: Vector3) {
 }
 
 function planeLimbForwardKinematics(limbIndex: number, rotation: Quaternion, translation: Vector3, scale: Vector3) {
-  const plane = planeInverseKinematics(forwardKinematics(Configuration.zero()));
+  const plane = solvePlanePose(forwardKinematics(Configuration.zero()));
   const shoulderAnchor = shoulderAnchors[limbIndex].clone();
   const rotationMatrix = new Matrix4().makeRotationFromQuaternion(rotation);
   const translationMatrix = new Matrix4().makeTranslation(
@@ -185,8 +184,14 @@ function planeLimbForwardKinematics(limbIndex: number, rotation: Quaternion, tra
   return getPosition(plane.multiply(transformationMatrix));
 }
 
-export function planeForwardKinematics(rotation: Quaternion, translation: Vector3, scale: Vector3) {
+export function planeForwardKinematics(rotation: Quaternion, translation: Vector3, scale: Vector3): Vector3[] {
   return [0, 1, 2, 3].map((limbIndex) => planeLimbForwardKinematics(limbIndex, rotation, translation, scale));
+}
+
+export function planeInverseKinematics(rotation: Quaternion, translation: Vector3, scale: Vector3): Maybe<Configuration> {
+  const endEffectors = planeForwardKinematics(rotation, translation, scale);
+
+  return inverseKinematics(endEffectors);
 }
 
 export const minTranslationX = translationX(Configuration.forward());
@@ -197,26 +202,22 @@ export const minTranslationZ = translationZ(Configuration.right());
 export const maxTranslationZ = translationZ(Configuration.left());
 
 export function translationX(configuration: Configuration) {
-  const plane = planeInverseKinematics(forwardKinematics(configuration));
+  const plane = solvePlanePose(forwardKinematics(configuration));
   return getPosition(plane).x;
 }
 
 export function translationY(configuration: Configuration) {
-  const plane = planeInverseKinematics(forwardKinematics(configuration));
+  const plane = solvePlanePose(forwardKinematics(configuration));
   return getPosition(plane).y;
 }
 
 export function translationZ(configuration: Configuration) {
-  const plane = planeInverseKinematics(forwardKinematics(configuration));
+  const plane = solvePlanePose(forwardKinematics(configuration));
   return getPosition(plane).z;
 }
 
-export function planeInverseKinematics(endEffectors: Vector3[]) {
-  const shoulderPositions = endEffectors.map((_e, i) => getPosition(bodyShoulderPose(i)));
-  return createPlaneTransformationMatrix(shoulderPositions, endEffectors);
-}
-
-function createPlaneTransformationMatrix(shoulderPlanePoints: Vector3[], planePoints: Vector3[]) {
+export function solvePlanePose(planePoints: Vector3[]) {
+  const shoulderPlanePoints = planePoints.map((_e, i) => getPosition(bodyShoulderPose(i)));
   const shoulderNormal = calculatePlaneNormal(shoulderPlanePoints);
   const supportNormal = calculatePlaneNormal(planePoints);
 

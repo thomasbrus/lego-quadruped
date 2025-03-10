@@ -5,7 +5,7 @@ import { useStore } from "@/store";
 import { Checkbox, commonColors } from "@heroui/react";
 import { World } from "./world";
 import { Robot } from "./robot";
-import { planeInverseKinematics, limbForwardKinematics, forwardKinematics } from "./kinematics";
+import { solvePlanePose, limbForwardKinematics, forwardKinematics } from "./kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
 import clsx from "clsx";
 import { DoubleSide, Vector3 } from "three";
@@ -59,7 +59,7 @@ function EndEffector({ limbIndex }: { limbIndex: number }) {
 function Plane() {
   const { configuration } = useStore();
 
-  const matrix = planeInverseKinematics(forwardKinematics(configuration));
+  const matrix = solvePlanePose(forwardKinematics(configuration));
   const position = new Vector3().setFromMatrixPosition(matrix);
   const euler = new Euler().setFromRotationMatrix(matrix);
 

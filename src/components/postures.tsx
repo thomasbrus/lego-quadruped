@@ -19,17 +19,16 @@ import { Configuration } from "./configurations";
 import { PercentageSlider } from "./sliders";
 import { MathUtils, Quaternion, Vector3 } from "three";
 import {
-  inverseKinematics,
   maxTranslationX,
   maxTranslationY,
   minTranslationX,
   minTranslationY,
   minTranslationZ,
   maxTranslationZ,
-  planeForwardKinematics,
   translationX,
   translationY,
   translationZ,
+  planeInverseKinematics,
 } from "./kinematics";
 import { useDeferredValue, useEffect, useState } from "react";
 
@@ -92,9 +91,7 @@ export function PosturePanel() {
       (translateZ || translationZ(configuration)) - zeroTranslateZ
     );
 
-    const endEffectors = planeForwardKinematics(new Quaternion(), translation, new Vector3(1, 1, 1));
-
-    inverseKinematics(endEffectors).map(setConfiguration);
+    planeInverseKinematics(new Quaternion(), translation, new Vector3(1, 1, 1)).map(setConfiguration);
   };
 
   const applyTranslationX = (mappedValue: number) => {
