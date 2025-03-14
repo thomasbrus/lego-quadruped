@@ -190,30 +190,36 @@ export function planeForwardKinematics(rotation: Quaternion, translation: Vector
 
 export function planeInverseKinematics(rotation: Quaternion, translation: Vector3, scale: Vector3): Maybe<Configuration> {
   const endEffectors = planeForwardKinematics(rotation, translation, scale);
-
   return inverseKinematics(endEffectors);
 }
 
-export const minTranslationX = translationX(Configuration.forward());
-export const maxTranslationX = translationX(Configuration.backward());
-export const minTranslationY = translationY(Configuration.up());
-export const maxTranslationY = translationY(Configuration.down());
-export const minTranslationZ = translationZ(Configuration.right());
-export const maxTranslationZ = translationZ(Configuration.left());
-
-export function translationX(configuration: Configuration) {
-  const plane = solvePlanePose(forwardKinematics(configuration));
-  return getPosition(plane).x;
+export function bodyInverseKinematics(rotation: Quaternion, translation: Vector3): Maybe<Configuration> {
+  const inverseRotation = rotation.clone().invert();
+  const inverseTranslation = translation.clone().negate();
+  const scale = new Vector3(1, 1, 1);
+  return planeInverseKinematics(inverseRotation, inverseTranslation, scale);
 }
 
-export function translationY(configuration: Configuration) {
+export const minBodyPositionX = bodyPositionX(Configuration.backward());
+export const maxBodyPositionX = bodyPositionX(Configuration.forward());
+export const minBodyPositionY = bodyPositionY(Configuration.down());
+export const maxBodyPositionY = bodyPositionY(Configuration.up());
+export const minBodyPositionZ = bodyPositionZ(Configuration.left());
+export const maxBodyPositionZ = bodyPositionZ(Configuration.right());
+
+export function bodyPositionX(configuration: Configuration) {
   const plane = solvePlanePose(forwardKinematics(configuration));
-  return getPosition(plane).y;
+  return -getPosition(plane).x;
 }
 
-export function translationZ(configuration: Configuration) {
+export function bodyPositionY(configuration: Configuration) {
   const plane = solvePlanePose(forwardKinematics(configuration));
-  return getPosition(plane).z;
+  return -getPosition(plane).y;
+}
+
+export function bodyPositionZ(configuration: Configuration) {
+  const plane = solvePlanePose(forwardKinematics(configuration));
+  return -getPosition(plane).z;
 }
 
 export function solvePlanePose(planePoints: Vector3[]) {

@@ -7,15 +7,15 @@ import {
   limbForwardKinematics,
   limbInverseKinematics,
   planeForwardKinematics,
-  minTranslationY,
-  maxTranslationY,
-  translationY,
-  minTranslationX,
-  maxTranslationX,
-  translationX,
-  minTranslationZ,
-  maxTranslationZ,
-  translationZ,
+  minBodyPositionY,
+  maxBodyPositionY,
+  bodyPositionY,
+  minBodyPositionX,
+  maxBodyPositionX,
+  bodyPositionX,
+  minBodyPositionZ,
+  maxBodyPositionZ,
+  bodyPositionZ,
 } from "./kinematics";
 import { degToRad } from "three/src/math/MathUtils.js";
 import { Configuration, LimbConfiguration } from "./configurations";
@@ -342,65 +342,65 @@ describe("planeForwardKinematics", () => {
   });
 });
 
-describe("minTranslationX", () => {
-  test("returns the correct minimum translation along the x-axis", () => {
-    const x = minTranslationX;
+describe("minBodyPositionX", () => {
+  test("returns the correct minimum position along the x-axis", () => {
+    const x = minBodyPositionX;
     expect(x).toBeCloseTo(-9.4);
   });
 });
 
-describe("maxTranslationX", () => {
-  test("returns the correct maximum translation along the x-axis", () => {
-    const x = maxTranslationX;
+describe("maxBodyPositionX", () => {
+  test("returns the correct maximum position along the x-axis", () => {
+    const x = maxBodyPositionX;
     expect(x).toBeCloseTo(9.4);
   });
 });
 
-describe("translationX", () => {
-  test("returns the correct translation along the x-axis for zero configuration", () => {
-    const x = translationX(Configuration.zero());
+describe("bodyPositionX", () => {
+  test("returns the correct plane position along the x-axis for zero configuration", () => {
+    const x = bodyPositionX(Configuration.zero());
     expect(x).toBeCloseTo(0);
   });
 });
 
-describe("minTranslationY", () => {
-  test("returns the correct minimum translation along the y-axis", () => {
-    const y = minTranslationY;
-    expect(y).toBeCloseTo(-16);
+describe("minBodyPositionY", () => {
+  test("returns the correct minimum position along the y-axis", () => {
+    const y = minBodyPositionY;
+    expect(y).toBeCloseTo(9.12);
   });
 });
 
-describe("maxTranslationY", () => {
-  test("returns the correct maximum translation along the y-axis", () => {
-    const y = maxTranslationY;
-    expect(y).toBeCloseTo(-9.12);
+describe("maxBodyPositionY", () => {
+  test("returns the correct maximum position along the y-axis", () => {
+    const y = maxBodyPositionY;
+    expect(y).toBeCloseTo(16);
   });
 });
 
-describe("translationY", () => {
-  test("returns the correct translation along the y-axis for zero configuration", () => {
-    const y = translationY(Configuration.zero());
-    expect(y).toBeCloseTo(-13.28);
+describe("bodyPositionY", () => {
+  test("returns the correct plane position along the y-axis for zero configuration", () => {
+    const y = bodyPositionY(Configuration.zero());
+    expect(y).toBeCloseTo(13.28);
   });
 });
 
-describe("minTranslationZ", () => {
-  test("returns the correct minimum translation along the z-axis", () => {
-    const z = minTranslationZ;
+describe("minBodyPositionZ", () => {
+  test("returns the correct minimum position along the z-axis", () => {
+    const z = minBodyPositionZ;
     expect(z).toBeCloseTo(-4.57);
   });
 });
 
-describe("maxTranslationZ", () => {
-  test("returns the correct maximum translation along the z-axis", () => {
-    const z = maxTranslationZ;
+describe("maxBodyPositionZ", () => {
+  test("returns the correct maximum position along the z-axis", () => {
+    const z = maxBodyPositionZ;
     expect(z).toBeCloseTo(4.57);
   });
 });
 
-describe("translationZ", () => {
-  test("returns the correct translation along the z-axis for zero configuration", () => {
-    const z = translationZ(Configuration.zero());
+describe("bodyPositionZ", () => {
+  test("returns the correct plane position along the z-axis for zero configuration", () => {
+    const z = bodyPositionZ(Configuration.zero());
     expect(z).toBeCloseTo(0);
   });
 });

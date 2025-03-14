@@ -43,7 +43,7 @@ export function MotorsPanel() {
 
   return (
     <Panel
-      title="Motor control"
+      title="Motors"
       actions={
         <Button variant="faded" size="sm" onPress={resetConfiguration}>
           Reset
