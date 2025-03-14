@@ -1,4 +1,4 @@
-import { Matrix4, Quaternion, Vector2, Vector3 } from "three";
+import { Euler, Matrix4, Quaternion, Vector2, Vector3 } from "three";
 import { degToRad, radToDeg } from "three/src/math/MathUtils.js";
 import { circleIntersection, CircleIntersectionError } from "./geometry";
 import { Configuration, LimbConfiguration } from "./configurations";
@@ -39,6 +39,10 @@ export class OutOfRangeError extends Error {}
 
 function getPosition(matrix: Matrix4) {
   return new Vector3().setFromMatrixPosition(matrix);
+}
+
+function getEulerRotation(matrix: Matrix4) {
+  return new Euler().setFromRotationMatrix(matrix);
 }
 
 function createTransformationMatrix(axis: Vector3, angle: number, translation: Vector3) {
@@ -200,6 +204,31 @@ export function bodyInverseKinematics(rotation: Quaternion, translation: Vector3
   return planeInverseKinematics(inverseRotation, inverseTranslation, scale);
 }
 
+export const minBodyRotationX = degToRad(-5);
+export const maxBodyRotationX = degToRad(5);
+export const minBodyRotationY = degToRad(-5);
+export const maxBodyRotationY = degToRad(5);
+export const minBodyRotationZ = degToRad(-5);
+export const maxBodyRotationZ = degToRad(5);
+
+export function bodyRotationX(configuration: Configuration) {
+  const plane = solvePlanePose(forwardKinematics(configuration));
+  return -getEulerRotation(plane).x;
+}
+
+export function bodyRotationY(configuration: Configuration) {
+  const plane = solvePlanePose(forwardKinematics(configuration));
+  return -getEulerRotation(plane).y;
+}
+
+export function bodyRotationZ(configuration: Configuration) {
+  const plane = solvePlanePose(forwardKinematics(configuration));
+  return -getEulerRotation(plane).z;
+}
+
+export const zeroPositionX = bodyPositionX(Configuration.zero());
+export const zeroPositionY = bodyPositionY(Configuration.zero());
+export const zeroPositionZ = bodyPositionZ(Configuration.zero());
 export const minBodyPositionX = bodyPositionX(Configuration.backward());
 export const maxBodyPositionX = bodyPositionX(Configuration.forward());
 export const minBodyPositionY = bodyPositionY(Configuration.down());
@@ -220,6 +249,18 @@ export function bodyPositionY(configuration: Configuration) {
 export function bodyPositionZ(configuration: Configuration) {
   const plane = solvePlanePose(forwardKinematics(configuration));
   return -getPosition(plane).z;
+}
+
+export function bodyTranslationX(configuration: Configuration) {
+  return bodyPositionX(configuration) - zeroPositionX;
+}
+
+export function bodyTranslationY(configuration: Configuration) {
+  return bodyPositionY(configuration) - zeroPositionY;
+}
+
+export function bodyTranslationZ(configuration: Configuration) {
+  return bodyPositionZ(configuration) - zeroPositionZ;
 }
 
 export function solvePlanePose(planePoints: Vector3[]) {

@@ -17,19 +17,31 @@ import { Panel } from "./dashboard";
 import { useStore } from "@/store";
 import { Configuration } from "./configurations";
 import { PercentageSlider } from "./sliders";
-import { MathUtils, Quaternion, Vector3 } from "three";
+import { Euler, MathUtils, Quaternion, Vector3 } from "three";
 import { useDeferredValue, useEffect, useState } from "react";
 import {
   bodyInverseKinematics,
   bodyPositionX,
   bodyPositionY,
   bodyPositionZ,
+  bodyRotationX,
+  bodyRotationY,
+  bodyRotationZ,
+  bodyTranslationX,
+  bodyTranslationY,
+  bodyTranslationZ,
   maxBodyPositionX,
   maxBodyPositionY,
   maxBodyPositionZ,
+  maxBodyRotationX,
+  maxBodyRotationY,
+  maxBodyRotationZ,
   minBodyPositionX,
   minBodyPositionY,
   minBodyPositionZ,
+  minBodyRotationX,
+  minBodyRotationY,
+  minBodyRotationZ,
 } from "./kinematics";
 
 class Pose {
@@ -76,20 +88,85 @@ function usePoseControl(defaultValue: number, minValue: number, maxValue: number
   return [pendingValue || value, handleValueChange, handleValueChangeEnd] as const;
 }
 
-const zeroConfiguration = Configuration.zero();
-const zeroPositionX = bodyPositionX(zeroConfiguration);
-const zeroPositionY = bodyPositionY(zeroConfiguration);
-const zeroPositionZ = bodyPositionZ(zeroConfiguration);
-const centerPositionY = (minBodyPositionY + maxBodyPositionY) / 2;
+function sliderEndContent(Icon1: React.ComponentType<{ className?: string }>, Icon2: React.ComponentType<{ className?: string }>) {
+  return (
+    <div className="inline-flex gap-1">
+      <Icon1 className="w-4" />
+      <Icon2 className="w-4" />
+    </div>
+  );
+}
 
-export function PosesPanel() {
+function RotationTabContent() {
+  const { configuration, setConfiguration } = useStore();
+
+  const applyRotation = ({ rotateX, rotateY, rotateZ }: { rotateX?: number; rotateY?: number; rotateZ?: number }) => {
+    const euler = new Euler(
+      rotateX || bodyRotationX(configuration),
+      rotateY || bodyRotationY(configuration),
+      rotateZ || bodyRotationZ(configuration)
+    );
+    const quaternion = new Quaternion().setFromEuler(euler);
+
+    bodyInverseKinematics(quaternion, new Vector3()).map(setConfiguration);
+  };
+
+  const [tiltDownUp, handleTiltDownUpChange, handleTiltDownUpChangeEnd] = usePoseControl(
+    bodyRotationZ(configuration),
+    minBodyRotationZ,
+    maxBodyRotationZ,
+    (mappedValue: number) => applyRotation({ rotateZ: mappedValue })
+  );
+
+  const [leanLeftRight, handleLeanLeftRightChange, handleLeanLeftRightChangeEnd] = usePoseControl(
+    bodyRotationX(configuration),
+    minBodyRotationX,
+    maxBodyRotationX,
+    (mappedValue: number) => applyRotation({ rotateX: mappedValue })
+  );
+
+  const [turnLeftRight, handleTurnLeftRightChange, handleTurnLeftRightChangeEnd] = usePoseControl(
+    bodyRotationY(configuration),
+    minBodyRotationY,
+    maxBodyRotationY,
+    (mappedValue: number) => applyRotation({ rotateY: mappedValue })
+  );
+
+  return (
+    <div className="grid gap-4">
+      <PercentageSlider
+        label="Tilt down/up"
+        value={tiltDownUp}
+        onChange={handleTiltDownUpChange}
+        onChangeEnd={handleTiltDownUpChangeEnd}
+        endContent={sliderEndContent(ArrowTurnRightDownIcon, ArrowTurnRightUpIcon)}
+      />
+      <PercentageSlider
+        label="Lean left/right"
+        value={leanLeftRight}
+        onChange={handleLeanLeftRightChange}
+        onChangeEnd={handleLeanLeftRightChangeEnd}
+        endContent={sliderEndContent(ArrowUturnDownIcon, ArrowUturnUpIcon)}
+      />
+      <PercentageSlider
+        label="Turn left/right"
+        value={turnLeftRight}
+        onChange={handleTurnLeftRightChange}
+        onChangeEnd={handleTurnLeftRightChangeEnd}
+        endContent={sliderEndContent(ArrowUturnLeftIcon, ArrowUturnRightIcon)}
+      />
+    </div>
+  );
+}
+
+function TranslationTabContent() {
   const { configuration, setConfiguration } = useStore();
 
   const applyTranslation = ({ translateX, translateY, translateZ }: { translateX?: number; translateY?: number; translateZ?: number }) => {
     const translation = new Vector3(
-      (translateX || bodyPositionX(configuration)) - zeroPositionX,
-      (translateY || bodyPositionY(configuration)) - zeroPositionY,
-      (translateZ || bodyPositionZ(configuration)) - zeroPositionZ
+      translateX || bodyTranslationX(configuration),
+      translateY || bodyTranslationY(configuration),
+      translateZ || bodyTranslationZ(configuration)
     );
 
     bodyInverseKinematics(new Quaternion(), translation).map(setConfiguration);
@@ -116,24 +193,41 @@ export function PosesPanel() {
     (mappedValue: number) => applyTranslation({ translateX: mappedValue })
   );
 
-  function sliderEndContent(Icon1: React.ComponentType<{ className?: string }>, Icon2: React.ComponentType<{ className?: string }>) {
-    return (
-      <div className="inline-flex gap-1">
-        <Icon1 className="w-4" />
-        <Icon2 className="w-4" />
-      </div>
-    );
-  }
+  return (
+    <div className="grid gap-4">
+      <PercentageSlider
+        label="Down/Up"
+        value={downUp}
+        onChange={handleDownUpChange}
+        onChangeEnd={handleDownUpChangeEnd}
+        endContent={sliderEndContent(ArrowLongDownIcon, ArrowLongUpIcon)}
+      />
+      <PercentageSlider
+        label="Left/Right"
+        value={leftRight}
+        onChange={handleLeftRightChange}
+        onChangeEnd={handleLeftRightChangeEnd}
+        endContent={sliderEndContent(ArrowDownLeftIcon, ArrowUpRightIcon)}
+      />
+      <PercentageSlider
+        label="Backward/Forward"
+        value={backwardForward}
+        onChange={handleBackwardForwardChange}
+        onChangeEnd={handleBackwardForwardChangeEnd}
+        endContent={sliderEndContent(ArrowLongLeftIcon, ArrowLongRightIcon)}
+      />
+    </div>
+  );
+}
+
+export function PosesPanel() {
+  const { setConfiguration } = useStore();
 
   return (
     <Panel
       title="Poses"
       actions={
-        <Button
-          variant="faded"
-          size="sm"
-          onPress={() => bodyInverseKinematics(new Quaternion(), new Vector3(0, centerPositionY - zeroPositionY, 0)).map(setConfiguration)}
-        >
+        <Button variant="faded" size="sm" onPress={() => setConfiguration(Configuration.zero())}>
           Reset
         </Button>
       }
@@ -148,52 +242,13 @@ export function PosesPanel() {
             ))}
           </div>
         </Tab>
-        <Tab key="position" title="Position">
-          <div className="grid gap-4">
-            <PercentageSlider
-              label="Down/Up"
-              value={downUp}
-              onChange={handleDownUpChange}
-              onChangeEnd={handleDownUpChangeEnd}
-              endContent={sliderEndContent(ArrowLongDownIcon, ArrowLongUpIcon)}
-            />
-            <PercentageSlider
-              label="Left/Right"
-              value={leftRight}
-              onChange={handleLeftRightChange}
-              onChangeEnd={handleLeftRightChangeEnd}
-              endContent={sliderEndContent(ArrowDownLeftIcon, ArrowUpRightIcon)}
-            />
-            <PercentageSlider
-              label="Backward/Forward"
-              value={backwardForward}
-              onChange={handleBackwardForwardChange}
-              onChangeEnd={handleBackwardForwardChangeEnd}
-              endContent={sliderEndContent(ArrowLongLeftIcon, ArrowLongRightIcon)}
-            />
-          </div>
-        </Tab>
+
         <Tab key="rotation" title="Rotation">
-          <div className="grid gap-4">
-            <PercentageSlider
-              label="Tilt down/up"
-              value={0}
-              onChange={() => {}}
-              endContent={sliderEndContent(ArrowTurnRightDownIcon, ArrowTurnRightUpIcon)}
-            />
-            <PercentageSlider
-              label="Lean left/right"
-              value={0}
-              onChange={() => {}}
-              endContent={sliderEndContent(ArrowUturnDownIcon, ArrowUturnUpIcon)}
-            />
-            <PercentageSlider
-              label="Turn left/right"
-              value={0}
-              onChange={() => {}}
-              endContent={sliderEndContent(ArrowUturnLeftIcon, ArrowUturnRightIcon)}
-            />
-          </div>
+          <RotationTabContent />
+        </Tab>
+
+        <Tab key="translation" title="Translation">
+          <TranslationTabContent />
         </Tab>
       </Tabs>
     </Panel>
