@@ -12,18 +12,19 @@ import { DoubleSide, Vector3 } from "three";
 import { Euler } from "three";
 
 export function CanvasPanel({ className }: { className?: string }) {
-  const { debug } = useStore();
+  const { debug, gravity } = useStore();
 
   return (
     <div className={clsx("overflow-hidden", className)}>
-      <div className="mx-3 mt-3 flex gap-2 justify-end">
+      <div className="mx-3 mt-3 flex gap-3 justify-end">
+        <GravityCheckbox />
         <DebugCheckbox />
       </div>
 
       <Canvas camera={{ position: [40, 30, 30] }}>
         <Suspense>
           <Stage adjustCamera={false} center={{ disable: true }} shadows={false}>
-            <World debug={debug} key={`world-${debug.toString()}`}>
+            <World debug={debug} gravity={gravity} key={`world-${debug.toString()}-${gravity.toString()}`}>
               <group position={[0, 17, 0]} rotation={[degToRad(3), 0, degToRad(5)]}>
                 <Robot>
                   <EndEffector limbIndex={0} />
@@ -73,14 +74,27 @@ function Plane() {
   );
 }
 
-function DebugCheckbox({ className }: { className?: string }) {
+function GravityCheckbox() {
+  const { gravity, setGravity } = useStore();
+  const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setGravity(event.target.checked);
+  };
+
+  return (
+    <Checkbox color="primary" isSelected={gravity} onChange={handleChange}>
+      Gravity
+    </Checkbox>
+  );
+}
+
+function DebugCheckbox() {
   const { debug, setDebug } = useStore();
   const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     setDebug(event.target.checked);
   };
 
   return (
-    <Checkbox className={className} color="primary" isSelected={debug} onChange={handleChange}>
+    <Checkbox color="primary" isSelected={debug} onChange={handleChange}>
       Debug
     </Checkbox>
   );
