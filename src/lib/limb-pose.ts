@@ -1,0 +1,67 @@
+export class LimbPose {
+  constructor(
+    public shoulderAngle: number,
+    public leftHipAngle: number,
+    public rightHipAngle: number
+  ) {
+    this.shoulderAngle = shoulderAngle;
+    this.leftHipAngle = leftHipAngle;
+    this.rightHipAngle = rightHipAngle;
+  }
+
+  withShoulderAngle(shoulderAngle: number): LimbPose {
+    return new LimbPose(shoulderAngle, this.leftHipAngle, this.rightHipAngle);
+  }
+
+  withHipAngles(leftHipAngle: number, rightHipAngle: number): LimbPose {
+    return new LimbPose(this.shoulderAngle, leftHipAngle, rightHipAngle);
+  }
+
+  static zero() {
+    return new LimbPose(0, 0, 0);
+  }
+
+  static up() {
+    return new LimbPose(0, 100, 100);
+  }
+
+  static down() {
+    return new LimbPose(0, -100, -100);
+  }
+
+  static left() {
+    return new LimbPose(0, 100, -100);
+  }
+
+  static right() {
+    return new LimbPose(0, -100, 100);
+  }
+
+  static forward() {
+    return new LimbPose(100, 100, 100);
+  }
+
+  static backward() {
+    return new LimbPose(-100, 100, 100);
+  }
+
+  static fallLeft(limbIndex: number) {
+    const hipAngle = [-100, 100][limbIndex % 2];
+    return new LimbPose(0, hipAngle, hipAngle);
+  }
+
+  static fallRight(limbIndex: number) {
+    const hipAngle = [100, -100][limbIndex % 2];
+    return new LimbPose(0, hipAngle, hipAngle);
+  }
+
+  static fallForward(limbIndex: number) {
+    const hipAngle = [-100, 100][Math.floor(limbIndex / 2)];
+    return new LimbPose(0, hipAngle, hipAngle);
+  }
+
+  static fallBackward(limbIndex: number) {
+    const hipAngle = [100, -100][Math.floor(limbIndex / 2)];
+    return new LimbPose(0, hipAngle, hipAngle);
+  }
+}

@@ -1,5 +1,5 @@
 import { expect, test, describe } from "vitest";
-import { circleIntersection, CircleIntersectionError } from "./geometry";
+import { circleIntersection, CircleIntersectionError } from "@/lib/geometry";
 import { Vector2 } from "three";
 
 describe("circleIntersection", () => {

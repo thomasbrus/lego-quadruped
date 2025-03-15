@@ -1,5 +1,4 @@
 import {
-  shoulderAnkleAnchors,
   ankleAxes,
   hipAnchors,
   hipAxes,
@@ -10,10 +9,9 @@ import {
   zeroAnchor,
   hipRange,
   shoulderRange,
-  hipAngleFromPercentage,
-  shoulderAngleFromPercentage,
   ankleAnchors,
-} from "@/components/kinematics";
+} from "@/lib/kinematics/config";
+import { hipAngleFromPercentage, shoulderAngleFromPercentage } from "@/lib/kinematics/utils";
 import { Joint, Link, robotCollisionGroups } from "@/components/physics";
 import { useStore } from "@/store";
 import { useFrame, useLoader } from "@react-three/fiber";
@@ -154,8 +152,10 @@ export function Robot({ children }: { children?: React.ReactNode }) {
   const kneeRefs = useRef<RefObject<RapierRigidBody>[]>(Array.from({ length: 8 }, () => createRef()));
   const ankleRefs = useRef<RefObject<RapierRigidBody>[]>(Array.from({ length: 4 }, () => createRef()));
 
-  const { configuration } = useStore();
-  const { shoulderAngles, frontHipAngles, backHipAngles } = configuration;
+  const shoulderAnkleAnchor = new Vector3(0, -9, 0);
+
+  const { pose } = useStore();
+  const { shoulderAngles, frontHipAngles, backHipAngles } = pose;
   const hipAngles = [...frontHipAngles, ...backHipAngles];
 
   shoulderRefs.current.map((shoulderRef, i) => {
@@ -247,7 +247,7 @@ export function Robot({ children }: { children?: React.ReactNode }) {
           key={i}
           collisionGroups={robotCollisionGroups}
           ref={ankleRef}
-          position={shoulderAnchors[i].clone().add(shoulderAnkleAnchors[i % 2])}
+          position={shoulderAnchors[i].clone().add(shoulderAnkleAnchor)}
           canSleep={false}
         >
           <Ankle />

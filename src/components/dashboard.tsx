@@ -4,7 +4,7 @@ import { HubsPanel } from "./hubs";
 import { MessagesPanel } from "./messages";
 import { CanvasPanel } from "./canvas";
 import { MotorsPanel } from "./motors";
-import { PosesPanel } from "./poses";
+import { PoseControlPanel } from "./pose-control";
 
 export function Dashboard() {
   return (
@@ -18,7 +18,7 @@ export function Dashboard() {
         <CanvasPanel className="absolute inset-0" />
       </Column>
       <Column className="max-w-md shrink-0 max-md:hidden">
-        <PosesPanel />
+        <PoseControlPanel />
         <Divider />
         <MotorsPanel />
       </Column>

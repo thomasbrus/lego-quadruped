@@ -11,9 +11,9 @@ function Floor() {
   );
 }
 
-export function World({ debug, gravity, children }: { debug: boolean; gravity: boolean; children: React.ReactNode }) {
+export function World({ debug, paused, children }: { debug: boolean; paused: boolean; children: React.ReactNode }) {
   return (
-    <Physics debug={debug} colliders={false} gravity={[0, gravity ? -16 : 0, 0]}>
+    <Physics debug={debug && !paused} paused={paused} colliders={false} gravity={[0, -16, 0]}>
       {children}
       <Floor />
     </Physics>
