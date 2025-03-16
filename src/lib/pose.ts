@@ -57,20 +57,36 @@ export class Pose {
     return new Pose([0, 1, 2, 3].map(limbPoseFn));
   }
 
-  static zero() {
-    return Pose.fromLimbPose(LimbPose.zero());
-  }
-
-  static center() {
-    return Pose.fromLimbPose(LimbPose.center());
-  }
-
   static up() {
     return Pose.fromLimbPose(LimbPose.up());
   }
 
   static down() {
     return Pose.fromLimbPose(LimbPose.down());
+  }
+
+  static center() {
+    return Pose.fromLimbPose(LimbPose.center());
+  }
+
+  static zero() {
+    return Pose.fromLimbPose(LimbPose.zero());
+  }
+
+  static tiltUp() {
+    return null;
+  }
+
+  static tiltDown() {
+    return null;
+  }
+
+  static leanLeft() {
+    return null;
+  }
+
+  static leanRight() {
+    return null;
   }
 
   static left() {
@@ -103,6 +119,14 @@ export class Pose {
 
   static fallBackward() {
     return Pose.fromLimbPoseFn(LimbPose.fallBackward);
+  }
+
+  static lookLeft() {
+    return null;
+  }
+
+  static lookRight() {
+    return null;
   }
 
   static turnLeft() {

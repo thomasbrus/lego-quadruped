@@ -8,7 +8,6 @@ interface StoreState {
   setPaused: (paused: boolean) => void;
   pose: Pose;
   setPose: (pose: Pose) => void;
-  resetPose: () => void;
 }
 
 export const useStore = create<StoreState>((set) => ({
@@ -18,5 +17,4 @@ export const useStore = create<StoreState>((set) => ({
   setPaused: (paused: boolean) => set({ paused }),
   pose: Pose.zero(),
   setPose: (pose: Pose) => set({ pose }),
-  resetPose: () => set({ pose: Pose.zero() }),
 }));

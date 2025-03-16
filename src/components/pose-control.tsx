@@ -12,7 +12,7 @@ import {
   ArrowTurnRightUpIcon,
   ArrowTurnRightDownIcon,
 } from "@heroicons/react/16/solid";
-import { Button, Tab, Tabs } from "@heroui/react";
+import { Button, ButtonProps, Tab, Tabs } from "@heroui/react";
 import { Panel } from "./dashboard";
 import { useStore } from "@/store";
 import { Pose } from "@/lib/pose";
@@ -30,27 +30,33 @@ import {
 } from "@/lib/kinematics/rotation";
 import { counteractKinematics } from "@/lib/kinematics/counteract";
 
-const presets = [
+type Preset = {
+  name: string;
+  pose: Pose;
+  color?: ButtonProps["color"];
+};
+
+const presets: Preset[] = [
   { name: "Up", pose: Pose.up() },
   { name: "Down", pose: Pose.down() },
+  { name: "Center", pose: Pose.center() },
+  { name: "Zero", pose: Pose.zero() },
   { name: "Tilt up", pose: Pose.center() },
   { name: "Tilt down", pose: Pose.center() },
   { name: "Lean left", pose: Pose.center() },
   { name: "Lean right", pose: Pose.center() },
-  { name: "Look left", pose: Pose.center() },
-  { name: "Look right", pose: Pose.center() },
   { name: "Left", pose: Pose.left() },
   { name: "Right", pose: Pose.right() },
-  { name: "Forward", pose: Pose.forward() },
-  { name: "Backward", pose: Pose.backward() },
+  { name: "Forward", pose: Pose.forward(), color: "warning" },
+  { name: "Backward", pose: Pose.backward(), color: "warning" },
   { name: "Fall left", pose: Pose.fallLeft() },
   { name: "Fall right", pose: Pose.fallRight() },
   { name: "Fall forward", pose: Pose.fallForward() },
   { name: "Fall backward", pose: Pose.fallBackward() },
-  { name: "Turn left", pose: Pose.turnLeft() },
-  { name: "Turn right", pose: Pose.turnRight() },
-  { name: "Center", pose: Pose.center() },
-  { name: "Zero", pose: Pose.zero() },
+  { name: "Look left", pose: Pose.center() },
+  { name: "Look right", pose: Pose.center() },
+  { name: "Turn left", pose: Pose.turnLeft(), color: "warning" },
+  { name: "Turn right", pose: Pose.turnRight(), color: "warning" },
 ];
 
 function usePoseControl(defaultValue: number, minValue: number, maxValue: number, applyFn: (mappedValue: number) => void) {
@@ -203,19 +209,12 @@ export function PoseControlPanel() {
   const { setPose } = useStore();
 
   return (
-    <Panel
-      title="Pose control"
-      actions={
-        <Button variant="faded" size="sm" onPress={() => setPose(Pose.center())}>
-          Center
-        </Button>
-      }
-    >
+    <Panel title="Pose control">
       <Tabs fullWidth>
         <Tab key="presets" title="Presets">
           <div className="grid grid-cols-4 gap-3">
             {presets.map((preset) => (
-              <Button key={preset.name} variant="solid" size="sm" onPress={() => setPose(preset.pose)}>
+              <Button key={preset.name} variant="faded" color={preset.color} size="sm" onPress={() => setPose(preset.pose)}>
                 {preset.name}
               </Button>
             ))}
