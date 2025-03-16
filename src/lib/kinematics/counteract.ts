@@ -6,20 +6,20 @@ import { getPosition, OutOfRangeError } from "./utils";
 import { just, Maybe, none } from "@sweet-monads/maybe";
 import { InverseKinematicsError, limbInverseKinematics } from "./inverse";
 
-function limbCounteractKinematics(index: number, bodyRotation: Quaternion, _bodyTranslation: Vector3): LimbPose {
-  const bodyRotationMatrix = new Matrix4().makeRotationFromQuaternion(bodyRotation);
+function limbCounteractKinematics(index: number, bodyQuaternion: Quaternion, bodyTranslation: Vector3): LimbPose {
+  const bodyQuaternionMatrix = new Matrix4().makeRotationFromQuaternion(bodyQuaternion);
   const upPosition = limbForwardKinematics(index, LimbPose.up());
   const downPosition = limbForwardKinematics(index, LimbPose.down());
-  const centerPosition = upPosition.add(downPosition).multiplyScalar(0.5);
+  const centerPosition = upPosition.add(downPosition).multiplyScalar(0.5).sub(bodyTranslation);
   const endEffectorTranslation = new Matrix4().makeTranslation(centerPosition.x, centerPosition.y, centerPosition.z);
-  const transformationMatrix = bodyRotationMatrix.multiply(endEffectorTranslation);
+  const transformationMatrix = bodyQuaternionMatrix.multiply(endEffectorTranslation);
 
   return limbInverseKinematics(index, getPosition(transformationMatrix));
 }
 
-export function counteractKinematics(bodyRotation: Quaternion, bodyTranslation: Vector3): Maybe<Pose> {
+export function counteractKinematics(bodyQuaternion: Quaternion, bodyTranslation: Vector3): Maybe<Pose> {
   try {
-    const limbPoses = [0, 1, 2, 3].map((index) => limbCounteractKinematics(index, bodyRotation, bodyTranslation));
+    const limbPoses = [0, 1, 2, 3].map((index) => limbCounteractKinematics(index, bodyQuaternion, bodyTranslation));
     return just(new Pose(limbPoses));
   } catch (e) {
     if (e instanceof InverseKinematicsError) return none();

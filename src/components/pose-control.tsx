@@ -29,6 +29,15 @@ import {
   solveBodyRotation,
 } from "@/lib/kinematics/rotation";
 import { counteractKinematics } from "@/lib/kinematics/counteract";
+import {
+  maxTranslationX,
+  maxTranslationY,
+  maxTranslationZ,
+  minTranslationX,
+  minTranslationY,
+  minTranslationZ,
+  solveBodyTranslation,
+} from "@/lib/kinematics/translation";
 
 type Preset = {
   name: string;
@@ -91,8 +100,9 @@ function RotationTabContent() {
     bodyRotation.x = rotateX || bodyRotation.x;
     bodyRotation.y = rotateY || bodyRotation.y;
     bodyRotation.z = rotateZ || bodyRotation.z;
+    const bodyQuaternion = new Quaternion().setFromEuler(bodyRotation);
 
-    counteractKinematics(new Quaternion().setFromEuler(bodyRotation), new Vector3()).map(setPose);
+    counteractKinematics(bodyQuaternion, new Vector3()).map(setPose);
   };
 
   const [leanLeftRight, handleLeanLeftRightChange, handleLeanLeftRightChangeEnd] = usePoseControl(
@@ -144,72 +154,77 @@ function RotationTabContent() {
 }
 
 function TranslationTabContent() {
-  return null;
-  // const { pose, setPose } = useStore();
+  const { pose, setPose } = useStore();
+  const bodyTranslation = solveBodyTranslation(pose);
 
-  // const applyTranslation = ({ translateX, translateY, translateZ }: { translateX?: number; translateY?: number; translateZ?: number }) => {
-  //   const translation = new Vector3(
-  //     translateX || bodyTranslationX(pose),
-  //     translateY || bodyTranslationY(pose),
-  //     translateZ || bodyTranslationZ(pose)
-  //   );
+  const applyTranslation = ({ translateX, translateY, translateZ }: { translateX?: number; translateY?: number; translateZ?: number }) => {
+    bodyTranslation.x = translateX || bodyTranslation.x;
+    bodyTranslation.y = translateY || bodyTranslation.y;
+    bodyTranslation.z = translateZ || bodyTranslation.z;
 
-  //   bodyInverseKinematics(new Quaternion(), translation).map(setPose);
-  // };
+    counteractKinematics(new Quaternion(), bodyTranslation).map(setPose);
+  };
 
-  // const [downUp, handleDownUpChange, handleDownUpChangeEnd] = usePoseControl(
-  //   bodyPositionY(pose),
-  //   minBodyPositionY,
-  //   maxBodyPositionY,
-  //   (mappedValue: number) => applyTranslation({ translateY: mappedValue })
-  // );
+  const [backwardForward, handleBackwardForwardChange, handleBackwardForwardChangeEnd] = usePoseControl(
+    bodyTranslation.x,
+    minTranslationX,
+    maxTranslationX,
+    (mappedValue: number) => applyTranslation({ translateX: mappedValue })
+  );
 
-  // const [leftRight, handleLeftRightChange, handleLeftRightChangeEnd] = usePoseControl(
-  //   bodyPositionZ(pose),
-  //   minBodyPositionZ,
-  //   maxBodyPositionZ,
-  //   (mappedValue: number) => applyTranslation({ translateZ: mappedValue })
-  // );
+  const [downUp, handleDownUpChange, handleDownUpChangeEnd] = usePoseControl(
+    bodyTranslation.y,
+    minTranslationY,
+    maxTranslationY,
+    (mappedValue: number) => applyTranslation({ translateY: mappedValue })
+  );
 
-  // const [backwardForward, handleBackwardForwardChange, handleBackwardForwardChangeEnd] = usePoseControl(
-  //   bodyPositionX(pose),
-  //   minBodyPositionX,
-  //   maxBodyPositionX,
-  //   (mappedValue: number) => applyTranslation({ translateX: mappedValue })
-  // );
+  const [leftRight, handleLeftRightChange, handleLeftRightChangeEnd] = usePoseControl(
+    bodyTranslation.z,
+    minTranslationZ,
+    maxTranslationZ,
+    (mappedValue: number) => applyTranslation({ translateZ: mappedValue })
+  );
 
-  // return (
-  //   <div className="grid gap-4">
-  //     <PercentageSlider
-  //       label="Down/Up"
-  //       value={downUp}
-  //       onChange={handleDownUpChange}
-  //       onChangeEnd={handleDownUpChangeEnd}
-  //       endContent={sliderEndContent(ArrowLongDownIcon, ArrowLongUpIcon)}
-  //     />
-  //     <PercentageSlider
-  //       label="Left/Right"
-  //       value={leftRight}
-  //       onChange={handleLeftRightChange}
-  //       onChangeEnd={handleLeftRightChangeEnd}
-  //       endContent={sliderEndContent(ArrowDownLeftIcon, ArrowUpRightIcon)}
-  //     />
-  //     <PercentageSlider
-  //       label="Backward/Forward"
-  //       value={backwardForward}
-  //       onChange={handleBackwardForwardChange}
-  //       onChangeEnd={handleBackwardForwardChangeEnd}
-  //       endContent={sliderEndContent(ArrowLongLeftIcon, ArrowLongRightIcon)}
-  //     />
-  //   </div>
-  // );
+  return (
+    <div className="grid gap-4">
+      <PercentageSlider
+        label="Down/Up"
+        value={downUp}
+        onChange={handleDownUpChange}
+        onChangeEnd={handleDownUpChangeEnd}
+        endContent={sliderEndContent(ArrowLongDownIcon, ArrowLongUpIcon)}
+      />
+      <PercentageSlider
+        label="Left/Right"
+        value={leftRight}
+        onChange={handleLeftRightChange}
+        onChangeEnd={handleLeftRightChangeEnd}
+        endContent={sliderEndContent(ArrowDownLeftIcon, ArrowUpRightIcon)}
+      />
+      <PercentageSlider
+        label="Backward/Forward"
+        value={backwardForward}
+        onChange={handleBackwardForwardChange}
+        onChangeEnd={handleBackwardForwardChangeEnd}
+        endContent={sliderEndContent(ArrowLongLeftIcon, ArrowLongRightIcon)}
+      />
+    </div>
+  );
 }
 
 export function PoseControlPanel() {
   const { setPose } = useStore();
 
   return (
-    <Panel title="Pose control">
+    <Panel
+      title="Pose control"
+      actions={
+        <Button variant="faded" size="sm" onPress={() => setPose(Pose.center())}>
+          Reset
+        </Button>
+      }
+    >
       <Tabs fullWidth>
         <Tab key="presets" title="Presets">
           <div className="grid grid-cols-4 gap-3">

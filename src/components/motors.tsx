@@ -1,7 +1,8 @@
-import { Tab, Table, TableBody, TableCell, TableColumn, TableHeader, TableRow, Tabs } from "@heroui/react";
+import { Button, Tab, Table, TableBody, TableCell, TableColumn, TableHeader, TableRow, Tabs } from "@heroui/react";
 import { Panel } from "./dashboard";
 import { useStore } from "@/store";
 import { PercentageSlider } from "./sliders";
+import { Pose } from "@/lib/pose";
 
 function MotorsTable({ values, onChange }: { values: number[]; onChange: (value: number[]) => void }) {
   const motors = [
@@ -41,7 +42,14 @@ export function MotorsPanel() {
   const { pose, setPose } = useStore();
 
   return (
-    <Panel title="Motors">
+    <Panel
+      title="Motors"
+      actions={
+        <Button variant="faded" size="sm" onPress={() => setPose(Pose.zero())}>
+          Reset
+        </Button>
+      }
+    >
       <Tabs fullWidth>
         <Tab key="center" title="Center">
           <MotorsTable values={pose.shoulderAngles} onChange={(values) => setPose(pose.withShoulderAngles(values))} />

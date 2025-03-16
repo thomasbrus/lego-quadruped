@@ -2,19 +2,19 @@ import { create } from "zustand";
 import { Pose } from "@/lib/pose";
 
 interface StoreState {
-  debug: boolean;
-  setDebug: (debug: boolean) => void;
-  paused: boolean;
-  setPaused: (paused: boolean) => void;
+  physics: boolean;
+  setPhysics: (physics: boolean) => void;
+  model: boolean;
+  setModel: (model: boolean) => void;
   pose: Pose;
   setPose: (pose: Pose) => void;
 }
 
 export const useStore = create<StoreState>((set) => ({
-  debug: false,
-  setDebug: (debug: boolean) => set({ debug }),
-  paused: true,
-  setPaused: (paused: boolean) => set({ paused }),
+  physics: false,
+  setPhysics: (physics: boolean) => set({ physics }),
+  model: false,
+  setModel: (model: boolean) => set({ model }),
   pose: Pose.zero(),
   setPose: (pose: Pose) => set({ pose }),
 }));

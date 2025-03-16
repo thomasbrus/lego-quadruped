@@ -1,6 +1,6 @@
 import { Grid } from "@react-three/drei";
 import { CuboidCollider, Physics } from "@react-three/rapier";
-import { floorCollisionGroups } from "./physics";
+import { floorCollisionGroups } from "./skeleton";
 
 function Floor() {
   return (
