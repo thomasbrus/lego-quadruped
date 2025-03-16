@@ -61,6 +61,10 @@ export class Pose {
     return Pose.fromLimbPose(LimbPose.zero());
   }
 
+  static center() {
+    return Pose.fromLimbPose(LimbPose.center());
+  }
+
   static up() {
     return Pose.fromLimbPose(LimbPose.up());
   }
@@ -99,5 +103,13 @@ export class Pose {
 
   static fallBackward() {
     return Pose.fromLimbPoseFn(LimbPose.fallBackward);
+  }
+
+  static turnLeft() {
+    return Pose.fromLimbPoseFn(LimbPose.turnLeft);
+  }
+
+  static turnRight() {
+    return Pose.fromLimbPoseFn(LimbPose.turnRight);
   }
 }

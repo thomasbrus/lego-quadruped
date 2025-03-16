@@ -100,16 +100,16 @@ function kneesAnklePosition(leftKneePosition: Vector3, rightKneePosition: Vector
   }
 }
 
-function shoulderAnkleMatrix(jointAngles: LimbPose): Matrix4 {
-  const [leftKneePosition, rightKneePosition] = shoulderKneePositions(jointAngles.leftHipAngle, jointAngles.rightHipAngle);
+function shoulderAnkleMatrix(limbPose: LimbPose): Matrix4 {
+  const [leftKneePosition, rightKneePosition] = shoulderKneePositions(limbPose.leftHipAngle, limbPose.rightHipAngle);
   const position = kneesAnklePosition(leftKneePosition, rightKneePosition);
   const shoulderAnkleTranslation = new Vector3(0, position.y, position.x);
 
-  return makeJointMatrix(shoulderAxis, shoulderAngleFromPercentage(jointAngles.shoulderAngle), shoulderAnkleTranslation);
+  return makeJointMatrix(shoulderAxis, shoulderAngleFromPercentage(limbPose.shoulderAngle), shoulderAnkleTranslation);
 }
 
-function getEndEffectorPosition(index: number, jointAngles: LimbPose): Vector3 {
-  return getPosition(bodyShoulderMatrix(index).multiply(shoulderAnkleMatrix(jointAngles)));
+function getEndEffectorPosition(index: number, limbPose: LimbPose): Vector3 {
+  return getPosition(bodyShoulderMatrix(index).multiply(shoulderAnkleMatrix(limbPose)));
 }
 
 export function getEndEffectorPositions(pose: Pose): Vector3[] {

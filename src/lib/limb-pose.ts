@@ -1,3 +1,6 @@
+import { limbForwardKinematics } from "./kinematics/forward";
+import { limbInverseKinematics } from "./kinematics/inverse";
+
 export class LimbPose {
   constructor(
     public shoulderAngle: number,
@@ -19,6 +22,13 @@ export class LimbPose {
 
   static zero() {
     return new LimbPose(0, 0, 0);
+  }
+
+  static center() {
+    const upPosition = limbForwardKinematics(0, LimbPose.up());
+    const downPosition = limbForwardKinematics(0, LimbPose.down());
+    const centerPosition = upPosition.add(downPosition).multiplyScalar(0.5);
+    return limbInverseKinematics(0, centerPosition);
   }
 
   static up() {
@@ -63,5 +73,21 @@ export class LimbPose {
   static fallBackward(limbIndex: number) {
     const hipAngle = [100, -100][Math.floor(limbIndex / 2)];
     return new LimbPose(0, hipAngle, hipAngle);
+  }
+
+  static turnLeft(limbIndex: number) {
+    const shoulderAngle = [-100, 100][limbIndex % 2];
+    const leftHipAngle = [100, -100][Math.floor(limbIndex / 2)];
+    const rightHipAngle = [-100, 100][Math.floor(limbIndex / 2)];
+
+    return new LimbPose(shoulderAngle, leftHipAngle, rightHipAngle);
+  }
+
+  static turnRight(limbIndex: number) {
+    const shoulderAngle = [100, -100][limbIndex % 2];
+    const leftHipAngle = [-100, 100][Math.floor(limbIndex / 2)];
+    const rightHipAngle = [100, -100][Math.floor(limbIndex / 2)];
+
+    return new LimbPose(shoulderAngle, leftHipAngle, rightHipAngle);
   }
 }

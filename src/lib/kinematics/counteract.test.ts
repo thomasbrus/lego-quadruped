@@ -1,49 +1,52 @@
 import { expect, test, describe } from "vitest";
 import { degToRad } from "three/src/math/MathUtils.js";
 import { counteractKinematics } from "./counteract";
-import { Euler, Vector3 } from "three";
+import { Quaternion, Vector3 } from "three";
 
 describe("counteractKinematics", () => {
   test("returns the correct initial position", () => {
-    const [limbPose] = counteractKinematics(new Euler(), new Vector3()).unwrap().limbPoses;
+    const [limbPose] = counteractKinematics(new Quaternion(), new Vector3()).unwrap().limbPoses;
     expect(limbPose.shoulderAngle).toBeCloseTo(0);
-    expect(limbPose.leftHipAngle).toBeCloseTo(0);
-    expect(limbPose.rightHipAngle).toBeCloseTo(0);
+    expect(limbPose.leftHipAngle).toBeCloseTo(-16.57);
+    expect(limbPose.rightHipAngle).toBeCloseTo(-16.57);
   });
 
   test("it handles rotation along the x-axis", () => {
-    const [frontLeftLimbPose, frontRightLimbPose] = counteractKinematics(new Euler(degToRad(2), 0, 0), new Vector3()).unwrap().limbPoses;
+    const quaternion = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), degToRad(2));
+    const [frontLeftLimbPose, frontRightLimbPose] = counteractKinematics(quaternion, new Vector3()).unwrap().limbPoses;
 
     expect(frontLeftLimbPose.shoulderAngle).toBeCloseTo(0);
-    expect(frontLeftLimbPose.leftHipAngle).toBeCloseTo(-41.59);
-    expect(frontLeftLimbPose.rightHipAngle).toBeCloseTo(0.19);
+    expect(frontLeftLimbPose.leftHipAngle).toBeCloseTo(-37.1);
+    expect(frontLeftLimbPose.rightHipAngle).toBeCloseTo(-16.29);
 
     expect(frontRightLimbPose.shoulderAngle).toBeCloseTo(0);
-    expect(frontRightLimbPose.leftHipAngle).toBeCloseTo(4.39);
-    expect(frontRightLimbPose.rightHipAngle).toBeCloseTo(42.39);
+    expect(frontRightLimbPose.leftHipAngle).toBeCloseTo(-15.8);
+    expect(frontRightLimbPose.rightHipAngle).toBeCloseTo(3.57);
   });
 
   test("it handles rotation along the y-axis", () => {
-    const [frontLeftLimbPose, frontRightLimbPose] = counteractKinematics(new Euler(0, degToRad(7), 0), new Vector3()).unwrap().limbPoses;
+    const quaternion = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), degToRad(7));
+    const [frontLeftLimbPose, frontRightLimbPose] = counteractKinematics(quaternion, new Vector3()).unwrap().limbPoses;
 
-    expect(frontLeftLimbPose.shoulderAngle).toBeCloseTo(41.37);
-    expect(frontLeftLimbPose.leftHipAngle).toBeCloseTo(-33.94);
-    expect(frontLeftLimbPose.rightHipAngle).toBeCloseTo(77.2);
+    expect(frontLeftLimbPose.shoulderAngle).toBeCloseTo(21.17);
+    expect(frontLeftLimbPose.leftHipAngle).toBeCloseTo(-44.62);
+    expect(frontLeftLimbPose.rightHipAngle).toBeCloseTo(21.7);
 
-    expect(frontRightLimbPose.shoulderAngle).toBeCloseTo(-32.61);
-    expect(frontRightLimbPose.leftHipAngle).toBeCloseTo(-47.59);
-    expect(frontRightLimbPose.rightHipAngle).toBeCloseTo(95.5);
+    expect(frontRightLimbPose.shoulderAngle).toBeCloseTo(-18.76);
+    expect(frontRightLimbPose.leftHipAngle).toBeCloseTo(-48.78);
+    expect(frontRightLimbPose.rightHipAngle).toBeCloseTo(26.19);
   });
 
   test("it handles rotation along the z-axis", () => {
-    const [frontLeftLimbPose, _, backLeftLimbPose] = counteractKinematics(new Euler(0, 0, degToRad(6)), new Vector3()).unwrap().limbPoses;
+    const quaternion = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), degToRad(6));
+    const [frontLeftLimbPose, _, backLeftLimbPose] = counteractKinematics(quaternion, new Vector3()).unwrap().limbPoses;
 
-    expect(frontLeftLimbPose.shoulderAngle).toBeCloseTo(-37.61);
-    expect(frontLeftLimbPose.leftHipAngle).toBeCloseTo(-61.23);
-    expect(frontLeftLimbPose.rightHipAngle).toBeCloseTo(-61.23);
+    expect(frontLeftLimbPose.shoulderAngle).toBeCloseTo(-17.68);
+    expect(frontLeftLimbPose.leftHipAngle).toBeCloseTo(-46.89);
+    expect(frontLeftLimbPose.rightHipAngle).toBeCloseTo(-46.89);
 
-    expect(backLeftLimbPose.shoulderAngle).toBeCloseTo(-30.5);
-    expect(backLeftLimbPose.leftHipAngle).toBeCloseTo(98.11);
-    expect(backLeftLimbPose.rightHipAngle).toBeCloseTo(98.11);
+    expect(backLeftLimbPose.shoulderAngle).toBeCloseTo(-15.85);
+    expect(backLeftLimbPose.leftHipAngle).toBeCloseTo(15.99);
+    expect(backLeftLimbPose.rightHipAngle).toBeCloseTo(15.99);
   });
 });

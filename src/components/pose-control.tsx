@@ -17,7 +17,7 @@ import { Panel } from "./dashboard";
 import { useStore } from "@/store";
 import { Pose } from "@/lib/pose";
 import { PercentageSlider } from "./sliders";
-import { MathUtils, Vector3 } from "three";
+import { MathUtils, Quaternion, Vector3 } from "three";
 import { useDeferredValue, useEffect, useState } from "react";
 import {
   maxRotationX,
@@ -33,12 +33,12 @@ import { counteractKinematics } from "@/lib/kinematics/counteract";
 const presets = [
   { name: "Up", pose: Pose.up() },
   { name: "Down", pose: Pose.down() },
-  { name: "Tilt up", pose: Pose.zero() },
-  { name: "Tilt down", pose: Pose.zero() },
-  { name: "Lean left", pose: Pose.zero() },
-  { name: "Lean right", pose: Pose.zero() },
-  { name: "Turn left", pose: Pose.zero() },
-  { name: "Turn right", pose: Pose.zero() },
+  { name: "Tilt up", pose: Pose.center() },
+  { name: "Tilt down", pose: Pose.center() },
+  { name: "Lean left", pose: Pose.center() },
+  { name: "Lean right", pose: Pose.center() },
+  { name: "Look left", pose: Pose.center() },
+  { name: "Look right", pose: Pose.center() },
   { name: "Left", pose: Pose.left() },
   { name: "Right", pose: Pose.right() },
   { name: "Forward", pose: Pose.forward() },
@@ -47,6 +47,10 @@ const presets = [
   { name: "Fall right", pose: Pose.fallRight() },
   { name: "Fall forward", pose: Pose.fallForward() },
   { name: "Fall backward", pose: Pose.fallBackward() },
+  { name: "Turn left", pose: Pose.turnLeft() },
+  { name: "Turn right", pose: Pose.turnRight() },
+  { name: "Center", pose: Pose.center() },
+  { name: "Zero", pose: Pose.zero() },
 ];
 
 function usePoseControl(defaultValue: number, minValue: number, maxValue: number, applyFn: (mappedValue: number) => void) {
@@ -82,7 +86,7 @@ function RotationTabContent() {
     bodyRotation.y = rotateY || bodyRotation.y;
     bodyRotation.z = rotateZ || bodyRotation.z;
 
-    counteractKinematics(bodyRotation, new Vector3()).map(setPose);
+    counteractKinematics(new Quaternion().setFromEuler(bodyRotation), new Vector3()).map(setPose);
   };
 
   const [leanLeftRight, handleLeanLeftRightChange, handleLeanLeftRightChangeEnd] = usePoseControl(
@@ -202,8 +206,8 @@ export function PoseControlPanel() {
     <Panel
       title="Pose control"
       actions={
-        <Button variant="faded" size="sm" onPress={() => setPose(Pose.zero())}>
-          Reset
+        <Button variant="faded" size="sm" onPress={() => setPose(Pose.center())}>
+          Center
         </Button>
       }
     >
