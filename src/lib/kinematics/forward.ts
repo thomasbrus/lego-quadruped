@@ -19,22 +19,15 @@ function bodyShoulderMatrix(shoulderIndex: number): Matrix4 {
   return new Matrix4().makeTranslation(shoulderAnchor.x, shoulderAnchor.y, shoulderAnchor.z);
 }
 
-function shoulderKneePositions(leftHipAngle: number, rightHipAngle: number): [Vector3, Vector3] {
-  const [leftHipAnchor, rightHipAnchor] = hipAnchors;
-
-  const leftShoulderHipPose = makeJointMatrix(shoulderAxis, 0, leftHipAnchor);
-  const rightShoulderHipPose = makeJointMatrix(shoulderAxis, 0, rightHipAnchor);
-
-  const leftHipKneePose = makeJointMatrix(hipAxes[0], degToRad(45) + hipAngleFromPercentage(leftHipAngle), kneeAnchors[0]);
-  const rightHipKneePose = makeJointMatrix(hipAxes[1], degToRad(45) + hipAngleFromPercentage(rightHipAngle), kneeAnchors[1]);
-
-  const leftShoulderKneePose = leftShoulderHipPose.multiply(leftHipKneePose);
-  const rightShoulderKneePose = rightShoulderHipPose.multiply(rightHipKneePose);
-
-  return [getPosition(leftShoulderKneePose), getPosition(rightShoulderKneePose)];
+export function shoulderKneePosition(index: number, angle: number): Vector3 {
+  const hipAnchor = hipAnchors[index];
+  const shoulderHipPose = makeJointMatrix(shoulderAxis, 0, hipAnchor);
+  const hipKneePose = makeJointMatrix(hipAxes[index], degToRad(45) + hipAngleFromPercentage(angle), kneeAnchors[index]);
+  const shoulderKneePose = shoulderHipPose.multiply(hipKneePose);
+  return getPosition(shoulderKneePose);
 }
 
-function kneesAnklePosition(leftKneePosition: Vector3, rightKneePosition: Vector3): Vector2 {
+export function kneesAnklePosition(leftKneePosition: Vector3, rightKneePosition: Vector3): Vector2 {
   const v1 = new Vector2(leftKneePosition.z, leftKneePosition.y);
   const v2 = new Vector2(rightKneePosition.z, rightKneePosition.y);
 
@@ -46,12 +39,15 @@ function kneesAnklePosition(leftKneePosition: Vector3, rightKneePosition: Vector
   }
 }
 
-function shoulderAnkleMatrix(limbPose: LimbPose): Matrix4 {
-  const [leftKneePosition, rightKneePosition] = shoulderKneePositions(limbPose.leftHipAngle, limbPose.rightHipAngle);
+export function shoulderAnklePosition(limbPose: LimbPose): Vector3 {
+  const leftKneePosition = shoulderKneePosition(0, limbPose.leftHipAngle);
+  const rightKneePosition = shoulderKneePosition(1, limbPose.rightHipAngle);
   const position = kneesAnklePosition(leftKneePosition, rightKneePosition);
-  const shoulderAnkleTranslation = new Vector3(0, position.y, position.x);
+  return new Vector3(0, position.y, position.x);
+}
 
-  return makeJointMatrix(shoulderAxis, shoulderAngleFromPercentage(limbPose.shoulderAngle), shoulderAnkleTranslation);
+function shoulderAnkleMatrix(limbPose: LimbPose): Matrix4 {
+  return makeJointMatrix(shoulderAxis, shoulderAngleFromPercentage(limbPose.shoulderAngle), shoulderAnklePosition(limbPose));
 }
 
 export function limbForwardKinematics(index: number, limbPose: LimbPose): Vector3 {

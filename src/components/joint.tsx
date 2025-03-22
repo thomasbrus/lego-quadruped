@@ -1,16 +1,18 @@
 import { useStore } from "@/store";
 import { commonColors } from "@heroui/react";
-import { Quaternion, Vector3 } from "three";
+import { BallCollider } from "@react-three/rapier";
+import { Quaternion } from "three";
+import { robotCollisionGroups } from "./world";
 
-interface JointProps {
+export interface JointProps {
   type: "start" | "fixed" | "motor" | "revolute" | "end";
-  position?: Vector3;
+  position?: [number, number, number];
   quaternion?: Quaternion;
   children?: React.ReactNode;
 }
 
 export function Joint({ type, position, quaternion, children }: JointProps) {
-  const { model } = useStore();
+  const { renderModel, usePhysics } = useStore();
 
   const color = {
     start: commonColors.red[500],
@@ -22,8 +24,9 @@ export function Joint({ type, position, quaternion, children }: JointProps) {
 
   return (
     <mesh position={position} quaternion={quaternion}>
-      {!model && <sphereGeometry args={[0.5, 32, 32]} />}
-      {!model && <meshStandardMaterial color={color} />}
+      {!renderModel && <sphereGeometry args={[0.5, 32, 32]} />}
+      {!renderModel && <meshStandardMaterial color={color} />}
+      {usePhysics && <BallCollider args={[0.5]} collisionGroups={robotCollisionGroups} />}
       {children}
     </mesh>
   );

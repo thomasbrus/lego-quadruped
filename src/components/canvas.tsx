@@ -5,9 +5,8 @@ import { useStore } from "@/store";
 import { Checkbox } from "@heroui/react";
 import clsx from "clsx";
 import { degToRad } from "three/src/math/MathUtils.js";
-import { PhysicsRobot } from "./robot/physics";
 import { World } from "./world";
-import { KinematicsRobot } from "./robot/kinematics";
+import { Robot } from "./robot";
 import { solveBodyRotation } from "@/lib/kinematics/rotation";
 import { Quaternion } from "three";
 import { solveBodyPosition } from "@/lib/kinematics/position";
@@ -15,15 +14,15 @@ import { Pose } from "@/lib/pose";
 import { solveBodyTranslation } from "@/lib/kinematics/translation";
 
 export function CanvasPanel({ className }: { className?: string }) {
-  const { physics, setPhysics, model, setModel, pose } = useStore();
+  const { usePhysics, setUsePhysics, renderModel, setRenderModel, pose } = useStore();
 
   return (
     <div className={clsx("overflow-hidden", className)}>
       <div className="mx-3 mt-3 flex gap-3 justify-end">
-        <Checkbox color="primary" disableAnimation isSelected={physics} onChange={(e) => setPhysics(e.target.checked)}>
+        <Checkbox color="primary" disableAnimation isSelected={usePhysics} onChange={(e) => setUsePhysics(e.target.checked)}>
           Physics
         </Checkbox>
-        <Checkbox color="primary" disableAnimation isSelected={model} onChange={(e) => setModel(e.target.checked)}>
+        <Checkbox color="primary" disableAnimation isSelected={renderModel} onChange={(e) => setRenderModel(e.target.checked)}>
           Model
         </Checkbox>
       </div>
@@ -33,13 +32,14 @@ export function CanvasPanel({ className }: { className?: string }) {
           <Stage adjustCamera={false} center={{ disable: true }} shadows={false}>
             <group position={solveBodyTranslation(pose)}>
               <group quaternion={new Quaternion().setFromEuler(solveBodyRotation(pose)).invert()}>
-                <group position={solveBodyPosition(Pose.center())}>{!physics && <KinematicsRobot />}</group>
+                <group position={solveBodyPosition(Pose.center())}>{!usePhysics && <Robot />}</group>
               </group>
             </group>
-            <World debug={physics} paused={!physics} key={`world-${physics.toString()}-${model.toString()}`}>
-              <group position={[0, 17, 0]} rotation={[degToRad(0), 0, degToRad(0)]}>
-                {physics && <PhysicsRobot />}
-              </group>
+            <World>
+              {/* <group position={[0, 15, 0]} rotation={[degToRad(0), degToRad(0), degToRad(0)]}>
+                {usePhysics && <PhysicsRobot />}
+              </group> */}
+              <group />
             </World>
           </Stage>
           <hemisphereLight intensity={1} color="white" />

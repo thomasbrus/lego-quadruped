@@ -49,6 +49,10 @@ export class Pose {
     ]);
   }
 
+  lerp(otherPose: Pose, alpha: number): Pose {
+    return new Pose(this.limbPoses.map((limbPose, index) => limbPose.lerp(otherPose.limbPoses[index], alpha)));
+  }
+
   static fromLimbPose(limbPose: LimbPose): Pose {
     return new Pose([limbPose, limbPose, limbPose, limbPose]);
   }

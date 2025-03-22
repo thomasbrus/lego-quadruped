@@ -1,3 +1,4 @@
+import { lerp } from "three/src/math/MathUtils.js";
 import { limbForwardKinematics } from "./kinematics/forward";
 import { limbInverseKinematics } from "./kinematics/inverse";
 
@@ -12,12 +13,28 @@ export class LimbPose {
     this.rightHipAngle = rightHipAngle;
   }
 
+  get leftKneeAngle() {
+    return 0;
+  }
+
+  get rightKneeAngle() {
+    return 0;
+  }
+
   withShoulderAngle(shoulderAngle: number): LimbPose {
     return new LimbPose(shoulderAngle, this.leftHipAngle, this.rightHipAngle);
   }
 
   withHipAngles(leftHipAngle: number, rightHipAngle: number): LimbPose {
     return new LimbPose(this.shoulderAngle, leftHipAngle, rightHipAngle);
+  }
+
+  lerp(otherLimbPose: LimbPose, alpha: number): LimbPose {
+    return new LimbPose(
+      lerp(this.shoulderAngle, otherLimbPose.shoulderAngle, alpha),
+      lerp(this.leftHipAngle, otherLimbPose.leftHipAngle, alpha),
+      lerp(this.rightHipAngle, otherLimbPose.rightHipAngle, alpha)
+    );
   }
 
   static zero() {

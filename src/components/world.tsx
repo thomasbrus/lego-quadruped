@@ -1,6 +1,8 @@
 import { Grid } from "@react-three/drei";
-import { CuboidCollider, Physics } from "@react-three/rapier";
-import { floorCollisionGroups } from "./skeleton";
+import { CuboidCollider, interactionGroups, Physics } from "@react-three/rapier";
+
+export const floorCollisionGroups = interactionGroups(0, 1);
+export const robotCollisionGroups = interactionGroups(1, 0);
 
 function Floor() {
   return (
@@ -11,9 +13,9 @@ function Floor() {
   );
 }
 
-export function World({ debug, paused, children }: { debug: boolean; paused: boolean; children: React.ReactNode }) {
+export function World({ debug = false, children }: { debug?: boolean; children: React.ReactNode }) {
   return (
-    <Physics debug={debug && !paused} paused={paused} colliders={false} gravity={[0, -16, 0]}>
+    <Physics debug={debug} colliders={false} gravity={[0, -16, 0]}>
       {children}
       <Floor />
     </Physics>

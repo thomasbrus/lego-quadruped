@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/examples/jsm/Addons.js";
 export function Model({ url }: { url: string }) {
   const { scene } = useLoader(GLTFLoader, url);
   const copiedScene = useMemo(() => scene.clone(), [scene]);
-  const { model } = useStore();
+  const { renderModel } = useStore();
 
-  return model && <primitive object={copiedScene} scale={0.05} />;
+  return renderModel && <primitive object={copiedScene} scale={0.05} />;
 }

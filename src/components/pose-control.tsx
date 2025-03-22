@@ -214,13 +214,13 @@ function TranslationTabContent() {
 }
 
 export function PoseControlPanel() {
-  const { setPose } = useStore();
+  const { animateToPose } = useStore();
 
   return (
     <Panel
       title="Pose control"
       actions={
-        <Button variant="faded" size="sm" onPress={() => setPose(Pose.center())}>
+        <Button variant="faded" size="sm" onPress={() => animateToPose(Pose.center())}>
           Reset
         </Button>
       }
@@ -229,7 +229,7 @@ export function PoseControlPanel() {
         <Tab key="presets" title="Presets">
           <div className="grid grid-cols-4 gap-3">
             {presets.map((preset) => (
-              <Button key={preset.name} variant="faded" color={preset.color} size="sm" onPress={() => setPose(preset.pose)}>
+              <Button key={preset.name} variant="faded" color={preset.color} size="sm" onPress={() => animateToPose(preset.pose)}>
                 {preset.name}
               </Button>
             ))}
