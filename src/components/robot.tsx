@@ -234,7 +234,7 @@ function Ankle() {
   );
 }
 
-function KinematicRobot() {
+function KinematicRobot({ children }: { children?: React.ReactNode }) {
   const { pose } = useStore();
 
   return (
@@ -242,12 +242,13 @@ function KinematicRobot() {
       <group quaternion={new Quaternion().setFromEuler(solveBodyRotation(pose)).invert()}>
         <group position={solveBodyPosition(Pose.center())}>
           <Body />
+          {children}
         </group>
       </group>
     </group>
   );
 }
 
-export function Robot() {
-  return <KinematicRobot />;
+export function Robot({ children }: { children?: React.ReactNode }) {
+  return <KinematicRobot>{children}</KinematicRobot>;
 }
