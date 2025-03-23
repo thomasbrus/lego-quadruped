@@ -12,7 +12,7 @@ export interface JointProps {
 }
 
 export function Joint({ type, position, quaternion, children }: JointProps) {
-  const { renderModel, usePhysics } = useStore();
+  const { renderMode, simulationType } = useStore();
 
   const color = {
     start: commonColors.red[500],
@@ -24,9 +24,9 @@ export function Joint({ type, position, quaternion, children }: JointProps) {
 
   return (
     <mesh position={position} quaternion={quaternion}>
-      {!renderModel && <sphereGeometry args={[0.5, 32, 32]} />}
-      {!renderModel && <meshStandardMaterial color={color} />}
-      {usePhysics && <BallCollider args={[0.5]} collisionGroups={robotCollisionGroups} />}
+      {renderMode == "skeleton" && <sphereGeometry args={[0.5, 32, 32]} />}
+      {renderMode == "skeleton" && <meshStandardMaterial color={color} />}
+      {simulationType == "dynamic" && <BallCollider args={[0.5]} collisionGroups={robotCollisionGroups} />}
       {children}
     </mesh>
   );

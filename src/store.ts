@@ -1,11 +1,14 @@
 import { create } from "zustand";
 import { Pose } from "@/lib/pose";
 
+type SimulationType = "dynamic" | "kinematic";
+type RenderMode = "skeleton" | "model";
+
 interface StoreState {
-  usePhysics: boolean;
-  setUsePhysics: (usePhysics: boolean) => void;
-  renderModel: boolean;
-  setRenderModel: (renderModel: boolean) => void;
+  simulationType: SimulationType;
+  setSimulationType: (simulationType: SimulationType) => void;
+  renderMode: RenderMode;
+  setRenderMode: (renderMode: RenderMode) => void;
   pose: Pose;
   setPose: (pose: Pose) => void;
   animateToPose: (targetPose: Pose, duration?: number, steps?: number) => void;
@@ -13,10 +16,10 @@ interface StoreState {
 }
 
 export const useStore = create<StoreState>((set, get) => ({
-  usePhysics: false,
-  setUsePhysics: (usePhysics: boolean) => set({ usePhysics }),
-  renderModel: false,
-  setRenderModel: (renderModel: boolean) => set({ renderModel }),
+  simulationType: "kinematic",
+  setSimulationType: (simulationType: SimulationType) => set({ simulationType }),
+  renderMode: "skeleton",
+  setRenderMode: (renderMode: RenderMode) => set({ renderMode }),
   pose: Pose.zero(),
   setPose: (pose: Pose) => set({ pose }),
   animationTimeoutId: null,

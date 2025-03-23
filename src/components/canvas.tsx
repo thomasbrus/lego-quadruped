@@ -14,16 +14,26 @@ import { Pose } from "@/lib/pose";
 import { solveBodyTranslation } from "@/lib/kinematics/translation";
 
 export function CanvasPanel({ className }: { className?: string }) {
-  const { usePhysics, setUsePhysics, renderModel, setRenderModel, pose } = useStore();
+  const { renderMode, setRenderMode, simulationType, setSimulationType } = useStore();
 
   return (
     <div className={clsx("overflow-hidden", className)}>
       <div className="mx-3 mt-3 flex gap-3 justify-end">
-        <Checkbox color="primary" disableAnimation isSelected={usePhysics} onChange={(e) => setUsePhysics(e.target.checked)}>
+        <Checkbox
+          color="primary"
+          disableAnimation
+          isSelected={simulationType == "dynamic"}
+          onChange={(e) => setSimulationType(e.target.checked ? "dynamic" : "kinematic")}
+        >
           Physics
         </Checkbox>
-        <Checkbox color="primary" disableAnimation isSelected={renderModel} onChange={(e) => setRenderModel(e.target.checked)}>
-          Model
+        <Checkbox
+          color="primary"
+          disableAnimation
+          isSelected={renderMode == "skeleton"}
+          onChange={(e) => setRenderMode(e.target.checked ? "skeleton" : "model")}
+        >
+          Skeleton
         </Checkbox>
       </div>
 
