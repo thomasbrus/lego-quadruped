@@ -1,12 +1,9 @@
 import { create } from "zustand";
 import { Pose } from "@/lib/pose";
 
-type SimulationType = "dynamic" | "kinematic";
 type RenderMode = "skeleton" | "model";
 
 interface StoreState {
-  simulationType: SimulationType;
-  setSimulationType: (simulationType: SimulationType) => void;
   renderMode: RenderMode;
   setRenderMode: (renderMode: RenderMode) => void;
   pose: Pose;
@@ -16,8 +13,6 @@ interface StoreState {
 }
 
 export const useStore = create<StoreState>((set, get) => ({
-  simulationType: "kinematic",
-  setSimulationType: (simulationType: SimulationType) => set({ simulationType }),
   renderMode: "skeleton",
   setRenderMode: (renderMode: RenderMode) => set({ renderMode }),
   pose: Pose.zero(),

@@ -24,7 +24,7 @@ export class Pose {
   }
 
   get shoulderAngles(): number[] {
-    return this.limbPoses.map((config) => config.shoulderAngle);
+    return this.limbPoses.map((limbPose) => limbPose.shoulderAngle);
   }
 
   withShoulderAngles(shoulderAngles: number[]): Pose {

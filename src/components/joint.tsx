@@ -1,8 +1,6 @@
 import { useStore } from "@/store";
 import { commonColors } from "@heroui/react";
-import { BallCollider } from "@react-three/rapier";
 import { Quaternion } from "three";
-import { robotCollisionGroups } from "./world";
 
 export interface JointProps {
   type: "start" | "fixed" | "motor" | "revolute" | "end";
@@ -12,7 +10,7 @@ export interface JointProps {
 }
 
 export function Joint({ type, position, quaternion, children }: JointProps) {
-  const { renderMode, simulationType } = useStore();
+  const { renderMode } = useStore();
 
   const color = {
     start: commonColors.red[500],
@@ -26,7 +24,6 @@ export function Joint({ type, position, quaternion, children }: JointProps) {
     <mesh position={position} quaternion={quaternion}>
       {renderMode == "skeleton" && <sphereGeometry args={[0.5, 32, 32]} />}
       {renderMode == "skeleton" && <meshStandardMaterial color={color} />}
-      {simulationType == "dynamic" && <BallCollider args={[0.5]} collisionGroups={robotCollisionGroups} />}
       {children}
     </mesh>
   );

@@ -8,6 +8,10 @@ import { Joint } from "./joint";
 import { Link } from "./link";
 import { Model } from "./model";
 import { LimbPose } from "@/lib/limb-pose";
+import { solveBodyTranslation } from "@/lib/kinematics/translation";
+import { solveBodyRotation } from "@/lib/kinematics/rotation";
+import { Pose } from "@/lib/pose";
+import { solveBodyPosition } from "@/lib/kinematics/position";
 
 function Body() {
   const { pose } = useStore();
@@ -230,6 +234,20 @@ function Ankle() {
   );
 }
 
+function KinematicRobot() {
+  const { pose } = useStore();
+
+  return (
+    <group position={solveBodyTranslation(pose)}>
+      <group quaternion={new Quaternion().setFromEuler(solveBodyRotation(pose)).invert()}>
+        <group position={solveBodyPosition(Pose.center())}>
+          <Body />
+        </group>
+      </group>
+    </group>
+  );
+}
+
 export function Robot() {
-  return <Body />;
+  return <KinematicRobot />;
 }
