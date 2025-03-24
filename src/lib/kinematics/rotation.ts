@@ -2,10 +2,10 @@ import { Pose } from "@/lib/poses/pose";
 import { Euler, Matrix4, Vector3 } from "three";
 import { forwardKinematics } from "./forward";
 
-export const minRotationX = solveBodyRotation(Pose.fallLeft()).x;
-export const maxRotationX = solveBodyRotation(Pose.fallRight()).x;
-export const minRotationY = solveBodyRotation(Pose.turnLeft()).y;
-export const maxRotationY = solveBodyRotation(Pose.turnRight()).y;
+export const minRotationX = solveBodyRotation(Pose.fallLeft()).x * 0.51;
+export const maxRotationX = solveBodyRotation(Pose.fallRight()).x * 0.51;
+export const minRotationY = solveBodyRotation(Pose.turnLeft()).y * 0.83;
+export const maxRotationY = solveBodyRotation(Pose.turnRight()).y * 0.83;
 export const minRotationZ = solveBodyRotation(Pose.fallForward()).z;
 export const maxRotationZ = solveBodyRotation(Pose.fallBackward()).z;
 

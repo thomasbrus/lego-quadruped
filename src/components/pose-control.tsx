@@ -16,9 +16,8 @@ import { Button, ButtonProps, Tab, Tabs } from "@heroui/react";
 import { Panel } from "./dashboard";
 import { useStore } from "@/store";
 import { Pose } from "@/lib/poses/pose";
-import { PercentageSlider } from "./sliders";
-import { MathUtils, Quaternion, Vector3 } from "three";
-import { useDeferredValue, useEffect, useState } from "react";
+import { ControlSlider } from "./controls";
+import { Quaternion } from "three";
 import {
   maxRotationX,
   maxRotationY,
@@ -38,6 +37,16 @@ import {
   minTranslationZ,
   solveBodyTranslation,
 } from "@/lib/kinematics/translation";
+import {
+  bodyRotationPose,
+  leanLeftPose,
+  leanRightPose,
+  lookLeftPose,
+  lookRightPose,
+  tiltDownPose,
+  tiltUpPose,
+} from "@/lib/kinematics/poses";
+import { mapLinear } from "three/src/math/MathUtils.js";
 
 type Preset = {
   name: string;
@@ -50,10 +59,10 @@ const presets: Preset[] = [
   { name: "Down", pose: Pose.down() },
   { name: "Center", pose: Pose.center() },
   { name: "Zero", pose: Pose.zero() },
-  { name: "Tilt up", pose: Pose.center() },
-  { name: "Tilt down", pose: Pose.center() },
-  { name: "Lean left", pose: Pose.center() },
-  { name: "Lean right", pose: Pose.center() },
+  { name: "Tilt up", pose: tiltUpPose() },
+  { name: "Tilt down", pose: tiltDownPose() },
+  { name: "Lean left", pose: leanLeftPose() },
+  { name: "Lean right", pose: leanRightPose() },
   { name: "Left", pose: Pose.left() },
   { name: "Right", pose: Pose.right() },
   { name: "Forward", pose: Pose.forward(), color: "warning" },
@@ -62,26 +71,11 @@ const presets: Preset[] = [
   { name: "Fall right", pose: Pose.fallRight() },
   { name: "Fall forward", pose: Pose.fallForward() },
   { name: "Fall backward", pose: Pose.fallBackward() },
-  { name: "Look left", pose: Pose.center() },
-  { name: "Look right", pose: Pose.center() },
+  { name: "Look left", pose: lookLeftPose() },
+  { name: "Look right", pose: lookRightPose() },
   { name: "Turn left", pose: Pose.turnLeft(), color: "warning" },
   { name: "Turn right", pose: Pose.turnRight(), color: "warning" },
 ];
-
-function usePoseControl(defaultValue: number, minValue: number, maxValue: number, applyFn: (mappedValue: number) => void) {
-  const value = MathUtils.mapLinear(defaultValue, minValue, maxValue, -100, 100);
-  const [pendingValue, setPendingValue] = useState<number | undefined>(undefined);
-  const deferredValue = useDeferredValue(pendingValue);
-
-  useEffect(() => {
-    if (pendingValue !== undefined) applyFn(MathUtils.mapLinear(pendingValue, -100, 100, minValue, maxValue));
-  }, [deferredValue]);
-
-  const handleValueChange = (value: number) => setPendingValue(value);
-  const handleValueChangeEnd = () => setPendingValue(undefined);
-
-  return [pendingValue || value, handleValueChange, handleValueChangeEnd] as const;
-}
 
 function sliderEndContent(Icon1: React.ComponentType<{ className?: string }>, Icon2: React.ComponentType<{ className?: string }>) {
   return (
@@ -93,60 +87,50 @@ function sliderEndContent(Icon1: React.ComponentType<{ className?: string }>, Ic
 }
 
 function RotationTabContent() {
-  const { pose, setPose } = useStore();
-  const bodyRotation = solveBodyRotation(pose);
+  const { targetPose, setTargetPose } = useStore();
+  const bodyRotation = solveBodyRotation(targetPose);
 
   const applyRotation = ({ rotateX, rotateY, rotateZ }: { rotateX?: number; rotateY?: number; rotateZ?: number }) => {
-    bodyRotation.x = rotateX || bodyRotation.x;
-    bodyRotation.y = rotateY || bodyRotation.y;
-    bodyRotation.z = rotateZ || bodyRotation.z;
-    const bodyQuaternion = new Quaternion().setFromEuler(bodyRotation);
-
-    counteractKinematics(bodyQuaternion, new Vector3()).map(setPose);
+    bodyRotationPose(rotateX || bodyRotation.x, rotateY || bodyRotation.y, rotateZ || bodyRotation.z).map(setTargetPose);
   };
 
-  const [leanLeftRight, handleLeanLeftRightChange, handleLeanLeftRightChangeEnd] = usePoseControl(
-    bodyRotation.x,
-    minRotationX,
-    maxRotationX,
-    (mappedValue: number) => applyRotation({ rotateX: mappedValue })
-  );
+  const leanLeftRight = mapLinear(bodyRotation.x, minRotationX, maxRotationX, -100, 100);
+  const turnLeftRight = mapLinear(bodyRotation.y, minRotationY, maxRotationY, -100, 100);
+  const tiltDownUp = mapLinear(bodyRotation.z, minRotationZ, maxRotationZ, -100, 100);
 
-  const [turnLeftRight, handleTurnLeftRightChange, handleTurnLeftRightChangeEnd] = usePoseControl(
-    bodyRotation.y,
-    minRotationY,
-    maxRotationY,
-    (mappedValue: number) => applyRotation({ rotateY: mappedValue })
-  );
+  const handleLeanLeftRightChange = (value: number) => {
+    const mappedValue = mapLinear(value, -100, 100, minRotationX, maxRotationX);
+    applyRotation({ rotateX: mappedValue });
+  };
 
-  const [tiltDownUp, handleTiltDownUpChange, handleTiltDownUpChangeEnd] = usePoseControl(
-    bodyRotation.z,
-    minRotationZ,
-    maxRotationZ,
-    (mappedValue: number) => applyRotation({ rotateZ: mappedValue })
-  );
+  const handleTurnLeftRightChange = (value: number) => {
+    const mappedValue = mapLinear(value, -100, 100, minRotationY, maxRotationY);
+    applyRotation({ rotateY: mappedValue });
+  };
+
+  const handleTiltDownUpChange = (value: number) => {
+    const mappedValue = mapLinear(value, -100, 100, minRotationZ, maxRotationZ);
+    applyRotation({ rotateZ: mappedValue });
+  };
 
   return (
     <div className="grid gap-4">
-      <PercentageSlider
+      <ControlSlider
         label="Tilt down/up"
         value={tiltDownUp}
         onChange={handleTiltDownUpChange}
-        onChangeEnd={handleTiltDownUpChangeEnd}
         endContent={sliderEndContent(ArrowTurnRightDownIcon, ArrowTurnRightUpIcon)}
       />
-      <PercentageSlider
+      <ControlSlider
         label="Lean left/right"
         value={leanLeftRight}
         onChange={handleLeanLeftRightChange}
-        onChangeEnd={handleLeanLeftRightChangeEnd}
         endContent={sliderEndContent(ArrowUturnDownIcon, ArrowUturnUpIcon)}
       />
-      <PercentageSlider
+      <ControlSlider
         label="Turn left/right"
         value={turnLeftRight}
         onChange={handleTurnLeftRightChange}
-        onChangeEnd={handleTurnLeftRightChangeEnd}
         endContent={sliderEndContent(ArrowUturnLeftIcon, ArrowUturnRightIcon)}
       />
     </div>
@@ -154,59 +138,54 @@ function RotationTabContent() {
 }
 
 function TranslationTabContent() {
-  const { pose, setPose } = useStore();
-  const bodyTranslation = solveBodyTranslation(pose);
+  const { targetPose, setTargetPose } = useStore();
+  const bodyTranslation = solveBodyTranslation(targetPose);
 
   const applyTranslation = ({ translateX, translateY, translateZ }: { translateX?: number; translateY?: number; translateZ?: number }) => {
     bodyTranslation.x = translateX || bodyTranslation.x;
     bodyTranslation.y = translateY || bodyTranslation.y;
     bodyTranslation.z = translateZ || bodyTranslation.z;
 
-    counteractKinematics(new Quaternion(), bodyTranslation).map(setPose);
+    counteractKinematics(new Quaternion(), bodyTranslation).map(setTargetPose);
   };
 
-  const [backwardForward, handleBackwardForwardChange, handleBackwardForwardChangeEnd] = usePoseControl(
-    bodyTranslation.x,
-    minTranslationX,
-    maxTranslationX,
-    (mappedValue: number) => applyTranslation({ translateX: mappedValue })
-  );
+  const backwardForward = mapLinear(bodyTranslation.x, minTranslationX, maxTranslationX, -100, 100);
+  const leftRight = mapLinear(bodyTranslation.z, minTranslationZ, maxTranslationZ, -100, 100);
+  const downUp = mapLinear(bodyTranslation.y, minTranslationY, maxTranslationY, -100, 100);
 
-  const [downUp, handleDownUpChange, handleDownUpChangeEnd] = usePoseControl(
-    bodyTranslation.y,
-    minTranslationY,
-    maxTranslationY,
-    (mappedValue: number) => applyTranslation({ translateY: mappedValue })
-  );
+  const handleBackwardForwardChange = (value: number) => {
+    const mappedValue = mapLinear(value, -100, 100, minTranslationX, maxTranslationX);
+    applyTranslation({ translateX: mappedValue });
+  };
 
-  const [leftRight, handleLeftRightChange, handleLeftRightChangeEnd] = usePoseControl(
-    bodyTranslation.z,
-    minTranslationZ,
-    maxTranslationZ,
-    (mappedValue: number) => applyTranslation({ translateZ: mappedValue })
-  );
+  const handleLeftRightChange = (value: number) => {
+    const mappedValue = mapLinear(value, -100, 100, minTranslationZ, maxTranslationZ);
+    applyTranslation({ translateZ: mappedValue });
+  };
+
+  const handleDownUpChange = (value: number) => {
+    const mappedValue = mapLinear(value, -100, 100, minTranslationY, maxTranslationY);
+    applyTranslation({ translateY: mappedValue });
+  };
 
   return (
     <div className="grid gap-4">
-      <PercentageSlider
+      <ControlSlider
         label="Down/Up"
         value={downUp}
         onChange={handleDownUpChange}
-        onChangeEnd={handleDownUpChangeEnd}
         endContent={sliderEndContent(ArrowLongDownIcon, ArrowLongUpIcon)}
       />
-      <PercentageSlider
+      <ControlSlider
         label="Left/Right"
         value={leftRight}
         onChange={handleLeftRightChange}
-        onChangeEnd={handleLeftRightChangeEnd}
         endContent={sliderEndContent(ArrowDownLeftIcon, ArrowUpRightIcon)}
       />
-      <PercentageSlider
+      <ControlSlider
         label="Backward/Forward"
         value={backwardForward}
         onChange={handleBackwardForwardChange}
-        onChangeEnd={handleBackwardForwardChangeEnd}
         endContent={sliderEndContent(ArrowLongLeftIcon, ArrowLongRightIcon)}
       />
     </div>
@@ -214,13 +193,13 @@ function TranslationTabContent() {
 }
 
 export function PoseControlPanel() {
-  const { transitionToPose } = useStore();
+  const { setTargetPose } = useStore();
 
   return (
     <Panel
       title="Pose control"
       actions={
-        <Button variant="faded" size="sm" onPress={() => transitionToPose(Pose.center())}>
+        <Button variant="faded" size="sm" onPress={() => setTargetPose(Pose.center())}>
           Reset
         </Button>
       }
@@ -229,7 +208,7 @@ export function PoseControlPanel() {
         <Tab key="presets" title="Presets">
           <div className="grid grid-cols-4 gap-3">
             {presets.map((preset) => (
-              <Button key={preset.name} variant="faded" color={preset.color} size="sm" onPress={() => transitionToPose(preset.pose)}>
+              <Button key={preset.name} variant="faded" color={preset.color} size="sm" onPress={() => setTargetPose(preset.pose)}>
                 {preset.name}
               </Button>
             ))}

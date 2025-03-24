@@ -1,7 +1,7 @@
 import { Button, Tab, Table, TableBody, TableCell, TableColumn, TableHeader, TableRow, Tabs } from "@heroui/react";
 import { Panel } from "./dashboard";
 import { useStore } from "@/store";
-import { PercentageSlider } from "./sliders";
+import { ControlSlider } from "./controls";
 import { Pose } from "@/lib/poses/pose";
 
 function MotorsTable({ values, onChange }: { values: number[]; onChange: (value: number[]) => void }) {
@@ -28,7 +28,7 @@ function MotorsTable({ values, onChange }: { values: number[]; onChange: (value:
           <TableRow key={name}>
             <TableCell>
               <div className="flex gap-2">
-                <PercentageSlider label={name} value={value} onChange={(value) => handleChange(index, value)} />
+                <ControlSlider label={name} value={value} onChange={(value) => handleChange(index, value)} />
               </div>
             </TableCell>
           </TableRow>
@@ -39,26 +39,26 @@ function MotorsTable({ values, onChange }: { values: number[]; onChange: (value:
 }
 
 export function MotorsPanel() {
-  const { pose, setPose } = useStore();
+  const { targetPose, setTargetPose } = useStore();
 
   return (
     <Panel
       title="Motors"
       actions={
-        <Button variant="faded" size="sm" onPress={() => setPose(Pose.zero())}>
+        <Button variant="faded" size="sm" onPress={() => setTargetPose(Pose.zero())}>
           Reset
         </Button>
       }
     >
       <Tabs fullWidth>
         <Tab key="center" title="Center">
-          <MotorsTable values={pose.shoulderAngles} onChange={(values) => setPose(pose.withShoulderAngles(values))} />
+          <MotorsTable values={targetPose.shoulderAngles} onChange={(values) => setTargetPose(targetPose.withShoulderAngles(values))} />
         </Tab>
         <Tab key="front" title="Front">
-          <MotorsTable values={pose.frontHipAngles} onChange={(values) => setPose(pose.withFrontHipAngles(values))} />
+          <MotorsTable values={targetPose.frontHipAngles} onChange={(values) => setTargetPose(targetPose.withFrontHipAngles(values))} />
         </Tab>
         <Tab key="back" title="Back">
-          <MotorsTable values={pose.backHipAngles} onChange={(values) => setPose(pose.withBackHipAngles(values))} />
+          <MotorsTable values={targetPose.backHipAngles} onChange={(values) => setTargetPose(targetPose.withBackHipAngles(values))} />
         </Tab>
       </Tabs>
     </Panel>

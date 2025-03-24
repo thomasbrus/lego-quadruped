@@ -77,22 +77,6 @@ export class Pose {
     return Pose.fromLimbPose(LimbPose.zero());
   }
 
-  static tiltUp() {
-    return null;
-  }
-
-  static tiltDown() {
-    return null;
-  }
-
-  static leanLeft() {
-    return null;
-  }
-
-  static leanRight() {
-    return null;
-  }
-
   static left() {
     return Pose.fromLimbPose(LimbPose.left());
   }
@@ -123,14 +107,6 @@ export class Pose {
 
   static fallBackward() {
     return Pose.fromLimbPoseFn(LimbPose.fallBackward);
-  }
-
-  static lookLeft() {
-    return null;
-  }
-
-  static lookRight() {
-    return null;
   }
 
   static turnLeft() {

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { Pose } from "@/lib/poses/pose";
 import { solveTransitionDuration } from "./lib/kinematics/transition";
 import { motorMaxSpeed } from "./lib/kinematics/config";
+import { forwardKinematics } from "./lib/kinematics/forward";
 
 type RenderMode = "skeleton" | "model";
 type Settings = { motorSpeed: number };
@@ -10,30 +11,30 @@ interface StoreState {
   renderMode: RenderMode;
   setRenderMode: (renderMode: RenderMode) => void;
   pose: Pose;
-  setPose: (pose: Pose) => void;
+  targetPose: Pose;
+  setTargetPose: (pose: Pose) => void;
+  transitionToPose: (getTargetPose: () => Pose) => void;
+  animationFrameId: number | null;
   settings: Settings;
   setSettings: (settings: Settings) => void;
-  transitionToPose: (targetPose: Pose, duration?: number, steps?: number) => void;
-  animationFrameId: number | null;
 }
 
 export const useStore = create<StoreState>((set, get) => ({
   renderMode: "skeleton",
   setRenderMode: (renderMode: RenderMode) => set({ renderMode }),
   pose: Pose.zero(),
-  setPose: (pose: Pose) => set({ pose }),
+  targetPose: Pose.zero(),
+  animationFrameId: null,
   settings: { motorSpeed: 500 },
   setSettings: (settings: Settings) => set({ settings: { ...get().settings, ...settings } }),
-  animationFrameId: null,
-  transitionToPose: (targetPose) => {
-    if (get().animationFrameId) {
-      cancelAnimationFrame(get().animationFrameId!);
-    }
-
-    set({ animationFrameId: null });
-
+  setTargetPose: (targetPose) => {
+    set({ targetPose });
+    if (!get().animationFrameId) get().transitionToPose(() => get().targetPose);
+  },
+  transitionToPose: (getTargetPose: () => Pose) => {
     const startPose = get().pose;
-    const startTime = performance.now(); // Use performance.now() for accurate timing
+    const startTime = performance.now();
+    const targetPose = getTargetPose();
     const duration = solveTransitionDuration(startPose, targetPose) * (motorMaxSpeed / get().settings.motorSpeed);
 
     const animate = (currentTime: number) => {
@@ -46,7 +47,7 @@ export const useStore = create<StoreState>((set, get) => ({
         const frameId = requestAnimationFrame(animate);
         set({ animationFrameId: frameId });
       } else {
-        set({ animationFrameId: null });
+        set({ animationFrameId: null, pose: targetPose });
       }
     };
 
