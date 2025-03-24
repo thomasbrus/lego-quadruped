@@ -1,4 +1,4 @@
-import { Pose } from "@/lib/pose";
+import { Pose } from "@/lib/poses/pose";
 import { Vector3 } from "three";
 import { forwardKinematics } from "./forward";
 

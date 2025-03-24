@@ -1,10 +1,11 @@
-import { Card, CardBody, CardHeader, Divider } from "@heroui/react";
+import { Card, CardBody, CardHeader, Divider, Spacer } from "@heroui/react";
 import clsx from "clsx";
 import { HubsPanel } from "./hubs";
 import { MessagesPanel } from "./messages";
 import { CanvasPanel } from "./canvas";
 import { MotorsPanel } from "./motors";
 import { PoseControlPanel } from "./pose-control";
+import { SettingsPanel } from "./settings";
 
 export function Dashboard() {
   return (
@@ -21,6 +22,9 @@ export function Dashboard() {
         <PoseControlPanel />
         <Divider />
         <MotorsPanel />
+        <Divider />
+        <SettingsPanel />
+        <Spacer y={12} />
       </Column>
     </div>
   );

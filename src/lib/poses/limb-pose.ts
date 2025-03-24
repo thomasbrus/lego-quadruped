@@ -1,6 +1,7 @@
 import { lerp } from "three/src/math/MathUtils.js";
-import { limbForwardKinematics } from "./kinematics/forward";
-import { limbInverseKinematics } from "./kinematics/inverse";
+import { limbForwardKinematics } from "../kinematics/forward";
+import { limbInverseKinematics } from "../kinematics/inverse";
+import { assertBetween } from "../kinematics/utils";
 
 export class LimbPose {
   constructor(
@@ -8,6 +9,9 @@ export class LimbPose {
     public leftHipAngle: number,
     public rightHipAngle: number
   ) {
+    assertBetween(Math.round(shoulderAngle), -100, 100);
+    assertBetween(Math.round(leftHipAngle), -100, 100);
+    assertBetween(Math.round(rightHipAngle), -100, 100);
     this.shoulderAngle = shoulderAngle;
     this.leftHipAngle = leftHipAngle;
     this.rightHipAngle = rightHipAngle;

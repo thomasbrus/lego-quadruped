@@ -1,9 +1,9 @@
 import { expect, test, describe } from "vitest";
 import { forwardKinematics } from "./forward";
 import { inverseKinematics } from "./inverse";
-import { Pose } from "@/lib/pose";
+import { Pose } from "@/lib/poses/pose";
 import { degToRad } from "three/src/math/MathUtils.js";
-import { LimbPose } from "../limb-pose";
+import { LimbPose } from "../poses/limb-pose";
 
 describe("inverseKinematics", () => {
   test("handles zero pose", () => {

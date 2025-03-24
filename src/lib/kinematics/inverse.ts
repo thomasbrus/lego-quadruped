@@ -1,5 +1,5 @@
-import { Pose } from "@/lib/pose";
-import { LimbPose } from "@/lib/limb-pose";
+import { Pose } from "@/lib/poses/pose";
+import { LimbPose } from "@/lib/poses/limb-pose";
 import { just, Maybe, none } from "@sweet-monads/maybe";
 import { Vector2, Vector3 } from "three";
 import { hipAngleFromRad, OutOfRangeError, shoulderAngleFromRad } from "./utils";

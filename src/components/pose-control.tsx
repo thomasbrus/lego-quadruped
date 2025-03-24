@@ -15,7 +15,7 @@ import {
 import { Button, ButtonProps, Tab, Tabs } from "@heroui/react";
 import { Panel } from "./dashboard";
 import { useStore } from "@/store";
-import { Pose } from "@/lib/pose";
+import { Pose } from "@/lib/poses/pose";
 import { PercentageSlider } from "./sliders";
 import { MathUtils, Quaternion, Vector3 } from "three";
 import { useDeferredValue, useEffect, useState } from "react";
@@ -214,13 +214,13 @@ function TranslationTabContent() {
 }
 
 export function PoseControlPanel() {
-  const { animateToPose } = useStore();
+  const { transitionToPose } = useStore();
 
   return (
     <Panel
       title="Pose control"
       actions={
-        <Button variant="faded" size="sm" onPress={() => animateToPose(Pose.center())}>
+        <Button variant="faded" size="sm" onPress={() => transitionToPose(Pose.center())}>
           Reset
         </Button>
       }
@@ -229,7 +229,7 @@ export function PoseControlPanel() {
         <Tab key="presets" title="Presets">
           <div className="grid grid-cols-4 gap-3">
             {presets.map((preset) => (
-              <Button key={preset.name} variant="faded" color={preset.color} size="sm" onPress={() => animateToPose(preset.pose)}>
+              <Button key={preset.name} variant="faded" color={preset.color} size="sm" onPress={() => transitionToPose(preset.pose)}>
                 {preset.name}
               </Button>
             ))}

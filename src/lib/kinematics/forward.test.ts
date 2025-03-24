@@ -1,7 +1,7 @@
 import { expect, test, describe } from "vitest";
 import { forwardKinematics } from "./forward";
 import { inverseKinematics } from "./inverse";
-import { Pose } from "@/lib/pose";
+import { Pose } from "@/lib/poses/pose";
 import { Vector3 } from "three";
 
 const zeroPosition = new Vector3(13, -13.28, -13);

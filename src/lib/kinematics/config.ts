@@ -26,3 +26,7 @@ export const rightShinLength = new Vector2(ankleAnchors[1].y, ankleAnchors[1].z)
 
 export const shoulderRange = 360 * (12 / 60);
 export const hipRange = 90;
+
+export const motorMaxSpeed = 1000; // Degrees per second
+export const shoulderMotorMaxSpeed = motorMaxSpeed * (12 / 60);
+export const hipMotorMaxSpeed = motorMaxSpeed * (8 / 24);

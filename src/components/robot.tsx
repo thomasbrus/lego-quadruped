@@ -7,10 +7,10 @@ import { shoulderAnklePosition, shoulderKneePosition } from "@/lib/kinematics/fo
 import { Joint } from "./joint";
 import { Link } from "./link";
 import { Model } from "./model";
-import { LimbPose } from "@/lib/limb-pose";
+import { LimbPose } from "@/lib/poses/limb-pose";
 import { solveBodyTranslation } from "@/lib/kinematics/translation";
 import { solveBodyRotation } from "@/lib/kinematics/rotation";
-import { Pose } from "@/lib/pose";
+import { Pose } from "@/lib/poses/pose";
 import { solveBodyPosition } from "@/lib/kinematics/position";
 
 function Body() {

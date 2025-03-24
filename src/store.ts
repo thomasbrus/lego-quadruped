@@ -1,15 +1,20 @@
 import { create } from "zustand";
-import { Pose } from "@/lib/pose";
+import { Pose } from "@/lib/poses/pose";
+import { solveTransitionDuration } from "./lib/kinematics/transition";
+import { motorMaxSpeed } from "./lib/kinematics/config";
 
 type RenderMode = "skeleton" | "model";
+type Settings = { motorSpeed: number };
 
 interface StoreState {
   renderMode: RenderMode;
   setRenderMode: (renderMode: RenderMode) => void;
   pose: Pose;
   setPose: (pose: Pose) => void;
-  animateToPose: (targetPose: Pose, duration?: number, steps?: number) => void;
-  animationTimeoutId: number | null;
+  settings: Settings;
+  setSettings: (settings: Settings) => void;
+  transitionToPose: (targetPose: Pose, duration?: number, steps?: number) => void;
+  animationFrameId: number | null;
 }
 
 export const useStore = create<StoreState>((set, get) => ({
@@ -17,31 +22,35 @@ export const useStore = create<StoreState>((set, get) => ({
   setRenderMode: (renderMode: RenderMode) => set({ renderMode }),
   pose: Pose.zero(),
   setPose: (pose: Pose) => set({ pose }),
-  animationTimeoutId: null,
-  animateToPose: (targetPose, duration = 1000, steps = 30) => {
-    if (get().animationTimeoutId) {
-      clearTimeout(get().animationTimeoutId!);
+  settings: { motorSpeed: 500 },
+  setSettings: (settings: Settings) => set({ settings: { ...get().settings, ...settings } }),
+  animationFrameId: null,
+  transitionToPose: (targetPose) => {
+    if (get().animationFrameId) {
+      cancelAnimationFrame(get().animationFrameId!);
     }
 
-    set({ animationTimeoutId: null });
+    set({ animationFrameId: null });
 
     const startPose = get().pose;
-    const stepDuration = duration / steps;
+    const startTime = performance.now(); // Use performance.now() for accurate timing
+    const duration = solveTransitionDuration(startPose, targetPose) * (motorMaxSpeed / get().settings.motorSpeed);
 
-    const animateStep = (step: number) => {
-      if (step >= steps) {
-        set({ pose: targetPose, animationTimeoutId: null });
-        return;
-      }
-
-      const alpha = (step + 1) / steps;
-      const nextPose = startPose.lerp(targetPose, alpha);
+    const animate = (currentTime: number) => {
+      const elapsedTime = currentTime - startTime;
+      const progress = Math.max(0, Math.min(elapsedTime / duration, 1));
+      const nextPose = startPose.lerp(targetPose, progress);
       set({ pose: nextPose });
 
-      const timeoutId = window.setTimeout(() => animateStep(step + 1), stepDuration);
-      set({ animationTimeoutId: timeoutId });
+      if (progress < 1) {
+        const frameId = requestAnimationFrame(animate);
+        set({ animationFrameId: frameId });
+      } else {
+        set({ animationFrameId: null });
+      }
     };
 
-    animateStep(0);
+    const frameId = requestAnimationFrame(animate);
+    set({ animationFrameId: frameId });
   },
 }));

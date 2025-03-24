@@ -1,6 +1,6 @@
 import { expect, test, describe } from "vitest";
 import { solveBodyRotation } from "./rotation";
-import { Pose } from "@/lib/pose";
+import { Pose } from "@/lib/poses/pose";
 import { degToRad, radToDeg } from "three/src/math/MathUtils.js";
 import { counteractKinematics } from "./counteract";
 import { Euler, Quaternion, Vector3 } from "three";

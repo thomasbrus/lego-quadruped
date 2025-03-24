@@ -2,7 +2,7 @@ import { Button, Tab, Table, TableBody, TableCell, TableColumn, TableHeader, Tab
 import { Panel } from "./dashboard";
 import { useStore } from "@/store";
 import { PercentageSlider } from "./sliders";
-import { Pose } from "@/lib/pose";
+import { Pose } from "@/lib/poses/pose";
 
 function MotorsTable({ values, onChange }: { values: number[]; onChange: (value: number[]) => void }) {
   const motors = [

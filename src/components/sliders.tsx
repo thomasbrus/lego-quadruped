@@ -21,15 +21,15 @@ export function PercentageSlider({
       showSteps
       step={10}
       value={value}
-      onChange={(value) => onChange(unwrap(value))}
-      onChangeEnd={(value) => onChangeEnd(unwrap(value))}
+      onChange={(value) => onChange(unwrapSliderValue(value))}
+      onChangeEnd={(value) => onChangeEnd(unwrapSliderValue(value))}
       minValue={-100}
       maxValue={100}
-      getValue={(value) => `${Math.round(unwrap(value))}%`}
+      getValue={(value) => `${Math.round(unwrapSliderValue(value))}%`}
     />
   );
 }
 
-function unwrap(value: number | number[]) {
+export function unwrapSliderValue(value: number | number[]) {
   return Array.isArray(value) ? value[0] : value;
 }

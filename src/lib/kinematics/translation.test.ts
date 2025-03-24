@@ -1,6 +1,6 @@
 import { expect, test, describe } from "vitest";
 import { solveBodyTranslation } from "./translation";
-import { Pose } from "@/lib/pose";
+import { Pose } from "@/lib/poses/pose";
 
 describe("solveBodyTranslation", () => {
   test("handles center pose", () => {
