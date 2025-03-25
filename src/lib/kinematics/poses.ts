@@ -1,12 +1,12 @@
 import { Euler, Quaternion, Vector3 } from "three";
 import { Pose } from "../poses/pose";
-import { counteractKinematics } from "./counteract";
-import { minRotationX, maxRotationX, minRotationY, maxRotationY, minRotationZ, maxRotationZ } from "./rotation";
+import { groundKinematics } from "./ground";
 import { Maybe } from "@sweet-monads/maybe";
+import { maxRotationX, maxRotationY, maxRotationZ, minRotationX, minRotationY, minRotationZ } from "./workspace";
 
-export function bodyRotationPose(rotateX: number, rotateY: number, rotateZ: number): Maybe<Pose> {
+function bodyRotationPose(rotateX: number, rotateY: number, rotateZ: number): Maybe<Pose> {
   const bodyQuaternion = new Quaternion().setFromEuler(new Euler(rotateX, rotateY, rotateZ));
-  return counteractKinematics(bodyQuaternion, new Vector3());
+  return groundKinematics(bodyQuaternion, new Vector3());
 }
 
 export function tiltUpPose(): Pose {

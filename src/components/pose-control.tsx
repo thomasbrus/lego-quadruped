@@ -17,36 +17,24 @@ import { Panel } from "./dashboard";
 import { useStore } from "@/store";
 import { Pose } from "@/lib/poses/pose";
 import { ControlSlider } from "./controls";
-import { Quaternion } from "three";
+import { Euler, Quaternion } from "three";
+import { groundKinematics, solveBodyRotation, solveBodyTranslation } from "@/lib/kinematics/ground";
+import { leanLeftPose, leanRightPose, lookLeftPose, lookRightPose, tiltDownPose, tiltUpPose } from "@/lib/kinematics/poses";
+import { mapLinear } from "three/src/math/MathUtils.js";
 import {
   maxRotationX,
   maxRotationY,
   maxRotationZ,
-  minRotationX,
-  minRotationY,
-  minRotationZ,
-  solveBodyRotation,
-} from "@/lib/kinematics/rotation";
-import { counteractKinematics } from "@/lib/kinematics/counteract";
-import {
   maxTranslationX,
   maxTranslationY,
   maxTranslationZ,
+  minRotationX,
+  minRotationY,
+  minRotationZ,
   minTranslationX,
   minTranslationY,
   minTranslationZ,
-  solveBodyTranslation,
-} from "@/lib/kinematics/translation";
-import {
-  bodyRotationPose,
-  leanLeftPose,
-  leanRightPose,
-  lookLeftPose,
-  lookRightPose,
-  tiltDownPose,
-  tiltUpPose,
-} from "@/lib/kinematics/poses";
-import { mapLinear } from "three/src/math/MathUtils.js";
+} from "@/lib/kinematics/workspace";
 
 type Preset = {
   name: string;
@@ -91,7 +79,10 @@ function RotationTabContent() {
   const bodyRotation = solveBodyRotation(targetPose);
 
   const applyRotation = ({ rotateX, rotateY, rotateZ }: { rotateX?: number; rotateY?: number; rotateZ?: number }) => {
-    bodyRotationPose(rotateX || bodyRotation.x, rotateY || bodyRotation.y, rotateZ || bodyRotation.z).map(setTargetPose);
+    const euler = new Euler(rotateX || bodyRotation.x, rotateY || bodyRotation.y, rotateZ || bodyRotation.z);
+    const quaternion = new Quaternion().setFromEuler(euler);
+
+    groundKinematics(quaternion, solveBodyTranslation(targetPose)).map(setTargetPose);
   };
 
   const leanLeftRight = mapLinear(bodyRotation.x, minRotationX, maxRotationX, -100, 100);
@@ -142,11 +133,13 @@ function TranslationTabContent() {
   const bodyTranslation = solveBodyTranslation(targetPose);
 
   const applyTranslation = ({ translateX, translateY, translateZ }: { translateX?: number; translateY?: number; translateZ?: number }) => {
+    const quaternion = new Quaternion().setFromEuler(solveBodyRotation(targetPose));
+
     bodyTranslation.x = translateX || bodyTranslation.x;
     bodyTranslation.y = translateY || bodyTranslation.y;
     bodyTranslation.z = translateZ || bodyTranslation.z;
 
-    counteractKinematics(new Quaternion(), bodyTranslation).map(setTargetPose);
+    groundKinematics(quaternion, bodyTranslation).map(setTargetPose);
   };
 
   const backwardForward = mapLinear(bodyTranslation.x, minTranslationX, maxTranslationX, -100, 100);

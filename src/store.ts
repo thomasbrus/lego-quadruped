@@ -2,7 +2,6 @@ import { create } from "zustand";
 import { Pose } from "@/lib/poses/pose";
 import { solveTransitionDuration } from "./lib/kinematics/transition";
 import { motorMaxSpeed } from "./lib/kinematics/config";
-import { forwardKinematics } from "./lib/kinematics/forward";
 
 type RenderMode = "skeleton" | "model";
 type Settings = { motorSpeed: number };
