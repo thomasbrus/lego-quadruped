@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { Pose } from "@/lib/poses/pose";
 import { solveTransitionDuration } from "./lib/kinematics/transition";
 import { motorMaxSpeed } from "./lib/kinematics/config";
+import { lerpPose } from "./lib/kinematics/utils";
 
 type RenderMode = "skeleton" | "model";
 type Settings = { motorSpeed: number };
@@ -12,8 +13,8 @@ interface StoreState {
   pose: Pose;
   targetPose: Pose;
   setTargetPose: (pose: Pose) => void;
-  transitionToPose: (getTargetPose: () => Pose) => void;
-  animationFrameId: number | null;
+  transitionToPose: (targetPose: Pose) => void;
+  isAnimating: boolean;
   settings: Settings;
   setSettings: (settings: Settings) => void;
 }
@@ -23,34 +24,33 @@ export const useStore = create<StoreState>((set, get) => ({
   setRenderMode: (renderMode: RenderMode) => set({ renderMode }),
   pose: Pose.zero(),
   targetPose: Pose.zero(),
-  animationFrameId: null,
+  isAnimating: false,
   settings: { motorSpeed: 500 },
   setSettings: (settings: Settings) => set({ settings: { ...get().settings, ...settings } }),
   setTargetPose: (targetPose) => {
     set({ targetPose });
-    if (!get().animationFrameId) get().transitionToPose(() => get().targetPose);
+    if (!get().isAnimating) get().transitionToPose(get().targetPose);
   },
-  transitionToPose: (getTargetPose: () => Pose) => {
+  transitionToPose: (targetPose: Pose) => {
     const startPose = get().pose;
     const startTime = performance.now();
-    const targetPose = getTargetPose();
     const duration = solveTransitionDuration(startPose, targetPose) * (motorMaxSpeed / get().settings.motorSpeed);
 
     const animate = (currentTime: number) => {
       const elapsedTime = currentTime - startTime;
-      const progress = Math.max(0, Math.min(elapsedTime / duration, 1));
-      const nextPose = startPose.lerp(targetPose, progress);
-      set({ pose: nextPose });
+      const progress = Math.min(elapsedTime / duration, 1);
+
+      lerpPose(startPose, targetPose, progress).map((pose) => set({ pose }));
 
       if (progress < 1) {
-        const frameId = requestAnimationFrame(animate);
-        set({ animationFrameId: frameId });
+        requestAnimationFrame(animate);
+        set({ isAnimating: true });
       } else {
-        set({ animationFrameId: null, pose: targetPose });
+        set({ isAnimating: false, pose: targetPose });
       }
     };
 
-    const frameId = requestAnimationFrame(animate);
-    set({ animationFrameId: frameId });
+    requestAnimationFrame(animate);
+    set({ isAnimating: true });
   },
 }));

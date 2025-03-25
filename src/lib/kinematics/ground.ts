@@ -43,12 +43,17 @@ function solveRotationZ(points: Vector3[]): number {
 
 export function solveBodyTranslation(pose: Pose): Vector3 {
   const points = forwardKinematics(pose);
-
   const rotation = solveBodyRotation(pose);
-  const rotationMatrix = new Matrix4().makeRotationFromEuler(rotation).invert();
-  points.forEach((point) => point.applyMatrix4(rotationMatrix));
+  const quaternion = new Quaternion().setFromEuler(rotation);
+  const rotatedPose = groundKinematics(quaternion, new Vector3());
 
-  return findCenter(forwardKinematics(Pose.center())).sub(findCenter(points));
+  if (rotatedPose.isJust()) {
+    const rotatedPoints = forwardKinematics(rotatedPose.unwrap());
+    return findCenter(rotatedPoints).sub(findCenter(points));
+  } else {
+    // TODO: Return Maybe and solve more elegantly
+    return findCenter(forwardKinematics(Pose.center())).sub(findCenter(points));
+  }
 }
 
 function findCenter(points: Vector3[]): Vector3 {
@@ -56,13 +61,11 @@ function findCenter(points: Vector3[]): Vector3 {
 }
 
 function limbGroundKinematics(index: number, bodyQuaternion: Quaternion, bodyTranslation: Vector3): LimbPose {
-  const bodyQuaternionMatrix = new Matrix4().makeRotationFromQuaternion(bodyQuaternion);
-  const upPosition = limbForwardKinematics(index, LimbPose.up());
-  const downPosition = limbForwardKinematics(index, LimbPose.down());
-  const centerPosition = upPosition.add(downPosition).multiplyScalar(0.5);
   const bodyTranslationMatrix = new Matrix4().makeTranslation(-bodyTranslation.x, -bodyTranslation.y, -bodyTranslation.z);
-  const endEffectorMatrix = new Matrix4().makeTranslation(centerPosition.x, centerPosition.y, centerPosition.z);
-  const transformationMatrix = bodyTranslationMatrix.multiply(bodyQuaternionMatrix.multiply(endEffectorMatrix));
+  const bodyQuaternionMatrix = new Matrix4().makeRotationFromQuaternion(bodyQuaternion);
+  const endEffector = limbForwardKinematics(index, LimbPose.center());
+  const endEffectorMatrix = new Matrix4().makeTranslation(endEffector.x, endEffector.y, endEffector.z);
+  const transformationMatrix = bodyTranslationMatrix.multiply(bodyQuaternionMatrix).multiply(endEffectorMatrix);
 
   return limbInverseKinematics(index, getPosition(transformationMatrix));
 }

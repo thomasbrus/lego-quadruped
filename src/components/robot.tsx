@@ -237,15 +237,24 @@ function KinematicRobot({ children }: { children?: React.ReactNode }) {
   const { pose } = useStore();
 
   return (
-    <group position={solveBodyTranslation(pose)}>
+    <group position={solveBodyPosition(Pose.center())}>
       <group quaternion={new Quaternion().setFromEuler(solveBodyRotation(pose)).invert()}>
-        <group position={solveBodyPosition(Pose.center())}>
+        <group position={solveBodyTranslation(pose)}>
           <Body />
           {children}
         </group>
       </group>
     </group>
   );
+
+  // return (
+  //   <group position={solveBodyPosition(Pose.center()).add(solveBodyTranslation(pose))}>
+  //     <group quaternion={new Quaternion().setFromEuler(solveBodyRotation(pose)).invert()}>
+  //       <Body />
+  //       {children}
+  //     </group>
+  //   </group>
+  // );
 }
 
 export function Robot({ children }: { children?: React.ReactNode }) {

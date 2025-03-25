@@ -1,6 +1,9 @@
-import { Matrix4, Vector3 } from "three";
+import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { degToRad, radToDeg } from "three/src/math/MathUtils.js";
 import { hipRange, shoulderRange } from "./config";
+import { Pose } from "../poses/pose";
+import { groundKinematics, solveBodyRotation, solveBodyTranslation } from "./ground";
+import { Maybe } from "@sweet-monads/maybe";
 
 export class OutOfRangeError extends Error {}
 
@@ -30,4 +33,21 @@ export function hipAngleFromPercentage(percentage: number): number {
 export function hipAngleFromRad(radians: number): number {
   const degrees = radToDeg(radians);
   return (degrees / (hipRange / 2)) * 100;
+}
+
+function lerpEuler(startRotation: Euler, targetRotation: Euler, progress: number): Euler {
+  const x = startRotation.x + (targetRotation.x - startRotation.x) * progress;
+  const y = startRotation.y + (targetRotation.y - startRotation.y) * progress;
+  const z = startRotation.z + (targetRotation.z - startRotation.z) * progress;
+  return new Euler(x, y, z);
+}
+
+export function lerpPose(startPose: Pose, targetPose: Pose, progress: number): Maybe<Pose> {
+  const startRotation = solveBodyRotation(startPose);
+  const targetRotation = solveBodyRotation(targetPose);
+  const startTranslation = solveBodyTranslation(startPose);
+  const targetTranslation = solveBodyTranslation(targetPose);
+  const rotation = new Quaternion().setFromEuler(lerpEuler(startRotation, targetRotation, progress));
+  const translation = startTranslation.clone().lerp(targetTranslation, progress);
+  return groundKinematics(rotation, translation);
 }
