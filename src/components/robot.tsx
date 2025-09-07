@@ -6,7 +6,6 @@ import { degToRad } from "three/src/math/MathUtils.js";
 import { endEffectorsCenter, forwardKinematics, shoulderAnklePosition, shoulderKneePosition } from "@/lib/kinematics/forward";
 import { Joint } from "./joint";
 import { Link } from "./link";
-import { Model } from "./model";
 import { LimbPose } from "@/lib/poses/limb-pose";
 import { solveBodyRotation } from "@/lib/kinematics/ground";
 
@@ -36,9 +35,6 @@ function Body() {
           </Link>
         </Joint>
       </Link>
-      <group position={[-7, -5.5, 7.75]} rotation={[0, degToRad(90), 0]}>
-        <Model url="/models/quadruped_body.gltf" />
-      </group>
     </Joint>
   );
 }
@@ -67,7 +63,7 @@ function Limb({ ShoulderComponent, limbPose }: { ShoulderComponent: typeof LeftS
 
 function Shoulder({
   angle,
-  model,
+
   children,
 }: {
   angle: number;
@@ -84,9 +80,7 @@ function Shoulder({
           <Link type="fixed" position={[0, 0, hipAnchors[1].z]} />
         </Joint>
       </Link>
-      <group position={model.position} rotation={model.rotation}>
-        <Model url="/models/quadruped_shoulder.gltf" />
-      </group>
+
       {children}
     </Joint>
   );
@@ -115,13 +109,12 @@ function Hip({
   axis,
   angle,
   kneeAnchor,
-  model,
   children,
 }: {
   axis: Vector3;
   angle: number;
   kneeAnchor: Vector3;
-  model: { position: Vector3; rotation: Euler };
+
   children?: React.ReactNode;
 }) {
   const quaternion = new Quaternion().setFromAxisAngle(axis, degToRad(45) + angle);
@@ -133,45 +126,21 @@ function Hip({
           <Link type="fixed" position={[0, 0, kneeAnchor.z]} />
         </Joint>
       </Link>
-      <group position={model.position} rotation={model.rotation}>
-        <Model url="/models/quadruped_hip.gltf" />
-      </group>
+
       {children}
     </Joint>
   );
 }
 
 function LeftHip({ angle }: { angle: number }) {
-  return (
-    <Hip
-      axis={hipAxes[0]}
-      angle={angle}
-      kneeAnchor={kneeAnchors[0]}
-      model={{ position: new Vector3(-4.5, -1.5, 1.5), rotation: new Euler(degToRad(0), degToRad(180), degToRad(0)) }}
-    />
-  );
+  return <Hip axis={hipAxes[0]} angle={angle} kneeAnchor={kneeAnchors[0]} />;
 }
 
 function RightHip({ angle }: { angle: number }) {
-  return (
-    <Hip
-      axis={hipAxes[1]}
-      angle={angle}
-      kneeAnchor={kneeAnchors[1]}
-      model={{ position: new Vector3(4.5, -1.5, -1.5), rotation: new Euler() }}
-    />
-  );
+  return <Hip axis={hipAxes[1]} angle={angle} kneeAnchor={kneeAnchors[1]} />;
 }
 
-function Knee({
-  ankleAnchor,
-  anklePosition,
-  model,
-}: {
-  ankleAnchor: Vector3;
-  anklePosition: Vector3;
-  model: { position: Vector3; rotation: Euler };
-}) {
+function Knee({ ankleAnchor, anklePosition }: { ankleAnchor: Vector3; anklePosition: Vector3 }) {
   return (
     <Joint type="revolute">
       <Link type="fixed" position={[ankleAnchor.x, 0, 0]}>
@@ -179,46 +148,19 @@ function Knee({
           <Link type="fixed" position={anklePosition.toArray()} />
         </Joint>
       </Link>
-      <group position={model.position} rotation={model.rotation}>
-        <KneeModel />
-      </group>
     </Joint>
-  );
-}
-
-function KneeModel() {
-  return (
-    <group position={[0, -2.45, 2.5]} rotation={[degToRad(0), degToRad(0), degToRad(0)]}>
-      <Model url="/models/quadruped_knee.gltf" />
-    </group>
   );
 }
 
 function LeftKnee({ anklePosition }: { anklePosition: Vector3 }) {
   const ankleAnchor = ankleAnchors[0];
-  const angle = Math.atan2(-anklePosition.y, anklePosition.z);
-  const anchorAngle = Math.atan2(ankleAnchor.z, -ankleAnchor.y);
 
-  return (
-    <Knee
-      ankleAnchor={ankleAnchor}
-      anklePosition={anklePosition.sub(new Vector3(ankleAnchor.x, 0, 0))}
-      model={{ position: new Vector3(1.5, 0, 0), rotation: new Euler(angle + anchorAngle, 0, 0) }}
-    />
-  );
+  return <Knee ankleAnchor={ankleAnchor} anklePosition={anklePosition.sub(new Vector3(ankleAnchor.x, 0, 0))} />;
 }
 function RightKnee({ anklePosition }: { anklePosition: Vector3 }) {
   const ankleAnchor = ankleAnchors[1];
-  const angle = Math.atan2(anklePosition.y, -anklePosition.z);
-  const anchorAngle = Math.atan2(ankleAnchor.z, -ankleAnchor.y);
 
-  return (
-    <Knee
-      ankleAnchor={ankleAnchor}
-      anklePosition={anklePosition.sub(new Vector3(ankleAnchor.x, 0, 0))}
-      model={{ position: new Vector3(-1.5, 0, 0), rotation: new Euler(angle + anchorAngle, degToRad(180), 0) }}
-    />
-  );
+  return <Knee ankleAnchor={ankleAnchor} anklePosition={anklePosition.sub(new Vector3(ankleAnchor.x, 0, 0))} />;
 }
 
 function Ankle() {

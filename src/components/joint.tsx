@@ -1,4 +1,3 @@
-import { useStore } from "@/store";
 import { commonColors } from "@heroui/react";
 import { Quaternion } from "three";
 
@@ -10,8 +9,6 @@ export interface JointProps {
 }
 
 export function Joint({ type, position, quaternion, children }: JointProps) {
-  const { renderMode } = useStore();
-
   const color = {
     start: commonColors.red[500],
     fixed: commonColors.zinc[500],
@@ -22,8 +19,8 @@ export function Joint({ type, position, quaternion, children }: JointProps) {
 
   return (
     <mesh position={position} quaternion={quaternion}>
-      {renderMode == "skeleton" && <sphereGeometry args={[0.5, 32, 32]} />}
-      {renderMode == "skeleton" && <meshStandardMaterial color={color} />}
+      <sphereGeometry args={[0.5, 32, 32]} />
+      <meshStandardMaterial color={color} />
       {children}
     </mesh>
   );

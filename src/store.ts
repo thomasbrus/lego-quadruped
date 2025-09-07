@@ -4,12 +4,9 @@ import { solveTransitionDuration } from "./lib/kinematics/transition";
 import { motorMaxSpeed } from "./lib/kinematics/config";
 import { clamp } from "./lib/kinematics/utils";
 
-type RenderMode = "skeleton" | "model";
 type Settings = { motorSpeed: number };
 
 interface StoreState {
-  renderMode: RenderMode;
-  setRenderMode: (renderMode: RenderMode) => void;
   pose: Pose;
   targetPose: Pose;
   setTargetPose: (pose: Pose) => void;
@@ -20,8 +17,6 @@ interface StoreState {
 }
 
 export const useStore = create<StoreState>((set, get) => ({
-  renderMode: "skeleton",
-  setRenderMode: (renderMode: RenderMode) => set({ renderMode }),
   pose: Pose.zero(),
   targetPose: Pose.zero(),
   isAnimating: false,

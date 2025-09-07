@@ -2,31 +2,18 @@ import { Grid, Line, OrbitControls, Stage } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Suspense } from "react";
 import { useStore } from "@/store";
-import { commonColors, Radio, RadioGroup } from "@heroui/react";
+import { commonColors } from "@heroui/react";
 import clsx from "clsx";
 import { Robot } from "./robot";
 import { DoubleSide } from "three";
 import { forwardKinematics } from "@/lib/kinematics/forward";
 
 export function CanvasPanel({ className }: { className?: string }) {
-  const { renderMode, setRenderMode, pose } = useStore();
+  const { pose } = useStore();
   const endEffectors = forwardKinematics(pose);
 
   return (
     <div className={clsx("overflow-hidden", className)}>
-      <div className="mx-3 mt-3 flex gap-3 justify-end">
-        <RadioGroup
-          label="Render mode"
-          orientation="horizontal"
-          value={renderMode}
-          onChange={(e) => setRenderMode(e.target.value as "skeleton" | "model")}
-          className="flex-row gap-3 items-center"
-        >
-          <Radio value="model">Model</Radio>
-          <Radio value="skeleton">Skeleton</Radio>
-        </RadioGroup>
-      </div>
-
       <Canvas camera={{ position: [40, 30, 30] }}>
         <Suspense>
           <Stage
