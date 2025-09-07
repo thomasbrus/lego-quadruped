@@ -3,14 +3,12 @@ import { hipAnchors, hipAxes, kneeAnchors, shoulderAnchors, shoulderAxis, ankleA
 import { hipAngleFromPercentage, shoulderAngleFromPercentage } from "@/lib/kinematics/utils";
 import { useStore } from "@/store";
 import { degToRad } from "three/src/math/MathUtils.js";
-import { shoulderAnklePosition, shoulderKneePosition } from "@/lib/kinematics/forward";
+import { endEffectorsCenter, forwardKinematics, shoulderAnklePosition, shoulderKneePosition } from "@/lib/kinematics/forward";
 import { Joint } from "./joint";
 import { Link } from "./link";
 import { Model } from "./model";
 import { LimbPose } from "@/lib/poses/limb-pose";
-import { Pose } from "@/lib/poses/pose";
-import { solveBodyPosition } from "@/lib/kinematics/position";
-import { solveBodyRotation, solveBodyTranslation } from "@/lib/kinematics/ground";
+import { solveBodyRotation } from "@/lib/kinematics/ground";
 
 function Body() {
   const { pose } = useStore();
@@ -235,26 +233,18 @@ function Ankle() {
 
 function KinematicRobot({ children }: { children?: React.ReactNode }) {
   const { pose } = useStore();
+  const center = endEffectorsCenter(forwardKinematics(pose));
 
   return (
-    <group position={solveBodyPosition(Pose.center())}>
+    <group>
       <group quaternion={new Quaternion().setFromEuler(solveBodyRotation(pose)).invert()}>
-        <group position={solveBodyTranslation(pose)}>
+        <group position={center.negate()}>
           <Body />
           {children}
         </group>
       </group>
     </group>
   );
-
-  // return (
-  //   <group position={solveBodyPosition(Pose.center()).add(solveBodyTranslation(pose))}>
-  //     <group quaternion={new Quaternion().setFromEuler(solveBodyRotation(pose)).invert()}>
-  //       <Body />
-  //       {children}
-  //     </group>
-  //   </group>
-  // );
 }
 
 export function Robot({ children }: { children?: React.ReactNode }) {

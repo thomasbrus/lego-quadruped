@@ -57,3 +57,19 @@ export function limbForwardKinematics(index: number, limbPose: LimbPose): Vector
 export function forwardKinematics(pose: Pose): Vector3[] {
   return [0, 1, 2, 3].map((index) => limbForwardKinematics(index, pose.limbPoses[index]));
 }
+
+export function endEffectorsCenter(endEffectorPositions: Vector3[]): Vector3 {
+  if (endEffectorPositions.length !== 4) {
+    throw new ForwardKinematicsError("Expected exactly 4 end effector positions");
+  }
+
+  const center = new Vector3(0, 0, 0);
+
+  for (const position of endEffectorPositions) {
+    center.add(position);
+  }
+
+  center.divideScalar(4);
+
+  return center;
+}

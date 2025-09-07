@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { Pose } from "@/lib/poses/pose";
 import { solveTransitionDuration } from "./lib/kinematics/transition";
 import { motorMaxSpeed } from "./lib/kinematics/config";
-import { lerpPose } from "./lib/kinematics/utils";
+import { clamp } from "./lib/kinematics/utils";
 
 type RenderMode = "skeleton" | "model";
 type Settings = { motorSpeed: number };
@@ -38,9 +38,9 @@ export const useStore = create<StoreState>((set, get) => ({
 
     const animate = (currentTime: number) => {
       const elapsedTime = currentTime - startTime;
-      const progress = Math.min(elapsedTime / duration, 1);
+      const progress = clamp(Math.min(elapsedTime / duration, 1), 0, 1);
 
-      lerpPose(startPose, targetPose, progress).map((pose) => set({ pose }));
+      set({ pose: startPose.lerp(targetPose, progress) });
 
       if (progress < 1) {
         requestAnimationFrame(animate);

@@ -17,6 +17,10 @@ export function assertBetween(value: number, min: number, max: number): void {
   }
 }
 
+export function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
 export function shoulderAngleFromPercentage(percentage: number): number {
   return (degToRad(shoulderRange / 2) * percentage) / 100;
 }
@@ -35,19 +39,19 @@ export function hipAngleFromRad(radians: number): number {
   return (degrees / (hipRange / 2)) * 100;
 }
 
-function lerpEuler(startRotation: Euler, targetRotation: Euler, progress: number): Euler {
+function eulerLerp(startRotation: Euler, targetRotation: Euler, progress: number): Euler {
   const x = startRotation.x + (targetRotation.x - startRotation.x) * progress;
   const y = startRotation.y + (targetRotation.y - startRotation.y) * progress;
   const z = startRotation.z + (targetRotation.z - startRotation.z) * progress;
   return new Euler(x, y, z);
 }
 
-export function lerpPose(startPose: Pose, targetPose: Pose, progress: number): Maybe<Pose> {
+export function cartesianLerp(startPose: Pose, targetPose: Pose, progress: number): Maybe<Pose> {
   const startRotation = solveBodyRotation(startPose);
   const targetRotation = solveBodyRotation(targetPose);
   const startTranslation = solveBodyTranslation(startPose);
   const targetTranslation = solveBodyTranslation(targetPose);
-  const rotation = new Quaternion().setFromEuler(lerpEuler(startRotation, targetRotation, progress));
+  const rotation = new Quaternion().setFromEuler(eulerLerp(startRotation, targetRotation, progress));
   const translation = startTranslation.clone().lerp(targetTranslation, progress);
   return groundKinematics(rotation, translation);
 }
