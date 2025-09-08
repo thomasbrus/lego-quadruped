@@ -1,22 +1,43 @@
-import { Vector3 } from "three";
+import { Vector2, Vector3 } from "three";
 import { LegPose } from "../poses/leg-pose";
 import { just, Maybe, none } from "@sweet-monads/maybe";
 import { Pose } from "../poses/pose2";
 import { OutOfRangeError } from "./utils";
+import { hipAbductionFrames, hipFlexionFrames, kneeFlexionFrames, legFrames } from "./config2";
+import { hipAbductionPercentageFromAngle, hipFlexionPercentageFromAngle, kneeFlexionPercentageFromAngle } from "./utils2";
+import { degToRad } from "three/src/math/MathUtils.js";
+import { circleIntersection } from "../geometry";
 
 export class InverseKinematicsError extends Error {}
 
 export function legInverseKinematics(index: number, endEffector: Vector3): LegPose {
-  // https://youtu.be/O_2swSMecB4?si=exaKz8yd3smq_D44&t=493
-  // const hipAbductionAngle = -Math.atan2(endEffector.z - hipAbductionAnchors[index].z, endEffector.y - hipAbductionAnchors[index].y);
+  // TODO: Remove
+  if (index > 0) return LegPose.zero();
 
-  // const shoulderAnchor = shoulderAnchors[index];
-  // const shoulderAnklePosition = new Vector3().copy(endEffector).sub(shoulderAnchor);
-  // const shoulderAngle = solveShoulderAngle(shoulderAnklePosition);
-  // const [leftHipAngle, rightHipAngle] = solveHipAngles(shoulderAnklePosition);
+  const legFrame = legFrames[index];
+  const hipAbductionAngle = -degToRad(90) - Math.atan2(endEffector.y, endEffector.z - legFrame.offset.z);
 
-  // return new LegPose(shoulderAngleFromRad(shoulderAngle), hipAngleFromRad(leftHipAngle), hipAngleFromRad(rightHipAngle));
-  return new LegPose(0, 0, 0);
+  const hipAbductionFrame = hipAbductionFrames[index];
+
+  const hipFlexionOrigin = new Vector2(legFrame.offset.x + hipAbductionFrame.offset.x, legFrame.offset.y + hipAbductionFrame.offset.y);
+
+  const hipFlexionFrame = hipFlexionFrames[index];
+  const kneeFlexionFrame = kneeFlexionFrames[index];
+  const hipFlexionLength = hipFlexionFrame.offset.length();
+  const kneeFlexionLength = kneeFlexionFrame.offset.length();
+
+  // Adjusted for rounding error
+  const projectedEndEffector = new Vector2(endEffector.x, endEffector.y / Math.cos(hipAbductionAngle) + 0.000000000000001);
+  const kneeFlexionOrigin = circleIntersection(hipFlexionOrigin, hipFlexionLength, projectedEndEffector, kneeFlexionLength);
+
+  const hipFlexionAngle = Math.atan2(hipFlexionOrigin.x - kneeFlexionOrigin.x, hipFlexionOrigin.y - kneeFlexionOrigin.y);
+  const kneeFlexionAngle = -(-Math.atan2(kneeFlexionOrigin.x - endEffector.x, kneeFlexionOrigin.y - endEffector.y) + hipFlexionAngle);
+
+  return new LegPose(
+    hipAbductionPercentageFromAngle(hipAbductionAngle),
+    hipFlexionPercentageFromAngle(hipFlexionAngle),
+    kneeFlexionPercentageFromAngle(kneeFlexionAngle)
+  );
 }
 
 export function inverseKinematics(endEffectors: Vector3[]): Maybe<Pose> {

@@ -1,19 +1,24 @@
-import { degToRad } from "three/src/math/MathUtils.js";
 import { LegPose } from "../poses/leg-pose";
 import { Pose } from "../poses/pose2";
-import { hipAbductionMotorMaxSpeed, hipFlexionMotorMaxSpeed, kneeMotorMaxSpeed } from "./config2";
-import { hipAbductionAngleFromPercentage, hipFlexionAngleFromPercentage, kneeFlexionAngleFromPercentage } from "./utils2";
+import {
+  hipAbductionRange,
+  hipFlexionRange,
+  kneeFlexionRange,
+  hipAbductionMotorMaxSpeed,
+  hipFlexionMotorMaxSpeed,
+  kneeMotorMaxSpeed,
+} from "./config2";
 
 export function solveTransitionDuration(startPose: Pose, endPose: Pose): number {
   const maxHipAbductionDelta = maxDelta(startPose, endPose, hipAbductionDelta);
   const maxHipFlexionDelta = maxDelta(startPose, endPose, hipFlexionDelta);
   const maxKneeFlexionDelta = maxDelta(startPose, endPose, kneeFlexionDelta);
 
-  const minHipAbductionDuration = hipAbductionAngleFromPercentage(maxHipAbductionDelta) / degToRad(hipAbductionMotorMaxSpeed);
-  const minHipFlexionDuration = hipFlexionAngleFromPercentage(maxHipFlexionDelta) / degToRad(hipFlexionMotorMaxSpeed);
-  const minKneeFlexionDuration = kneeFlexionAngleFromPercentage(maxKneeFlexionDelta) / degToRad(kneeMotorMaxSpeed);
+  const hipAbductionDuration = (hipAbductionRange * (maxHipAbductionDelta / 200)) / hipAbductionMotorMaxSpeed;
+  const hipFlexionDuration = (hipFlexionRange * (maxHipFlexionDelta / 200)) / hipFlexionMotorMaxSpeed;
+  const kneeFlexionDuration = (kneeFlexionRange * (maxKneeFlexionDelta / 200)) / kneeMotorMaxSpeed;
 
-  return 1000 * Math.max(minHipAbductionDuration, minHipFlexionDuration, minKneeFlexionDuration);
+  return 1000 * Math.max(hipAbductionDuration, hipFlexionDuration, kneeFlexionDuration);
 }
 
 function maxDelta(startPose: Pose, endPose: Pose, deltaFn: (legPose1: LegPose, legPose2: LegPose) => number): number {

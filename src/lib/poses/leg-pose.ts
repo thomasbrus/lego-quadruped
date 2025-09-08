@@ -53,19 +53,19 @@ export class LegPose {
   }
 
   static left() {
-    return LegPose.center().withHipAbductionAngle(100);
+    return new LegPose(100, 100, 0);
   }
 
   static right() {
-    return LegPose.center().withHipAbductionAngle(-100);
+    return new LegPose(-100, 100, 0);
   }
 
-  static forward() {
-    return new LegPose(0, 0, 50);
+  static forward(index: number): LegPose {
+    return index < 2 ? new LegPose(0, 100, 50) : LegPose.backward(index % 2);
   }
 
-  static backward() {
-    return new LegPose(0, -50, 50);
+  static backward(index: number): LegPose {
+    return index < 2 ? new LegPose(0, 0, 50) : LegPose.forward(index % 2);
   }
 
   static fallLeft(index: number) {

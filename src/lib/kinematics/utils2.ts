@@ -37,6 +37,22 @@ function angleFromPercentage(percentage: number, range: number): number {
   return (degToRad(range / 2) * percentage) / 100;
 }
 
+export function hipAbductionPercentageFromAngle(angle: number): number {
+  return percentageFromAngle(-angle, hipAbductionRange);
+}
+
+export function hipFlexionPercentageFromAngle(angle: number): number {
+  return percentageFromAngle(angle, hipFlexionRange) + 100;
+}
+
+export function kneeFlexionPercentageFromAngle(angle: number): number {
+  return percentageFromAngle(angle, kneeFlexionRange);
+}
+
+function percentageFromAngle(angle: number, range: number): number {
+  return (radToDeg(angle) * 100) / (range / 2);
+}
+
 function eulerLerp(startRotation: Euler, targetRotation: Euler, progress: number): Euler {
   const x = startRotation.x + (targetRotation.x - startRotation.x) * progress;
   const y = startRotation.y + (targetRotation.y - startRotation.y) * progress;

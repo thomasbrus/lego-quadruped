@@ -23,6 +23,6 @@ export function circleIntersection(center1: Vector2, radius1: number, center2: V
 
   const centerIntersection = new Vector2().copy(center1).add(direction.clone().multiplyScalar(a));
 
-  // We want the bottom intersection, so we subtract the perpendicular vector
-  return new Vector2().copy(centerIntersection).sub(perpendicular.clone().multiplyScalar(h));
+  // We want the top intersection, so we add the perpendicular vector
+  return new Vector2().copy(centerIntersection).add(perpendicular.clone().multiplyScalar(h));
 }
