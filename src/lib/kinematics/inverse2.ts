@@ -17,8 +17,6 @@ export function legInverseKinematics(index: number, endEffector: Vector3): LegPo
     return legInverseKinematics(1, new Vector3(-endEffector.x, endEffector.y, endEffector.z));
   }
 
-  if (index >= 2) return LegPose.zero(); // Not implemented yet
-
   const legFrame = legFrames[index];
   const hipAbductionAngle = -degToRad(90.0) - Math.atan2(endEffector.y, endEffector.z - legFrame.offset.z);
 

@@ -19,7 +19,6 @@ import { Pose } from "@/lib/poses/pose2";
 import { ControlSlider } from "./controls";
 import { Euler, Quaternion } from "three";
 import { groundKinematics, solveBodyRotation, solveBodyTranslation } from "@/lib/kinematics/ground2";
-import { leanLeftPose, leanRightPose, lookLeftPose, lookRightPose, tiltDownPose, tiltUpPose } from "@/lib/kinematics/poses2";
 import { mapLinear } from "three/src/math/MathUtils.js";
 import {
   maxRotationX,
@@ -34,35 +33,51 @@ import {
   minTranslationX,
   minTranslationY,
   minTranslationZ,
-} from "@/lib/kinematics/workspace2";
+} from "@/lib/kinematics/workspace";
+import {
+  backwardPose,
+  centerPose,
+  downPose,
+  fallBackwardPose,
+  fallForwardPose,
+  fallLeftPose,
+  fallRightPose,
+  forwardPose,
+  leftPose,
+  rightPose,
+  turnLeftPose,
+  turnRightPose,
+  upPose,
+  zeroPose,
+} from "@/lib/poses/presets";
 
 type Preset = {
   name: string;
-  pose: Pose;
+  pose: () => Pose;
   color?: ButtonProps["color"];
 };
 
 const presets: Preset[] = [
-  { name: "Up", pose: Pose.up() },
-  { name: "Down", pose: Pose.down() },
-  { name: "Center", pose: Pose.center() },
-  { name: "Zero", pose: Pose.zero() },
-  // { name: "Tilt up", pose: tiltUpPose() },
-  // { name: "Tilt down", pose: tiltDownPose() },
-  // { name: "Lean left", pose: leanLeftPose() },
-  // { name: "Lean right", pose: leanRightPose() },
-  { name: "Left", pose: Pose.left() },
-  { name: "Right", pose: Pose.right() },
-  { name: "Forward", pose: Pose.forward(), color: "warning" },
-  { name: "Backward", pose: Pose.backward(), color: "warning" },
-  { name: "Fall left", pose: Pose.fallLeft(), color: "warning" },
-  { name: "Fall right", pose: Pose.fallRight(), color: "warning" },
-  { name: "Fall forward", pose: Pose.fallForward(), color: "warning" },
-  { name: "Fall backward", pose: Pose.fallBackward(), color: "warning" },
-  // { name: "Look left", pose: lookLeftPose() },
-  // { name: "Look right", pose: lookRightPose() },
-  { name: "Turn left", pose: Pose.turnLeft(), color: "danger" },
-  { name: "Turn right", pose: Pose.turnRight(), color: "danger" },
+  { name: "Up", pose: upPose },
+  { name: "Down", pose: downPose },
+  { name: "Center", pose: centerPose },
+  { name: "Zero", pose: zeroPose },
+  // { name: "Tilt up", pose: tiltUpPose },
+  // { name: "Tilt down", pose: tiltDownPose },
+  // { name: "Lean left", pose: leanLeftPose },
+  // { name: "Lean right", pose: leanRightPose },
+  { name: "Left", pose: leftPose },
+  { name: "Right", pose: rightPose },
+  { name: "Forward", pose: forwardPose, color: "warning" },
+  { name: "Backward", pose: backwardPose, color: "warning" },
+  { name: "Fall left", pose: fallLeftPose, color: "warning" },
+  { name: "Fall right", pose: fallRightPose, color: "warning" },
+  { name: "Fall forward", pose: fallForwardPose, color: "warning" },
+  { name: "Fall backward", pose: fallBackwardPose, color: "warning" },
+  // { name: "Look left", pose: lookLeftPose },
+  // { name: "Look right", pose: lookRightPose },
+  { name: "Turn left", pose: turnLeftPose, color: "danger" },
+  { name: "Turn right", pose: turnRightPose, color: "danger" },
 ];
 
 function sliderEndContent(Icon1: React.ComponentType<{ className?: string }>, Icon2: React.ComponentType<{ className?: string }>) {
@@ -192,7 +207,7 @@ export function PoseControlPanel() {
     <Panel
       title="Pose control"
       actions={
-        <Button variant="faded" size="sm" onPress={() => setTargetPose(Pose.center())}>
+        <Button variant="faded" size="sm" onPress={() => setTargetPose(centerPose())}>
           Reset
         </Button>
       }
@@ -201,7 +216,7 @@ export function PoseControlPanel() {
         <Tab key="presets" title="Presets">
           <div className="grid grid-cols-4 gap-3">
             {presets.map((preset) => (
-              <Button key={preset.name} variant="faded" color={preset.color} size="sm" onPress={() => setTargetPose(preset.pose)}>
+              <Button key={preset.name} variant="faded" color={preset.color} size="sm" onPress={() => setTargetPose(preset.pose())}>
                 {preset.name}
               </Button>
             ))}

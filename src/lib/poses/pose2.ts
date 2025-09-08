@@ -13,6 +13,10 @@ export class Pose {
     return this.legPoses[2].angles.concat(this.legPoses[3].angles);
   }
 
+  map(fn: (legPose: LegPose, index: number) => LegPose): Pose {
+    return new Pose(this.legPoses.map(fn));
+  }
+
   withFrontLegAngles(frontLegAngles: number[]): Pose {
     return new Pose([
       new LegPose(frontLegAngles[0], frontLegAngles[1], frontLegAngles[2]),
@@ -35,63 +39,13 @@ export class Pose {
     return new Pose(this.legPoses.map((legPose, index) => legPose.lerp(otherPose.legPoses[index], alpha)));
   }
 
-  static fromLegPose(legPose: (index: number) => LegPose): Pose {
-    return new Pose([0, 1, 2, 3].map(legPose));
-  }
-
-  static up() {
-    return Pose.fromLegPose(LegPose.up);
-  }
-
-  static down() {
-    return Pose.fromLegPose(LegPose.down);
-  }
-
-  static center() {
-    return Pose.fromLegPose(LegPose.center);
-  }
-
-  static zero() {
-    return Pose.fromLegPose(LegPose.zero);
-  }
-
-  static left() {
-    return Pose.fromLegPose(LegPose.left);
-  }
-
-  static right() {
-    return Pose.fromLegPose(LegPose.right);
-  }
-
-  static forward() {
-    return Pose.fromLegPose(LegPose.forward);
-  }
-
-  static backward() {
-    return Pose.fromLegPose(LegPose.backward);
-  }
-
-  static fallLeft() {
-    return Pose.fromLegPose(LegPose.fallLeft);
-  }
-
-  static fallRight() {
-    return Pose.fromLegPose(LegPose.fallRight);
-  }
-
-  static fallForward() {
-    return Pose.fromLegPose(LegPose.fallForward);
-  }
-
-  static fallBackward() {
-    return Pose.fromLegPose(LegPose.fallBackward);
-  }
-
-  static turnLeft() {
-    return Pose.fromLegPose(LegPose.turnLeft);
-  }
-
-  static turnRight() {
-    return Pose.fromLegPose(LegPose.turnRight);
+  static fromLegPose(legPose: LegPose | ((index: number) => LegPose)): Pose {
+    if (legPose instanceof LegPose) {
+      return new Pose([legPose, legPose, legPose, legPose]);
+    } else if (typeof legPose === "function") {
+      return new Pose([0, 1, 2, 3].map(legPose));
+    } else {
+      throw new Error("Invalid legPose argument");
+    }
   }
 }

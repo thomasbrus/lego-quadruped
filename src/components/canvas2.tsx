@@ -28,7 +28,7 @@ export function CanvasPanel({ className }: { className?: string }) {
 
             <Grid
               cellColor="white"
-              cellSize={17}
+              cellSize={13 / 3}
               sectionSize={13}
               sectionColor="black"
               infiniteGrid

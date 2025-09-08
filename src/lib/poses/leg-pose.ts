@@ -1,9 +1,5 @@
 import { lerp } from "three/src/math/MathUtils.js";
-import { legForwardKinematics } from "../kinematics/forward2";
-import { legInverseKinematics } from "../kinematics/inverse2";
 import { assertBetween } from "../kinematics/utils";
-import { hipFlexionFrames, kneeFlexionFrames } from "../kinematics/config2";
-import { hipAbductionAngleFromPercentage } from "../kinematics/utils2";
 
 export class LegPose {
   constructor(
@@ -33,91 +29,5 @@ export class LegPose {
       lerp(this.hipFlexionAngle, otherLegPose.hipFlexionAngle, alpha),
       lerp(this.kneeFlexionAngle, otherLegPose.kneeFlexionAngle, alpha)
     );
-  }
-
-  static zero() {
-    return new LegPose(0, 0, 0);
-  }
-
-  static center() {
-    const upPosition = legForwardKinematics(0, LegPose.up());
-    const downPosition = legForwardKinematics(0, LegPose.down());
-    const centerPosition = upPosition.add(downPosition).multiplyScalar(0.5);
-    return legInverseKinematics(0, centerPosition);
-  }
-
-  static up() {
-    return new LegPose(0, 100, 0);
-  }
-
-  static down() {
-    const height = Math.hypot(hipFlexionFrames[0].offset.length(), kneeFlexionFrames[0].offset.length());
-    const position = legForwardKinematics(0, LegPose.up()).clone().setY(-height);
-    return legInverseKinematics(0, position);
-  }
-
-  static left() {
-    const centerPose = LegPose.center();
-    const centerPosition = legForwardKinematics(0, centerPose);
-    const adjustedY = centerPosition.y / Math.cos(hipAbductionAngleFromPercentage(100));
-    const adjustedPosition = centerPosition.clone().setY(adjustedY);
-    return legInverseKinematics(0, adjustedPosition).withHipAbductionAngle(100);
-  }
-
-  static right() {
-    return LegPose.left().withHipAbductionAngle(-100);
-  }
-
-  static forward(index: number): LegPose {
-    const centerPose = LegPose.center();
-    const centerPosition = legForwardKinematics(0, centerPose);
-
-    const hipFlexionLength = hipFlexionFrames[index].offset.length();
-    const kneeFlexionLength = kneeFlexionFrames[index].offset.length();
-    const height = centerPosition.y + hipFlexionLength;
-
-    const xOffset = Math.sqrt(kneeFlexionLength * kneeFlexionLength - height * height);
-
-    const forwardPosition = centerPosition.clone().setX(centerPosition.x - xOffset);
-    const backwardPosition = centerPosition.clone().setX(centerPosition.x + xOffset);
-
-    return legInverseKinematics(0, index < 2 ? forwardPosition : backwardPosition);
-  }
-
-  static backward(index: number): LegPose {
-    const forwardIndices = [2, 3, 0, 1];
-    return LegPose.forward(forwardIndices[index]);
-  }
-
-  static fallLeft() {
-    return new LegPose(100, 100, 0);
-  }
-
-  static fallRight() {
-    return new LegPose(-100, 100, 0);
-  }
-
-  static fallForward(index: number): LegPose {
-    return index < 2 ? new LegPose(0, 100, 75) : LegPose.fallBackward(index % 2);
-  }
-
-  static fallBackward(index: number): LegPose {
-    return index < 2 ? new LegPose(0, 0, 0) : LegPose.fallForward(index % 2);
-  }
-
-  static turnLeft(index: number) {
-    if (index === 0) {
-      return LegPose.fallLeft();
-    } else if (index === 1) {
-      return LegPose.fallForward(1);
-    } else if (index === 2) {
-      return LegPose.fallBackward(2);
-    } else {
-      return LegPose.fallRight();
-    }
-  }
-
-  static turnRight(index: number) {
-    return LegPose.turnLeft((index + 2) % 4);
   }
 }

@@ -1,10 +1,11 @@
 import { Pose } from "@/lib/poses/pose2";
 import { LegPose } from "@/lib/poses/leg-pose";
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
-import { endEffectorsCenter, forwardKinematics, legForwardKinematics } from "./forward2";
+import { endEffectorsCenter, forwardKinematics } from "./forward2";
 import { getPosition, OutOfRangeError } from "./utils";
 import { just, Maybe, none } from "@sweet-monads/maybe";
 import { InverseKinematicsError, legInverseKinematics } from "./inverse2";
+import { centerPose } from "../poses/presets";
 
 export function solveBodyRotation(pose: Pose): Euler {
   const points = forwardKinematics(pose);
@@ -52,14 +53,14 @@ export function solveBodyTranslation(pose: Pose): Vector3 {
     return endEffectorsCenter(rotatedPoints).sub(endEffectorsCenter(points));
   } else {
     // TODO: Return Maybe and solve more elegantly
-    return endEffectorsCenter(forwardKinematics(Pose.center())).sub(endEffectorsCenter(points));
+    return endEffectorsCenter(forwardKinematics(centerPose())).sub(endEffectorsCenter(points));
   }
 }
 
 function legGroundKinematics(index: number, bodyQuaternion: Quaternion, bodyTranslation: Vector3): LegPose {
   const bodyTranslationMatrix = new Matrix4().makeTranslation(-bodyTranslation.x, -bodyTranslation.y, -bodyTranslation.z);
   const bodyQuaternionMatrix = new Matrix4().makeRotationFromQuaternion(bodyQuaternion);
-  const endEffector = legForwardKinematics(index, LegPose.center());
+  const endEffector = forwardKinematics(centerPose())[index];
   const endEffectorMatrix = new Matrix4().makeTranslation(endEffector.x, endEffector.y, endEffector.z);
   const transformationMatrix = bodyTranslationMatrix.multiply(bodyQuaternionMatrix).multiply(endEffectorMatrix);
 
