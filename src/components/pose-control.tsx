@@ -13,7 +13,7 @@ import {
   ArrowTurnRightDownIcon,
 } from "@heroicons/react/16/solid";
 import { Button, ButtonProps, Tab, Tabs } from "@heroui/react";
-import { Panel } from "./dashboard";
+import { Panel } from "./panel";
 import { useStore } from "@/store";
 import { Pose } from "@/lib/poses/pose";
 import { ControlSlider } from "./controls";

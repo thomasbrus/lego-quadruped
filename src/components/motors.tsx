@@ -1,5 +1,5 @@
 import { Button, Tab, Table, TableBody, TableCell, TableColumn, TableHeader, TableRow, Tabs } from "@heroui/react";
-import { Panel } from "./dashboard";
+import { Panel } from "./panel";
 import { useStore } from "@/store";
 import { ControlSlider } from "./controls";
 import { Pose } from "@/lib/poses/pose";

@@ -1,6 +1,6 @@
 import { Battery0Icon, Battery50Icon, Battery100Icon } from "@heroicons/react/16/solid";
 import { Button, Chip, Table, TableBody, TableCell, TableColumn, TableHeader, TableRow } from "@heroui/react";
-import { Panel } from "./dashboard";
+import { Panel } from "./panel";
 
 export function HubsPanel() {
   const items = [

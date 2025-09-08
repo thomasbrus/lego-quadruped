@@ -1,5 +1,5 @@
 import { Select, SelectItem } from "@heroui/react";
-import { Panel } from "./dashboard";
+import { Panel } from "./panel";
 import { useStore } from "@/store";
 
 export function SettingsPanel() {

@@ -1,5 +1,5 @@
 import { Chip, Tab, Table, TableBody, TableCell, TableColumn, TableHeader, TableRow, Tabs } from "@heroui/react";
-import { Panel } from "./dashboard";
+import { Panel } from "./panel";
 type Message = { direction: "incoming" | "outgoing"; content: string; timestamp: Date };
 
 export function MessagesTable({ messages }: { messages: Message[] }) {

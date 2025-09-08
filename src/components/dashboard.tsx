@@ -1,4 +1,4 @@
-import { Card, CardBody, CardHeader, Divider, Spacer } from "@heroui/react";
+import { Divider, Spacer } from "@heroui/react";
 import clsx from "clsx";
 import { HubsPanel } from "./hubs";
 import { MessagesPanel } from "./messages";
@@ -32,17 +32,4 @@ export function Dashboard() {
 
 function Column({ children, className }: { className?: string; children: React.ReactNode }) {
   return <main className={clsx("px-px bg-neutral-900 overflow-auto w-full", className)}>{children}</main>;
-}
-
-export function Panel({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) {
-  return (
-    <Card radius="none" shadow="none">
-      <CardHeader className="flex gap-3 justify-between">
-        <h1 className="text-lg tracking-tight font-semibold">{title}</h1>
-        {actions && <div className="flex gap-2 -my-1">{actions}</div>}
-      </CardHeader>
-      <Divider />
-      <CardBody>{children}</CardBody>
-    </Card>
-  );
 }
