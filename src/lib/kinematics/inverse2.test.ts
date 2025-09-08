@@ -58,48 +58,48 @@ describe("inverseKinematics", () => {
     const [legPose] = inverseKinematics(positions).unwrap().legPoses;
     expect(legPose.hipAbductionAngle).toBeCloseTo(0);
     expect(legPose.hipFlexionAngle).toBeCloseTo(100);
-    expect(legPose.kneeFlexionAngle).toBeCloseTo(50);
+    expect(legPose.kneeFlexionAngle).toBeCloseTo(48.19);
   });
 
   test("handles backward pose", () => {
     const positions = forwardKinematics(Pose.backward());
     const [legPose] = inverseKinematics(positions).unwrap().legPoses;
     expect(legPose.hipAbductionAngle).toBeCloseTo(0);
-    expect(legPose.hipFlexionAngle).toBeCloseTo(0);
-    expect(legPose.kneeFlexionAngle).toBeCloseTo(50);
+    expect(legPose.hipFlexionAngle).toBeCloseTo(-3.14);
+    expect(legPose.kneeFlexionAngle).toBeCloseTo(48.19);
   });
 
-  // test("handles fall left pose", () => {
-  //   const positions = forwardKinematics(Pose.fallLeft());
-  //   const [legPose] = inverseKinematics(positions).unwrap().legPoses;
-  //   expect(legPose.hipAbductionAngle).toBeCloseTo(0);
-  //   expect(legPose.hipFlexionAngle).toBeCloseTo(-100);
-  //   expect(legPose.kneeFlexionAngle).toBeCloseTo(-100);
-  // });
+  test("handles fall left pose", () => {
+    const positions = forwardKinematics(Pose.fallLeft());
+    const [legPose] = inverseKinematics(positions).unwrap().legPoses;
+    expect(legPose.hipAbductionAngle).toBeCloseTo(100);
+    expect(legPose.hipFlexionAngle).toBeCloseTo(100);
+    expect(legPose.kneeFlexionAngle).toBeCloseTo(0);
+  });
 
-  // test("handles fall right pose", () => {
-  //   const positions = forwardKinematics(Pose.fallRight());
-  //   const [legPose] = inverseKinematics(positions).unwrap().legPoses;
-  //   expect(legPose.hipAbductionAngle).toBeCloseTo(0);
-  //   expect(legPose.hipFlexionAngle).toBeCloseTo(100);
-  //   expect(legPose.kneeFlexionAngle).toBeCloseTo(100);
-  // });
+  test("handles fall right pose", () => {
+    const positions = forwardKinematics(Pose.fallRight());
+    const [legPose] = inverseKinematics(positions).unwrap().legPoses;
+    expect(legPose.hipAbductionAngle).toBeCloseTo(-100);
+    expect(legPose.hipFlexionAngle).toBeCloseTo(100);
+    expect(legPose.kneeFlexionAngle).toBeCloseTo(0);
+  });
 
-  // test("handles fall forward pose", () => {
-  //   const positions = forwardKinematics(Pose.fallForward());
-  //   const [legPose] = inverseKinematics(positions).unwrap().legPoses;
-  //   expect(legPose.hipAbductionAngle).toBeCloseTo(0);
-  //   expect(legPose.hipFlexionAngle).toBeCloseTo(-100);
-  //   expect(legPose.kneeFlexionAngle).toBeCloseTo(-100);
-  // });
+  test("handles fall forward pose", () => {
+    const positions = forwardKinematics(Pose.fallForward());
+    const [legPose] = inverseKinematics(positions).unwrap().legPoses;
+    expect(legPose.hipAbductionAngle).toBeCloseTo(0);
+    expect(legPose.hipFlexionAngle).toBeCloseTo(100);
+    expect(legPose.kneeFlexionAngle).toBeCloseTo(75);
+  });
 
-  // test("handles fall backward pose", () => {
-  //   const positions = forwardKinematics(Pose.fallBackward());
-  //   const [legPose] = inverseKinematics(positions).unwrap().legPoses;
-  //   expect(legPose.hipAbductionAngle).toBeCloseTo(0);
-  //   expect(legPose.hipFlexionAngle).toBeCloseTo(100);
-  //   expect(legPose.kneeFlexionAngle).toBeCloseTo(100);
-  // });
+  test("handles fall backward pose", () => {
+    const positions = forwardKinematics(Pose.fallBackward());
+    const [legPose] = inverseKinematics(positions).unwrap().legPoses;
+    expect(legPose.hipAbductionAngle).toBeCloseTo(0);
+    expect(legPose.hipFlexionAngle).toBeCloseTo(0);
+    expect(legPose.kneeFlexionAngle).toBeCloseTo(0);
+  });
 
   test("acts as the inverse of forwardKinematics", () => {
     const legPoses = [new LegPose(15, 25, 75), new LegPose(-5, -25, 80), new LegPose(10, 25, 85), new LegPose(20, -25, 90)];

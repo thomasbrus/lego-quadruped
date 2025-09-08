@@ -69,11 +69,31 @@ export class LegPose {
   }
 
   static forward(index: number): LegPose {
-    return index < 2 ? new LegPose(0, 100, 50) : LegPose.backward(index % 2);
+    const centerPose = LegPose.center();
+    const centerPosition = legForwardKinematics(0, centerPose);
+
+    const hipFlexionLength = hipFlexionFrames[index].offset.length();
+    const kneeFlexionLength = kneeFlexionFrames[index].offset.length();
+    const height = centerPosition.y + hipFlexionLength;
+
+    const xOffset = Math.sqrt(kneeFlexionLength * kneeFlexionLength - height * height);
+
+    const forwardPosition = centerPosition.clone().setX(centerPosition.x - xOffset);
+    const backwardPosition = centerPosition.clone().setX(centerPosition.x + xOffset);
+
+    return legInverseKinematics(0, index < 2 ? forwardPosition : backwardPosition);
   }
 
   static backward(index: number): LegPose {
-    return index < 2 ? new LegPose(0, 0, 50) : LegPose.forward(index % 2);
+    if (index === 0) {
+      return LegPose.forward(2);
+    } else if (index === 1) {
+      return LegPose.forward(3);
+    } else if (index === 2) {
+      return LegPose.forward(0);
+    } else {
+      return LegPose.forward(1);
+    }
   }
 
   static fallLeft() {
@@ -84,12 +104,12 @@ export class LegPose {
     return new LegPose(-100, 100, 0);
   }
 
-  static fallForward(index: number) {
-    return index < 2 ? new LegPose(0, 100, 50) : LegPose.backward(index % 2);
+  static fallForward(index: number): LegPose {
+    return index < 2 ? new LegPose(0, 100, 75) : LegPose.fallBackward(index % 2);
   }
 
-  static fallBackward(index: number) {
-    return index < 2 ? new LegPose(0, 0, 50) : LegPose.forward(index % 2);
+  static fallBackward(index: number): LegPose {
+    return index < 2 ? new LegPose(0, 0, 0) : LegPose.fallForward(index % 2);
   }
 
   static turnLeft(index: number) {

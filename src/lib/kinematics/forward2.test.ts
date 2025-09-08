@@ -15,6 +15,18 @@ describe("forwardKinematics", () => {
     expect(position3.z).toBeCloseTo(-13);
   });
 
+  test("handles center pose", () => {
+    const [position1, _position2, position3, _position4] = forwardKinematics(Pose.center());
+
+    expect(position1.x).toBeCloseTo(17);
+    expect(position1.y).toBeCloseTo(-12.82);
+    expect(position1.z).toBeCloseTo(-13);
+
+    expect(position3.x).toBeCloseTo(-17);
+    expect(position3.y).toBeCloseTo(-12.82);
+    expect(position3.z).toBeCloseTo(-13);
+  });
+
   test("handles up pose", () => {
     const [position] = forwardKinematics(Pose.up());
 
@@ -46,45 +58,45 @@ describe("forwardKinematics", () => {
 
   test("handles forward pose", () => {
     const [position] = forwardKinematics(Pose.forward());
-    expect(position.x).toBeCloseTo(11.34);
-    expect(position.y).toBeCloseTo(-12.66);
+    expect(position.x).toBeCloseTo(11.51);
+    expect(position.y).toBeCloseTo(-12.82);
     expect(position.z).toBeCloseTo(-13);
   });
 
   test("handles backward pose", () => {
     const [position] = forwardKinematics(Pose.backward());
-    expect(position.x).toBeCloseTo(21.95);
-    expect(position.y).toBeCloseTo(-12.95);
+    expect(position.x).toBeCloseTo(22.49);
+    expect(position.y).toBeCloseTo(-12.82);
     expect(position.z).toBeCloseTo(-13);
   });
 
-  // test("handles fall left pose", () => {
-  //   const [position] = forwardKinematics(Pose.fallLeft());
-  //   expect(position.x).toBeCloseTo(zeroPosition.x);
-  //   expect(position.y).toBeGreaterThan(zeroPosition.y);
-  //   expect(position.z).toBeCloseTo(zeroPosition.z);
-  // });
+  test("handles fall left pose", () => {
+    const [position] = forwardKinematics(Pose.fallLeft());
+    expect(position.x).toBeCloseTo(17);
+    expect(position.y).toBeCloseTo(-13.86);
+    expect(position.z).toBeCloseTo(-7.26);
+  });
 
-  // test("handles fall right pose", () => {
-  //   const [position] = forwardKinematics(Pose.fallRight());
-  //   expect(position.x).toBeCloseTo(zeroPosition.x);
-  //   expect(position.y).toBeLessThan(zeroPosition.y);
-  //   expect(position.z).toBeCloseTo(zeroPosition.z);
-  // });
+  test("handles fall right pose", () => {
+    const [position] = forwardKinematics(Pose.fallRight());
+    expect(position.x).toBeCloseTo(17);
+    expect(position.y).toBeCloseTo(-13.86);
+    expect(position.z).toBeCloseTo(-18.74);
+  });
 
-  // test("handles fall forward pose", () => {
-  //   const [position] = forwardKinematics(Pose.fallForward());
-  //   expect(position.x).toBeCloseTo(zeroPosition.x);
-  //   expect(position.y).toBeGreaterThan(zeroPosition.y);
-  //   expect(position.z).toBeCloseTo(zeroPosition.z);
-  // });
+  test("handles fall forward pose", () => {
+    const [position] = forwardKinematics(Pose.fallForward());
+    expect(position.x).toBeCloseTo(9.61);
+    expect(position.y).toBeCloseTo(-10.06);
+    expect(position.z).toBeCloseTo(-13);
+  });
 
-  // test("handles fall backward pose", () => {
-  //   const [position] = forwardKinematics(Pose.fallBackward());
-  //   expect(position.x).toBeCloseTo(zeroPosition.x);
-  //   expect(position.y).toBeLessThan(zeroPosition.y);
-  //   expect(position.z).toBeCloseTo(zeroPosition.z);
-  // });
+  test("handles fall backward pose", () => {
+    const [position] = forwardKinematics(Pose.fallBackward());
+    expect(position.x).toBeCloseTo(27.61);
+    expect(position.y).toBeCloseTo(-10.61);
+    expect(position.z).toBeCloseTo(-13);
+  });
 
   // test("acts as the inverse of inverseKinematics", () => {
   //   const positions = [new Vector3(14, -12, -11), new Vector3(14, -12, 11), new Vector3(-14, -12, -11), new Vector3(-14, -12, 11)];
