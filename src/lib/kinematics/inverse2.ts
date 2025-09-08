@@ -6,7 +6,7 @@ import { OutOfRangeError } from "./utils";
 import { hipAbductionFrames, hipFlexionFrames, kneeFlexionFrames, legFrames } from "./config2";
 import { hipAbductionPercentageFromAngle, hipFlexionPercentageFromAngle, kneeFlexionPercentageFromAngle } from "./utils2";
 import { degToRad } from "three/src/math/MathUtils.js";
-import { circleIntersection } from "../geometry";
+import { circleIntersection, CircleIntersectionError } from "../geometry";
 
 export class InverseKinematicsError extends Error {}
 
@@ -29,16 +29,22 @@ export function legInverseKinematics(index: number, endEffector: Vector3): LegPo
   const kneeFlexionLength = kneeFlexionFrame.offset.length();
 
   const projectedEndEffector = projectEndEffector(endEffector, hipAbductionAngle);
-  const kneeFlexionOrigin = circleIntersection(hipFlexionOrigin, hipFlexionLength, projectedEndEffector, kneeFlexionLength);
 
-  const hipFlexionAngle = Math.atan2(hipFlexionOrigin.x - kneeFlexionOrigin.x, hipFlexionOrigin.y - kneeFlexionOrigin.y);
-  const kneeFlexionAngle = -(-Math.atan2(kneeFlexionOrigin.x - endEffector.x, kneeFlexionOrigin.y - endEffector.y) + hipFlexionAngle);
+  try {
+    const kneeFlexionOrigin = circleIntersection(hipFlexionOrigin, hipFlexionLength, projectedEndEffector, kneeFlexionLength);
 
-  return new LegPose(
-    hipAbductionPercentageFromAngle(hipAbductionAngle),
-    hipFlexionPercentageFromAngle(hipFlexionAngle),
-    kneeFlexionPercentageFromAngle(kneeFlexionAngle)
-  );
+    const hipFlexionAngle = Math.atan2(hipFlexionOrigin.x - kneeFlexionOrigin.x, hipFlexionOrigin.y - kneeFlexionOrigin.y);
+    const kneeFlexionAngle = -(-Math.atan2(kneeFlexionOrigin.x - endEffector.x, kneeFlexionOrigin.y - endEffector.y) + hipFlexionAngle);
+
+    return new LegPose(
+      hipAbductionPercentageFromAngle(hipAbductionAngle),
+      hipFlexionPercentageFromAngle(hipFlexionAngle),
+      kneeFlexionPercentageFromAngle(kneeFlexionAngle)
+    );
+  } catch (e) {
+    if (e instanceof CircleIntersectionError) throw new InverseKinematicsError(`Cannot solve hip angles: ${e.message}`);
+    throw e;
+  }
 }
 
 function projectEndEffector(endEffector: Vector3, hipAbductionAngle: number): Vector2 {

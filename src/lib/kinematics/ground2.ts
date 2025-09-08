@@ -72,6 +72,7 @@ export function groundKinematics(bodyQuaternion: Quaternion, bodyTranslation: Ve
     const legPoses = [0, 1, 2, 3].map((index) => legGroundKinematics(index, bodyQuaternion, bodyTranslation));
     return just(new Pose(legPoses));
   } catch (e) {
+    console.error("Ground kinematics failed:", e);
     if (e instanceof InverseKinematicsError) return none();
     if (e instanceof OutOfRangeError) return none();
     throw e;

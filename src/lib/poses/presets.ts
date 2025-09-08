@@ -1,9 +1,14 @@
-import { hipFlexionFrames, kneeFlexionFrames } from "../kinematics/config2";
+import { radToDeg } from "three/src/math/MathUtils.js";
+import { hipAbductionFrames, hipFlexionFrames, kneeFlexionFrames, legFrames } from "../kinematics/config2";
 import { forwardKinematics } from "../kinematics/forward2";
 import { legInverseKinematics } from "../kinematics/inverse2";
 import { hipAbductionAngleFromPercentage } from "../kinematics/utils2";
+import { bodyRotationPose } from "./body";
 import { LegPose } from "./leg-pose";
 import { Pose } from "./pose2";
+import { Vector2, Vector3 } from "three";
+import { circleIntersection } from "../geometry";
+import { maxRotationX, maxRotationY, maxRotationZ } from "./limits";
 
 export function zeroPose() {
   return Pose.fromLegPose(new LegPose(0, 0, 0));
@@ -85,4 +90,28 @@ export function turnLeftPose() {
 
 export function turnRightPose() {
   return new Pose([fallBackwardPose().legPoses[2], fallRightPose().legPoses[3], fallLeftPose().legPoses[0], fallForwardPose().legPoses[1]]);
+}
+
+export function tiltUpPose() {
+  return bodyRotationPose(0, 0, maxRotationZ()).unwrap();
+}
+
+export function tiltDownPose() {
+  return bodyRotationPose(0, 0, -maxRotationZ()).unwrap();
+}
+
+export function leanLeftPose() {
+  return bodyRotationPose(maxRotationX(), 0, 0).unwrap();
+}
+
+export function leanRightPose() {
+  return bodyRotationPose(-maxRotationX(), 0, 0).unwrap();
+}
+
+export function lookLeftPose(): Pose {
+  return bodyRotationPose(0, maxRotationY(), 0).unwrap();
+}
+
+export function lookRightPose(): Pose {
+  return bodyRotationPose(0, -maxRotationY(), 0).unwrap();
 }
