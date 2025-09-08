@@ -61,8 +61,8 @@ const presets: Preset[] = [
   { name: "Fall backward", pose: Pose.fallBackward(), color: "warning" },
   // { name: "Look left", pose: lookLeftPose() },
   // { name: "Look right", pose: lookRightPose() },
-  // { name: "Turn left", pose: Pose.turnLeft(), color: "danger" },
-  // { name: "Turn right", pose: Pose.turnRight(), color: "danger" },
+  { name: "Turn left", pose: Pose.turnLeft(), color: "danger" },
+  { name: "Turn right", pose: Pose.turnRight(), color: "danger" },
 ];
 
 function sliderEndContent(Icon1: React.ComponentType<{ className?: string }>, Icon2: React.ComponentType<{ className?: string }>) {

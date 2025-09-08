@@ -101,6 +101,22 @@ describe("inverseKinematics", () => {
     expect(legPose.kneeFlexionAngle).toBeCloseTo(0);
   });
 
+  test("handles turn left pose", () => {
+    const positions = forwardKinematics(Pose.turnLeft());
+    const [legPose] = inverseKinematics(positions).unwrap().legPoses;
+    expect(legPose.hipAbductionAngle).toBeCloseTo(100);
+    expect(legPose.hipFlexionAngle).toBeCloseTo(100);
+    expect(legPose.kneeFlexionAngle).toBeCloseTo(0);
+  });
+
+  test("handles turn right pose", () => {
+    const positions = forwardKinematics(Pose.turnRight());
+    const [legPose] = inverseKinematics(positions).unwrap().legPoses;
+    expect(legPose.hipAbductionAngle).toBeCloseTo(0);
+    expect(legPose.hipFlexionAngle).toBeCloseTo(100);
+    expect(legPose.kneeFlexionAngle).toBeCloseTo(75);
+  });
+
   test("acts as the inverse of forwardKinematics", () => {
     const legPoses = [new LegPose(15, 25, 75), new LegPose(-5, -25, 80), new LegPose(10, 25, 85), new LegPose(20, -25, 90)];
 

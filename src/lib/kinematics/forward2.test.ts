@@ -98,6 +98,20 @@ describe("forwardKinematics", () => {
     expect(position.z).toBeCloseTo(-13);
   });
 
+  test("handles turn left pose", () => {
+    const [position] = forwardKinematics(Pose.turnLeft());
+    expect(position.x).toBeCloseTo(17);
+    expect(position.y).toBeCloseTo(-13.86);
+    expect(position.z).toBeCloseTo(-7.26);
+  });
+
+  test("handles turn right pose", () => {
+    const [position] = forwardKinematics(Pose.turnRight());
+    expect(position.x).toBeCloseTo(9.61);
+    expect(position.y).toBeCloseTo(-10.06);
+    expect(position.z).toBeCloseTo(-13);
+  });
+
   // test("acts as the inverse of inverseKinematics", () => {
   //   const positions = [new Vector3(14, -12, -11), new Vector3(14, -12, 11), new Vector3(-14, -12, -11), new Vector3(-14, -12, 11)];
   //   const pose = inverseKinematics(positions).unwrap();

@@ -85,15 +85,8 @@ export class LegPose {
   }
 
   static backward(index: number): LegPose {
-    if (index === 0) {
-      return LegPose.forward(2);
-    } else if (index === 1) {
-      return LegPose.forward(3);
-    } else if (index === 2) {
-      return LegPose.forward(0);
-    } else {
-      return LegPose.forward(1);
-    }
+    const forwardIndices = [2, 3, 0, 1];
+    return LegPose.forward(forwardIndices[index]);
   }
 
   static fallLeft() {
@@ -113,18 +106,18 @@ export class LegPose {
   }
 
   static turnLeft(index: number) {
-    const hipAbductionAngle = [-100, 100][index % 2];
-    const hipFlexionAngle = [100, -100][Math.floor(index / 2)];
-    const kneeFlexionAngle = [-100, 100][Math.floor(index / 2)];
-
-    return new LegPose(hipAbductionAngle, hipFlexionAngle, kneeFlexionAngle);
+    if (index === 0) {
+      return LegPose.fallLeft();
+    } else if (index === 1) {
+      return LegPose.fallForward(1);
+    } else if (index === 2) {
+      return LegPose.fallBackward(2);
+    } else {
+      return LegPose.fallRight();
+    }
   }
 
   static turnRight(index: number) {
-    const hipAbductionAngle = [100, -100][index % 2];
-    const hipFlexionAngle = [-100, 100][Math.floor(index / 2)];
-    const kneeFlexionAngle = [100, -100][Math.floor(index / 2)];
-
-    return new LegPose(hipAbductionAngle, hipFlexionAngle, kneeFlexionAngle);
+    return LegPose.turnLeft((index + 2) % 4);
   }
 }
