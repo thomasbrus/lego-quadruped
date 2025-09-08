@@ -14,18 +14,9 @@ export function CanvasPanel({ className }: { className?: string }) {
 
   return (
     <div className={clsx("overflow-hidden", className)}>
-      <Canvas camera={{ position: [40, 30, 30] }}>
+      <Canvas camera={{ position: [20, 25, 40] }}>
         <Suspense>
-          <Stage
-            adjustCamera={false}
-            center={{ disable: true }}
-            intensity={2}
-            environment="sunset"
-            shadows={{
-              type: "contact",
-              offset: -7,
-            }}
-          >
+          <Stage adjustCamera={false} center={{ disable: true }} intensity={2} environment="sunset">
             <Robot>
               <Line
                 points={[endEffectors[0], endEffectors[1], endEffectors[3], endEffectors[2], endEffectors[0]]}
@@ -37,8 +28,8 @@ export function CanvasPanel({ className }: { className?: string }) {
 
             <Grid
               cellColor="white"
-              cellSize={26 / 8}
-              sectionSize={26 / 2}
+              cellSize={17}
+              sectionSize={13}
               sectionColor="black"
               infiniteGrid
               fadeStrength={2}

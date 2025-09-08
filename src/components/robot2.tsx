@@ -5,7 +5,7 @@ import { Joint } from "./joint";
 import { Link } from "./link";
 import { solveBodyRotation } from "@/lib/kinematics/ground2";
 import { endEffectorsCenter, forwardKinematics } from "@/lib/kinematics/forward2";
-import { hipAbductionFrames, hipFlexionFrames, legFrames } from "@/lib/kinematics/config2";
+import { hipAbductionFrames, hipFlexionFrames, kneeFlexionFrames, legFrames } from "@/lib/kinematics/config2";
 import { hipAbductionAngleFromPercentage, hipFlexionAngleFromPercentage, kneeFlexionAngleFromPercentage } from "@/lib/kinematics/utils2";
 
 function Body() {
@@ -80,7 +80,7 @@ function HipFlexion({ index, children }: { index: number; children?: React.React
 }
 
 function KneeFlexion({ index, children }: { index: number; children?: React.ReactNode }) {
-  const kneeFlexionFrame = hipFlexionFrames[index];
+  const kneeFlexionFrame = kneeFlexionFrames[index];
   const legPose = useStore((state) => state.pose.legPoses[index]);
   const angle = kneeFlexionAngleFromPercentage(legPose.kneeFlexionAngle);
 

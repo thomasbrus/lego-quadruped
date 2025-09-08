@@ -11,14 +11,18 @@ import { circleIntersection } from "../geometry";
 export class InverseKinematicsError extends Error {}
 
 export function legInverseKinematics(index: number, endEffector: Vector3): LegPose {
-  // TODO: Remove
-  if (index > 0) return LegPose.zero();
+  if (index == 2) {
+    return legInverseKinematics(0, new Vector3(-endEffector.x, endEffector.y, endEffector.z));
+  } else if (index == 3) {
+    return legInverseKinematics(1, new Vector3(-endEffector.x, endEffector.y, endEffector.z));
+  }
+
+  if (index >= 2) return LegPose.zero(); // Not implemented yet
 
   const legFrame = legFrames[index];
-  const hipAbductionAngle = -degToRad(90) - Math.atan2(endEffector.y, endEffector.z - legFrame.offset.z);
+  const hipAbductionAngle = -degToRad(90.0) - Math.atan2(endEffector.y, endEffector.z - legFrame.offset.z);
 
   const hipAbductionFrame = hipAbductionFrames[index];
-
   const hipFlexionOrigin = new Vector2(legFrame.offset.x + hipAbductionFrame.offset.x, legFrame.offset.y + hipAbductionFrame.offset.y);
 
   const hipFlexionFrame = hipFlexionFrames[index];
@@ -26,8 +30,7 @@ export function legInverseKinematics(index: number, endEffector: Vector3): LegPo
   const hipFlexionLength = hipFlexionFrame.offset.length();
   const kneeFlexionLength = kneeFlexionFrame.offset.length();
 
-  // Adjusted for rounding error
-  const projectedEndEffector = new Vector2(endEffector.x, endEffector.y / Math.cos(hipAbductionAngle) + 0.000000000000001);
+  const projectedEndEffector = projectEndEffector(endEffector, hipAbductionAngle);
   const kneeFlexionOrigin = circleIntersection(hipFlexionOrigin, hipFlexionLength, projectedEndEffector, kneeFlexionLength);
 
   const hipFlexionAngle = Math.atan2(hipFlexionOrigin.x - kneeFlexionOrigin.x, hipFlexionOrigin.y - kneeFlexionOrigin.y);
@@ -40,11 +43,17 @@ export function legInverseKinematics(index: number, endEffector: Vector3): LegPo
   );
 }
 
+function projectEndEffector(endEffector: Vector3, hipAbductionAngle: number): Vector2 {
+  const projectedY = endEffector.y / Math.cos(hipAbductionAngle);
+  return new Vector2(endEffector.x, projectedY);
+}
+
 export function inverseKinematics(endEffectors: Vector3[]): Maybe<Pose> {
   try {
     const limbPoses = endEffectors.map((endEffector, i) => legInverseKinematics(i, endEffector));
     return just(new Pose(limbPoses));
   } catch (e) {
+    console.error("Inverse kinematics failed:", e);
     if (e instanceof InverseKinematicsError) return none();
     if (e instanceof OutOfRangeError) return none();
     throw e;

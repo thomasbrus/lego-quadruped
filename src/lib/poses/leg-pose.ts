@@ -2,6 +2,8 @@ import { lerp } from "three/src/math/MathUtils.js";
 import { legForwardKinematics } from "../kinematics/forward2";
 import { legInverseKinematics } from "../kinematics/inverse2";
 import { assertBetween } from "../kinematics/utils";
+import { hipFlexionFrames, kneeFlexionFrames } from "../kinematics/config2";
+import { hipAbductionAngleFromPercentage } from "../kinematics/utils2";
 
 export class LegPose {
   constructor(
@@ -49,15 +51,21 @@ export class LegPose {
   }
 
   static down() {
-    return new LegPose(0, 0, 100);
+    const height = Math.hypot(hipFlexionFrames[0].offset.length(), kneeFlexionFrames[0].offset.length());
+    const position = legForwardKinematics(0, LegPose.up()).clone().setY(-height);
+    return legInverseKinematics(0, position);
   }
 
   static left() {
-    return new LegPose(100, 100, 0);
+    const centerPose = LegPose.center();
+    const centerPosition = legForwardKinematics(0, centerPose);
+    const adjustedY = centerPosition.y / Math.cos(hipAbductionAngleFromPercentage(100));
+    const adjustedPosition = centerPosition.clone().setY(adjustedY);
+    return legInverseKinematics(0, adjustedPosition).withHipAbductionAngle(100);
   }
 
   static right() {
-    return new LegPose(-100, 100, 0);
+    return LegPose.left().withHipAbductionAngle(-100);
   }
 
   static forward(index: number): LegPose {
@@ -68,24 +76,20 @@ export class LegPose {
     return index < 2 ? new LegPose(0, 0, 50) : LegPose.forward(index % 2);
   }
 
-  static fallLeft(index: number) {
-    const hipAbductionAngle = [-100, 100][index % 2];
-    return new LegPose(0, hipAbductionAngle, hipAbductionAngle);
+  static fallLeft() {
+    return new LegPose(100, 100, 0);
   }
 
-  static fallRight(index: number) {
-    const hipAbductionAngle = [100, -100][index % 2];
-    return new LegPose(0, hipAbductionAngle, hipAbductionAngle);
+  static fallRight() {
+    return new LegPose(-100, 100, 0);
   }
 
   static fallForward(index: number) {
-    const hipAbductionAngle = [-100, 100][Math.floor(index / 2)];
-    return new LegPose(0, hipAbductionAngle, hipAbductionAngle);
+    return index < 2 ? new LegPose(0, 100, 50) : LegPose.backward(index % 2);
   }
 
   static fallBackward(index: number) {
-    const hipAbductionAngle = [100, -100][Math.floor(index / 2)];
-    return new LegPose(0, hipAbductionAngle, hipAbductionAngle);
+    return index < 2 ? new LegPose(0, 0, 50) : LegPose.forward(index % 2);
   }
 
   static turnLeft(index: number) {

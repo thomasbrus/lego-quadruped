@@ -1,6 +1,5 @@
 import { Vector3 } from "three";
 import { Frame } from "./frame";
-import { degToRad } from "three/src/math/MathUtils.js";
 
 const positiveXAxis = new Vector3(1, 0, 0);
 const negativeXAxis = new Vector3(1, 0, 0);

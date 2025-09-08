@@ -25,23 +25,23 @@ describe("forwardKinematics", () => {
 
   test("handles down pose", () => {
     const [position] = forwardKinematics(Pose.down());
-    expect(position.x).toBeCloseTo(16.29);
-    expect(position.y).toBeCloseTo(-10.61);
+    expect(position.x).toBeCloseTo(17);
+    expect(position.y).toBeCloseTo(-10.63);
     expect(position.z).toBeCloseTo(-13);
   });
 
   test("handles left pose", () => {
     const [position] = forwardKinematics(Pose.left());
     expect(position.x).toBeCloseTo(17);
-    expect(position.y).toBeCloseTo(-13.86);
-    expect(position.z).toBeCloseTo(-7.26);
+    expect(position.y).toBeCloseTo(-12.82);
+    expect(position.z).toBeCloseTo(-7.69);
   });
 
   test("handles right pose", () => {
     const [position] = forwardKinematics(Pose.right());
     expect(position.x).toBeCloseTo(17);
-    expect(position.y).toBeCloseTo(-13.86);
-    expect(position.z).toBeCloseTo(-18.74);
+    expect(position.y).toBeCloseTo(-12.82);
+    expect(position.z).toBeCloseTo(-18.31);
   });
 
   test("handles forward pose", () => {

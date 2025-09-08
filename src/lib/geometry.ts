@@ -3,7 +3,8 @@ import { Vector2 } from "three";
 export class CircleIntersectionError extends Error {}
 
 export function circleIntersection(center1: Vector2, radius1: number, center2: Vector2, radius2: number): Vector2 {
-  const d = center1.distanceTo(center2);
+  const epsilon = 0.00000001; // Mitigate floating point precision issues
+  const d = Math.round(center1.distanceTo(center2) / epsilon) * epsilon;
 
   if (d > radius1 + radius2) {
     throw new CircleIntersectionError(`Circles are too far apart: ${d} > ${radius1} + ${radius2}`);

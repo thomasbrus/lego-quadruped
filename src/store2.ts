@@ -17,8 +17,8 @@ interface StoreState {
 }
 
 export const useStore = create<StoreState>((set, get) => ({
-  pose: Pose.zero(),
-  targetPose: Pose.zero(),
+  pose: Pose.center(),
+  targetPose: Pose.center(),
   isAnimating: false,
   settings: { motorSpeed: 500 },
   setSettings: (settings: Settings) => set({ settings: { ...get().settings, ...settings } }),
