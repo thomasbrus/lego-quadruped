@@ -21,12 +21,8 @@ export class LegPose {
     return [this.hipAbductionAngle, this.hipFlexionAngle, this.kneeFlexionAngle];
   }
 
-  withShoulderAngle(hipAbductionAngle: number): LegPose {
-    return new LegPose(hipAbductionAngle, this.hipFlexionAngle, this.kneeFlexionAngle);
-  }
-
-  withHipAngles(hipFlexionAngle: number, kneeFlexionAngle: number): LegPose {
-    return new LegPose(this.hipAbductionAngle, hipFlexionAngle, kneeFlexionAngle);
+  withHipAbductionAngle(angle: number): LegPose {
+    return new LegPose(angle, this.hipFlexionAngle, this.kneeFlexionAngle);
   }
 
   lerp(otherLegPose: LegPose, alpha: number): LegPose {
@@ -41,27 +37,27 @@ export class LegPose {
     return new LegPose(0, 0, 0);
   }
 
-  static center(index: number) {
-    const upPosition = legForwardKinematics(0, LegPose.up(index));
-    const downPosition = legForwardKinematics(0, LegPose.down(index));
+  static center() {
+    const upPosition = legForwardKinematics(0, LegPose.up());
+    const downPosition = legForwardKinematics(0, LegPose.down());
     const centerPosition = upPosition.add(downPosition).multiplyScalar(0.5);
     return legInverseKinematics(0, centerPosition);
   }
 
-  static up(index: number) {
-    return [new LegPose(0, 100, 0), new LegPose(0, -100, 0), new LegPose(0, -100, 0), new LegPose(0, 100, 0)][index];
+  static up() {
+    return new LegPose(0, 100, 0);
   }
 
-  static down(index: number) {
-    return [new LegPose(0, 0, 100), new LegPose(0, 0, -100), new LegPose(0, 0, -100), new LegPose(0, 0, 100)][index];
+  static down() {
+    return new LegPose(0, 0, 100);
   }
 
   static left() {
-    return new LegPose(100, 0, 100);
+    return LegPose.center().withHipAbductionAngle(100);
   }
 
   static right() {
-    return new LegPose(-100, 0, 100);
+    return LegPose.center().withHipAbductionAngle(-100);
   }
 
   static forward() {

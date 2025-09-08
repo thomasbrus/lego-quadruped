@@ -22,7 +22,7 @@ export function clamp(value: number, min: number, max: number): number {
 }
 
 export function hipAbductionAngleFromPercentage(percentage: number): number {
-  return angleFromPercentage(percentage, hipAbductionRange);
+  return angleFromPercentage(-percentage, hipAbductionRange);
 }
 
 export function hipFlexionAngleFromPercentage(percentage: number): number {

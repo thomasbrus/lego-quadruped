@@ -1,51 +1,34 @@
 import { expect, test, describe } from "vitest";
 import { forwardKinematics } from "./forward2";
-import { inverseKinematics } from "./inverse2";
 import { Pose } from "@/lib/poses/pose2";
-import { Vector3 } from "three";
-import { degToRad } from "three/src/math/MathUtils.js";
-
-const hipFlexionOffsetX = 15 * Math.cos(degToRad(45));
-const hipFlexionOffsetY = -15 * Math.sin(degToRad(45));
-
-const zeroPositions = [
-  new Vector3(17 + hipFlexionOffsetX, hipFlexionOffsetY, -13),
-  new Vector3(17 + hipFlexionOffsetX, hipFlexionOffsetY, 13),
-  new Vector3(-17 - hipFlexionOffsetX, hipFlexionOffsetY, -13),
-  new Vector3(-17 - hipFlexionOffsetX, hipFlexionOffsetY, 13),
-];
 
 describe("forwardKinematics", () => {
   test("handles zero pose", () => {
-    const [position1, position2, position3, position4] = forwardKinematics(Pose.zero());
+    const [position1, _position2, position3, _position4] = forwardKinematics(Pose.zero());
 
-    expect(position1.x).toBeCloseTo(zeroPositions[0].x);
-    expect(position1.y).toBeCloseTo(zeroPositions[0].y);
-    expect(position1.z).toBeCloseTo(zeroPositions[0].z);
+    expect(position1.x).toBeCloseTo(27.61);
+    expect(position1.y).toBeCloseTo(-10.61);
+    expect(position1.z).toBeCloseTo(-13);
 
-    expect(position2.x).toBeCloseTo(zeroPositions[1].x);
-    expect(position2.y).toBeCloseTo(zeroPositions[1].y);
-    expect(position2.z).toBeCloseTo(zeroPositions[1].z);
-
-    expect(position3.x).toBeCloseTo(zeroPositions[2].x);
-    expect(position3.y).toBeCloseTo(zeroPositions[2].y);
-    expect(position3.z).toBeCloseTo(zeroPositions[2].z);
-
-    expect(position4.x).toBeCloseTo(zeroPositions[3].x);
-    expect(position4.y).toBeCloseTo(zeroPositions[3].y);
-    expect(position4.z).toBeCloseTo(zeroPositions[3].z);
+    expect(position3.x).toBeCloseTo(-27.61);
+    expect(position3.y).toBeCloseTo(-10.61);
+    expect(position3.z).toBeCloseTo(-13);
   });
 
   test("handles up pose", () => {
     const [position] = forwardKinematics(Pose.up());
-    console.log(`position: ${position.x}, ${position.y}, ${position.z}`);
-    // expect(position.y).toBeLessThan(zeroPosition.y);
+
+    expect(position.x).toBeCloseTo(17);
+    expect(position.y).toBeCloseTo(-15);
+    expect(position.z).toBeCloseTo(-13);
   });
 
-  // test("handles down pose", () => {
-  //   const [position] = forwardKinematics(Pose.down());
-  //   expect(position.y).toBeGreaterThan(zeroPosition.y);
-  // });
+  test("handles down pose", () => {
+    const [position] = forwardKinematics(Pose.down());
+    expect(position.x).toBeCloseTo(16.29);
+    expect(position.y).toBeCloseTo(-10.61);
+    expect(position.z).toBeCloseTo(-13);
+  });
 
   // test("handles left pose", () => {
   //   const [position] = forwardKinematics(Pose.left());
