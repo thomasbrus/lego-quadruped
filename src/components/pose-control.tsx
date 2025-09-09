@@ -16,7 +16,7 @@ import { Button, ButtonProps, Tab, Tabs } from "@heroui/react";
 import { Panel } from "./panel";
 import { useStore } from "@/store";
 import { Pose } from "@/lib/poses/pose";
-import { ControlSlider } from "./controls";
+import { ControlSlider } from "./control-slider";
 import { Euler, Quaternion } from "three";
 import { supportKinematics, solveBodyRotation, solveBodyTranslation } from "@/lib/kinematics/support";
 import { mapLinear } from "three/src/math/MathUtils.js";

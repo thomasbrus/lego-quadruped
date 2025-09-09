@@ -1,7 +1,7 @@
 import { Button, Tab, Table, TableBody, TableCell, TableColumn, TableHeader, TableRow, Tabs } from "@heroui/react";
 import { Panel } from "./panel";
 import { useStore } from "@/store";
-import { ControlSlider } from "./controls";
+import { ControlSlider } from "./control-slider";
 import { zeroPose } from "@/lib/poses/presets";
 
 function MotorsTable({ values, onChange }: { values: number[]; onChange: (value: number[]) => void }) {

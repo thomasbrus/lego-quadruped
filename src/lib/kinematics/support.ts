@@ -44,17 +44,11 @@ function solveRotationZ(points: Vector3[]): number {
 
 export function solveBodyTranslation(pose: Pose): Vector3 {
   const points = forwardKinematics(pose);
-  const rotation = solveBodyRotation(pose);
-  const quaternion = new Quaternion().setFromEuler(rotation);
-  const rotatedPose = supportKinematics(quaternion, new Vector3());
+  const bodyRotation = solveBodyRotation(pose);
+  const inverseRotationMatrix = new Matrix4().makeRotationFromEuler(bodyRotation).invert();
+  const worldEndEffectors = points.map((point) => point.clone().applyMatrix4(inverseRotationMatrix));
 
-  if (rotatedPose.isJust()) {
-    const rotatedPoints = forwardKinematics(rotatedPose.unwrap());
-    return endEffectorsCenter(rotatedPoints).sub(endEffectorsCenter(points));
-  } else {
-    // TODO: Return Maybe and solve more elegantly
-    return endEffectorsCenter(forwardKinematics(centerPose())).sub(endEffectorsCenter(points));
-  }
+  return endEffectorsCenter(forwardKinematics(centerPose())).sub(endEffectorsCenter(worldEndEffectors));
 }
 
 function legSupportKinematics(index: number, bodyQuaternion: Quaternion, bodyTranslation: Vector3): LegPose {

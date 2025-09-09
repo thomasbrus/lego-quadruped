@@ -15,11 +15,12 @@ export function maxRotationX() {
 
 export function maxRotationY() {
   const frontFootPosition = forwardKinematics(centerPose())[0];
+
   const legFrameOffset = legFrames[0].offset;
   const hipAbductionFrameOffset = hipAbductionFrames[0].offset;
 
   const footPosition = new Vector2(frontFootPosition.x, frontFootPosition.z);
-  const targetRadius = Math.sin(degToRad(hipAbductionRange / 2)) * -frontFootPosition.y;
+  const targetRadius = (-frontFootPosition.y / Math.cos(degToRad(hipAbductionRange / 2))) * Math.sin(degToRad(hipAbductionRange / 2));
 
   // Hip joint positions in body frame (before rotation)
   const hipAbductionPosition = new Vector2(legFrameOffset.x, legFrameOffset.z);
@@ -83,6 +84,6 @@ export function maxTranslationY() {
 }
 
 export function maxTranslationZ() {
-  const frontFootPosition = forwardKinematics(centerPose())[1];
-  return Math.sin(degToRad(hipAbductionRange / 2)) * -frontFootPosition.y;
+  const frontFootPosition = forwardKinematics(centerPose())[0];
+  return (-frontFootPosition.y / Math.cos(degToRad(hipAbductionRange / 2))) * Math.sin(degToRad(hipAbductionRange / 2));
 }
