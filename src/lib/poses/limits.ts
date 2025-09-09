@@ -1,8 +1,9 @@
 import { Vector2 } from "three";
-import { hipAbductionFrames, hipFlexionFrames, kneeFlexionFrames, legFrames } from "../kinematics/config2";
+import { hipAbductionFrames, hipAbductionRange, hipFlexionFrames, kneeFlexionFrames, legFrames } from "../kinematics/config2";
 import { forwardKinematics } from "../kinematics/forward2";
 import { centerPose, downPose, upPose } from "./presets";
 import { circleIntersection } from "../geometry";
+import { degToRad } from "three/src/math/MathUtils.js";
 
 export function maxRotationX() {
   const [upPosition] = forwardKinematics(upPose());
@@ -13,7 +14,37 @@ export function maxRotationX() {
 }
 
 export function maxRotationY() {
-  return 0.275;
+  const frontFootPosition = forwardKinematics(centerPose())[0];
+  const legFrameOffset = legFrames[0].offset;
+  const hipAbductionFrameOffset = hipAbductionFrames[0].offset;
+
+  const footPosition = new Vector2(frontFootPosition.x, frontFootPosition.z);
+  const targetRadius = Math.sin(degToRad(hipAbductionRange / 2)) * -frontFootPosition.y;
+
+  // Hip joint positions in body frame (before rotation)
+  const hipAbductionPosition = new Vector2(legFrameOffset.x, legFrameOffset.z);
+  const hipFlexionPosition = new Vector2(legFrameOffset.x + hipAbductionFrameOffset.x, legFrameOffset.z + hipAbductionFrameOffset.z);
+
+  // Hip line vector from abduction to flexion joint
+  const v_x = hipFlexionPosition.x - hipAbductionPosition.x;
+  const v_z = hipFlexionPosition.y - hipAbductionPosition.y; // Note: Vector2.y represents z coordinate
+  const hipLineLength = Math.sqrt(v_x * v_x + v_z * v_z);
+
+  // Constants for exact algebraic solution: distance = |C + A*cos(θ) + B*sin(θ)| / L = targetRadius
+  const C = hipAbductionPosition.x * v_z - hipAbductionPosition.y * v_x;
+  const AA = -footPosition.x * v_z + footPosition.y * v_x;
+  const B = -footPosition.x * v_x - footPosition.y * v_z;
+  const D = targetRadius * hipLineLength;
+
+  // Transform A*cos(θ) + B*sin(θ) = M*cos(θ-φ) for easier solving
+  const M = Math.sqrt(AA * AA + B * B);
+  const phi = Math.atan2(B, AA);
+
+  // Solve: C + M*cos(θ-φ) = D (using positive D case)
+  // Therefore: cos(θ-φ) = (D - C) / M
+  const cosValue = (D - C) / M;
+  const arccos = Math.acos(Math.abs(cosValue));
+  return phi + (cosValue >= 0 ? arccos : Math.PI - arccos);
 }
 
 export function maxRotationZ() {

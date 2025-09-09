@@ -1,13 +1,11 @@
-import { radToDeg } from "three/src/math/MathUtils.js";
-import { hipAbductionFrames, hipFlexionFrames, kneeFlexionFrames, legFrames } from "../kinematics/config2";
+import { hipFlexionFrames, kneeFlexionFrames } from "../kinematics/config2";
 import { forwardKinematics } from "../kinematics/forward2";
 import { legInverseKinematics } from "../kinematics/inverse2";
 import { hipAbductionAngleFromPercentage } from "../kinematics/utils2";
 import { bodyRotationPose } from "./body";
 import { LegPose } from "./leg-pose";
 import { Pose } from "./pose2";
-import { Vector2, Vector3 } from "three";
-import { circleIntersection } from "../geometry";
+
 import { maxRotationX, maxRotationY, maxRotationZ } from "./limits";
 
 export function zeroPose() {
