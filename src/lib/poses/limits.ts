@@ -64,7 +64,7 @@ export function maxRotationZ() {
   const kneeFlexionPosition = circleIntersection(backFootPosition, kneeFlexionLength, new Vector2(), hipDistance);
   const hipFlexionPosition = circleIntersection(kneeFlexionPosition, hipFlexionLength, new Vector2(0, 0), baseWidth);
 
-  return Math.atan2(hipFlexionPosition.y, -hipFlexionPosition.x);
+  return -Math.atan2(hipFlexionPosition.y, -hipFlexionPosition.x);
 }
 
 export function maxTranslationX() {

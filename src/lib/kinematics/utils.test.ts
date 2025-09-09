@@ -1,35 +1,59 @@
 import { expect, test, describe } from "vitest";
-import { shoulderAngleFromPercentage, shoulderAngleFromRad, hipAngleFromPercentage, hipAngleFromRad } from "./utils";
+import {
+  hipAbductionPercentageFromAngle,
+  hipAbductionAngleFromPercentage,
+  hipFlexionAngleFromPercentage,
+  hipFlexionPercentageFromAngle,
+  kneeFlexionPercentageFromAngle,
+  kneeFlexionAngleFromPercentage,
+} from "./utils";
 import { degToRad } from "three/src/math/MathUtils.js";
 
-describe("shoulderAngleFromPercentage", () => {
+describe("hipAbductionPercentageFromAngle", () => {
   test("converts percentage to radians", () => {
-    expect(shoulderAngleFromPercentage(0)).toBeCloseTo(degToRad(0));
-    expect(shoulderAngleFromPercentage(100)).toBeCloseTo(degToRad(36));
-    expect(shoulderAngleFromPercentage(-100)).toBeCloseTo(degToRad(-36));
+    expect(hipAbductionAngleFromPercentage(100)).toBeCloseTo(degToRad(-22.5));
+    expect(hipAbductionAngleFromPercentage(0)).toBeCloseTo(degToRad(0));
+    expect(hipAbductionAngleFromPercentage(-100)).toBeCloseTo(degToRad(22.5));
   });
 });
 
-describe("shoulderAngleFromRad", () => {
+describe("hipAbductionAngleFromPercentage", () => {
   test("converts radians to percentage", () => {
-    expect(shoulderAngleFromRad(degToRad(0))).toBeCloseTo(0);
-    expect(shoulderAngleFromRad(degToRad(36))).toBeCloseTo(100);
-    expect(shoulderAngleFromRad(degToRad(-36))).toBeCloseTo(-100);
+    expect(hipAbductionPercentageFromAngle(degToRad(-22.5))).toBeCloseTo(100);
+    expect(hipAbductionPercentageFromAngle(degToRad(0))).toBeCloseTo(0);
+
+    expect(hipAbductionPercentageFromAngle(degToRad(22.5))).toBeCloseTo(-100);
   });
 });
 
-describe("hipAngleFromPercentage", () => {
+describe("hipFlexionAngleFromPercentage", () => {
   test("converts percentage to radians", () => {
-    expect(hipAngleFromPercentage(0)).toBeCloseTo(degToRad(0));
-    expect(hipAngleFromPercentage(100)).toBeCloseTo(degToRad(45));
-    expect(hipAngleFromPercentage(-100)).toBeCloseTo(degToRad(-45));
+    expect(hipFlexionAngleFromPercentage(100)).toBeCloseTo(degToRad(0));
+    expect(hipFlexionAngleFromPercentage(0)).toBeCloseTo(degToRad(-45));
+    expect(hipFlexionAngleFromPercentage(-100)).toBeCloseTo(degToRad(-90));
   });
 });
 
-describe("hipAngleFromRad", () => {
+describe("hipFlexionPercentageFromAngle", () => {
   test("converts radians to percentage", () => {
-    expect(hipAngleFromRad(degToRad(0))).toBeCloseTo(0);
-    expect(hipAngleFromRad(degToRad(45))).toBeCloseTo(100);
-    expect(hipAngleFromRad(degToRad(-45))).toBeCloseTo(-100);
+    expect(hipFlexionPercentageFromAngle(degToRad(0))).toBeCloseTo(100);
+    expect(hipFlexionPercentageFromAngle(degToRad(-45))).toBeCloseTo(0);
+    expect(hipFlexionPercentageFromAngle(degToRad(-90))).toBeCloseTo(-100);
+  });
+});
+
+describe("kneeFlexionAngleFromPercentage", () => {
+  test("converts percentage to radians", () => {
+    expect(kneeFlexionAngleFromPercentage(100)).toBeCloseTo(degToRad(90));
+    expect(kneeFlexionAngleFromPercentage(0)).toBeCloseTo(degToRad(0));
+    expect(kneeFlexionAngleFromPercentage(-100)).toBeCloseTo(degToRad(-90));
+  });
+});
+
+describe("kneeFlexionPercentageFromAngle", () => {
+  test("converts radians to percentage", () => {
+    expect(kneeFlexionPercentageFromAngle(degToRad(90))).toBeCloseTo(100);
+    expect(kneeFlexionPercentageFromAngle(degToRad(0))).toBeCloseTo(0);
+    expect(kneeFlexionPercentageFromAngle(degToRad(-90))).toBeCloseTo(-100);
   });
 });

@@ -21,15 +21,15 @@ describe("circleIntersection", () => {
     );
   });
 
-  test("returns the bottom most intersection point", () => {
+  test("returns the top most intersection point", () => {
     const intersection = circleIntersection(new Vector2(0, 0), 4, new Vector2(4, 0), 4);
     expect(intersection.x).toEqual(2);
-    expect(intersection.y).toBeCloseTo(-3.46);
+    expect(intersection.y).toBeCloseTo(3.46);
   });
 
-  test("returns the left most intersection point", () => {
+  test("returns the right most intersection point", () => {
     const intersection = circleIntersection(new Vector2(0, 0), 4, new Vector2(0, -4), 4);
-    expect(intersection.x).toBeCloseTo(-3.46);
+    expect(intersection.x).toBeCloseTo(3.46);
     expect(intersection.y).toEqual(-2);
   });
 });
