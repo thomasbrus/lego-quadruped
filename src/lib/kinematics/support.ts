@@ -56,7 +56,7 @@ function legSupportKinematics(index: number, bodyQuaternion: Quaternion, bodyTra
   const bodyQuaternionMatrix = new Matrix4().makeRotationFromQuaternion(bodyQuaternion);
   const endEffector = forwardKinematics(centerPose())[index];
   const endEffectorMatrix = new Matrix4().makeTranslation(endEffector.x, endEffector.y, endEffector.z);
-  const transformationMatrix = bodyTranslationMatrix.multiply(bodyQuaternionMatrix).multiply(endEffectorMatrix);
+  const transformationMatrix = bodyQuaternionMatrix.multiply(bodyTranslationMatrix).multiply(endEffectorMatrix);
 
   return legInverseKinematics(index, getPosition(transformationMatrix));
 }

@@ -8,7 +8,7 @@ import { Matrix4 } from "three";
 export function SupportPlane() {
   const { pose } = useStore();
 
-  const epsilon = 0.25;
+  const epsilon = 0.01;
   const endEffectors = forwardKinematics(pose);
 
   const bodyRotation = solveBodyRotation(pose);

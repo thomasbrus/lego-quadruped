@@ -89,7 +89,7 @@ describe("presets", () => {
     const [legPose] = inverseKinematics(positions).unwrap().legPoses;
     expect(legPose.hipAbductionAngle).toBeCloseTo(100);
     expect(legPose.hipFlexionAngle).toBeCloseTo(46.66);
-    expect(legPose.kneeFlexionAngle).toBeCloseTo(53.24);
+    expect(legPose.kneeFlexionAngle).toBeCloseTo(49.83);
   });
 
   test("calculates right pose", () => {
@@ -101,7 +101,7 @@ describe("presets", () => {
     const [legPose] = inverseKinematics(positions).unwrap().legPoses;
     expect(legPose.hipAbductionAngle).toBeCloseTo(-100);
     expect(legPose.hipFlexionAngle).toBeCloseTo(46.66);
-    expect(legPose.kneeFlexionAngle).toBeCloseTo(53.24);
+    expect(legPose.kneeFlexionAngle).toBeCloseTo(49.83);
   });
 
   test("calculates forward pose", () => {
@@ -197,25 +197,25 @@ describe("presets", () => {
 
   test("calculates look left pose", () => {
     const positions = forwardKinematics(lookLeftPose());
-    expect(positions[0].x).toBeCloseTo(19.67);
-    expect(positions[0].y).toBeCloseTo(-12.8);
-    expect(positions[0].z).toBeCloseTo(-8.1);
+    expect(positions[0].x).toBeCloseTo(19.97);
+    expect(positions[0].y).toBeCloseTo(-12.82);
+    expect(positions[0].z).toBeCloseTo(-7.69);
 
     const [legPose] = inverseKinematics(positions).unwrap().legPoses;
-    expect(legPose.hipAbductionAngle).toBeCloseTo(93.07);
-    expect(legPose.hipFlexionAngle).toBeCloseTo(24.3);
-    expect(legPose.kneeFlexionAngle).toBeCloseTo(49.11);
+    expect(legPose.hipAbductionAngle).toBeCloseTo(100);
+    expect(legPose.hipFlexionAngle).toBeCloseTo(27.96);
+    expect(legPose.kneeFlexionAngle).toBeCloseTo(42.25);
   });
 
   test("calculates look right pose", () => {
     const positions = forwardKinematics(lookRightPose());
-    expect(positions[0].x).toBeCloseTo(12.7);
-    expect(positions[0].y).toBeCloseTo(-12.59);
-    expect(positions[0].z).toBeCloseTo(-16.93);
+    expect(positions[0].x).toBeCloseTo(12.66);
+    expect(positions[0].y).toBeCloseTo(-12.82);
+    expect(positions[0].z).toBeCloseTo(-17.26);
 
     const [legPose] = inverseKinematics(positions).unwrap().legPoses;
-    expect(legPose.hipAbductionAngle).toBeCloseTo(-76.99);
-    expect(legPose.hipFlexionAngle).toBeCloseTo(86.87);
-    expect(legPose.kneeFlexionAngle).toBeCloseTo(52.93);
+    expect(legPose.hipAbductionAngle).toBeCloseTo(-81.69);
+    expect(legPose.hipFlexionAngle).toBeCloseTo(94.46);
+    expect(legPose.kneeFlexionAngle).toBeCloseTo(42.25);
   });
 });

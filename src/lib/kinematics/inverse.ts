@@ -18,23 +18,29 @@ export function legInverseKinematics(index: number, endEffector: Vector3): LegPo
   }
 
   const legFrame = legFrames[index];
-  const hipAbductionAngle = -degToRad(90.0) - Math.atan2(endEffector.y, endEffector.z - legFrame.offset.z);
-
   const hipAbductionFrame = hipAbductionFrames[index];
-  const hipFlexionOrigin = new Vector2(legFrame.offset.x + hipAbductionFrame.offset.x, legFrame.offset.y + hipAbductionFrame.offset.y);
-
   const hipFlexionFrame = hipFlexionFrames[index];
   const kneeFlexionFrame = kneeFlexionFrames[index];
+
+  const legToBodyMatrix = legFrame.toMatrix();
+  const bodyToLegMatrix = legToBodyMatrix.clone().invert();
+  const localEndEffector = endEffector.clone().applyMatrix4(bodyToLegMatrix);
+  const hipAbductionAngle = -degToRad(90.0) - Math.atan2(localEndEffector.y, localEndEffector.z);
+
+  const hipFlexionOrigin = new Vector2(hipAbductionFrame.offset.x, hipAbductionFrame.offset.y);
+
   const hipFlexionLength = hipFlexionFrame.offset.length();
   const kneeFlexionLength = kneeFlexionFrame.offset.length();
 
-  const projectedEndEffector = projectEndEffector(endEffector, hipAbductionAngle);
+  const projectedEndEffector = projectEndEffector(localEndEffector, hipAbductionAngle);
 
   try {
     const kneeFlexionOrigin = circleIntersection(hipFlexionOrigin, hipFlexionLength, projectedEndEffector, kneeFlexionLength);
 
     const hipFlexionAngle = Math.atan2(hipFlexionOrigin.x - kneeFlexionOrigin.x, hipFlexionOrigin.y - kneeFlexionOrigin.y);
-    const kneeFlexionAngle = -(-Math.atan2(kneeFlexionOrigin.x - endEffector.x, kneeFlexionOrigin.y - endEffector.y) + hipFlexionAngle);
+    const kneeFlexionAngle = -(
+      -Math.atan2(kneeFlexionOrigin.x - projectedEndEffector.x, kneeFlexionOrigin.y - projectedEndEffector.y) + hipFlexionAngle
+    );
 
     return new LegPose(
       hipAbductionPercentageFromAngle(hipAbductionAngle),

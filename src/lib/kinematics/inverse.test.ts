@@ -13,18 +13,18 @@ describe("inverseKinematics", () => {
 
     expect(solvedPose.legPoses[0].hipAbductionAngle).toBeCloseTo(legPoses[0].hipAbductionAngle);
     expect(solvedPose.legPoses[0].hipFlexionAngle).toBeCloseTo(legPoses[0].hipFlexionAngle);
-    expect(solvedPose.legPoses[0].kneeFlexionAngle).toBeCloseTo(legPoses[0].kneeFlexionAngle, 0);
+    expect(solvedPose.legPoses[0].kneeFlexionAngle).toBeCloseTo(legPoses[0].kneeFlexionAngle);
 
     expect(solvedPose.legPoses[1].hipAbductionAngle).toBeCloseTo(legPoses[1].hipAbductionAngle);
     expect(solvedPose.legPoses[1].hipFlexionAngle).toBeCloseTo(legPoses[1].hipFlexionAngle);
-    expect(solvedPose.legPoses[1].kneeFlexionAngle).toBeCloseTo(legPoses[1].kneeFlexionAngle, 0);
+    expect(solvedPose.legPoses[1].kneeFlexionAngle).toBeCloseTo(legPoses[1].kneeFlexionAngle);
 
     expect(solvedPose.legPoses[2].hipAbductionAngle).toBeCloseTo(legPoses[2].hipAbductionAngle);
     expect(solvedPose.legPoses[2].hipFlexionAngle).toBeCloseTo(legPoses[2].hipFlexionAngle);
-    expect(solvedPose.legPoses[2].kneeFlexionAngle).toBeCloseTo(legPoses[2].kneeFlexionAngle, 0);
+    expect(solvedPose.legPoses[2].kneeFlexionAngle).toBeCloseTo(legPoses[2].kneeFlexionAngle);
 
     expect(solvedPose.legPoses[3].hipAbductionAngle).toBeCloseTo(legPoses[3].hipAbductionAngle);
     expect(solvedPose.legPoses[3].hipFlexionAngle).toBeCloseTo(legPoses[3].hipFlexionAngle);
-    expect(solvedPose.legPoses[3].kneeFlexionAngle).toBeCloseTo(legPoses[3].kneeFlexionAngle, 0);
+    expect(solvedPose.legPoses[3].kneeFlexionAngle).toBeCloseTo(legPoses[3].kneeFlexionAngle);
   });
 });
