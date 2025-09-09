@@ -2,7 +2,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { degToRad, radToDeg } from "three/src/math/MathUtils.js";
 import { hipAbductionRange, hipFlexionRange, kneeFlexionRange } from "./config";
 import { Pose } from "../poses/pose";
-import { groundKinematics, solveBodyRotation, solveBodyTranslation } from "./ground";
+import { supportKinematics, solveBodyRotation, solveBodyTranslation } from "./support";
 import { Maybe } from "@sweet-monads/maybe";
 
 export class OutOfRangeError extends Error {}
@@ -67,5 +67,5 @@ export function cartesianLerp(startPose: Pose, targetPose: Pose, progress: numbe
   const targetTranslation = solveBodyTranslation(targetPose);
   const rotation = new Quaternion().setFromEuler(eulerLerp(startRotation, targetRotation, progress));
   const translation = startTranslation.clone().lerp(targetTranslation, progress);
-  return groundKinematics(rotation, translation);
+  return supportKinematics(rotation, translation);
 }

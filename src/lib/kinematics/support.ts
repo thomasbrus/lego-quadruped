@@ -46,7 +46,7 @@ export function solveBodyTranslation(pose: Pose): Vector3 {
   const points = forwardKinematics(pose);
   const rotation = solveBodyRotation(pose);
   const quaternion = new Quaternion().setFromEuler(rotation);
-  const rotatedPose = groundKinematics(quaternion, new Vector3());
+  const rotatedPose = supportKinematics(quaternion, new Vector3());
 
   if (rotatedPose.isJust()) {
     const rotatedPoints = forwardKinematics(rotatedPose.unwrap());
@@ -57,7 +57,7 @@ export function solveBodyTranslation(pose: Pose): Vector3 {
   }
 }
 
-function legGroundKinematics(index: number, bodyQuaternion: Quaternion, bodyTranslation: Vector3): LegPose {
+function legSupportKinematics(index: number, bodyQuaternion: Quaternion, bodyTranslation: Vector3): LegPose {
   const bodyTranslationMatrix = new Matrix4().makeTranslation(-bodyTranslation.x, -bodyTranslation.y, -bodyTranslation.z);
   const bodyQuaternionMatrix = new Matrix4().makeRotationFromQuaternion(bodyQuaternion);
   const endEffector = forwardKinematics(centerPose())[index];
@@ -67,9 +67,9 @@ function legGroundKinematics(index: number, bodyQuaternion: Quaternion, bodyTran
   return legInverseKinematics(index, getPosition(transformationMatrix));
 }
 
-export function groundKinematics(bodyQuaternion: Quaternion, bodyTranslation: Vector3): Maybe<Pose> {
+export function supportKinematics(bodyQuaternion: Quaternion, bodyTranslation: Vector3): Maybe<Pose> {
   try {
-    const legPoses = [0, 1, 2, 3].map((index) => legGroundKinematics(index, bodyQuaternion, bodyTranslation));
+    const legPoses = [0, 1, 2, 3].map((index) => legSupportKinematics(index, bodyQuaternion, bodyTranslation));
     return just(new Pose(legPoses));
   } catch (e) {
     if (e instanceof InverseKinematicsError) return none();

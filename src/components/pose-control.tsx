@@ -18,7 +18,7 @@ import { useStore } from "@/store";
 import { Pose } from "@/lib/poses/pose";
 import { ControlSlider } from "./controls";
 import { Euler, Quaternion } from "three";
-import { groundKinematics, solveBodyRotation, solveBodyTranslation } from "@/lib/kinematics/ground";
+import { supportKinematics, solveBodyRotation, solveBodyTranslation } from "@/lib/kinematics/support";
 import { mapLinear } from "three/src/math/MathUtils.js";
 import {
   backwardPose,
@@ -90,7 +90,7 @@ function RotationTabContent() {
     const euler = new Euler(rotateX || bodyRotation.x, rotateY || bodyRotation.y, rotateZ || bodyRotation.z);
     const quaternion = new Quaternion().setFromEuler(euler);
 
-    groundKinematics(quaternion, solveBodyTranslation(targetPose)).map(setTargetPose);
+    supportKinematics(quaternion, solveBodyTranslation(targetPose)).map(setTargetPose);
   };
 
   const leanLeftRight = mapLinear(bodyRotation.x, -maxRotationX(), maxRotationX(), -100, 100);
@@ -147,7 +147,7 @@ function TranslationTabContent() {
     bodyTranslation.y = translateY || bodyTranslation.y;
     bodyTranslation.z = translateZ || bodyTranslation.z;
 
-    groundKinematics(quaternion, bodyTranslation).map(setTargetPose);
+    supportKinematics(quaternion, bodyTranslation).map(setTargetPose);
   };
 
   const backwardForward = mapLinear(bodyTranslation.x, -maxTranslationX(), maxTranslationX(), -100, 100);

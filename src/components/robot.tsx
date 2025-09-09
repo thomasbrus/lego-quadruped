@@ -2,7 +2,7 @@ import { Quaternion } from "three";
 import { useStore } from "@/store";
 import { Joint } from "./joint";
 import { Link } from "./link";
-import { solveBodyRotation } from "@/lib/kinematics/ground";
+import { solveBodyRotation } from "@/lib/kinematics/support";
 import { hipAbductionFrames, hipFlexionFrames, kneeFlexionFrames, legFrames } from "@/lib/kinematics/config";
 import { hipAbductionAngleFromPercentage, hipFlexionAngleFromPercentage, kneeFlexionAngleFromPercentage } from "@/lib/kinematics/utils";
 import { endEffectorsCenter, forwardKinematics } from "@/lib/kinematics/forward";
