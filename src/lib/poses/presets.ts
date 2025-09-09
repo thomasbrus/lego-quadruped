@@ -1,69 +1,46 @@
-import { hipFlexionFrames, kneeFlexionFrames } from "../kinematics/config2";
-import { forwardKinematics } from "../kinematics/forward2";
-import { legInverseKinematics } from "../kinematics/inverse2";
-import { hipAbductionAngleFromPercentage } from "../kinematics/utils2";
-import { bodyRotationPose } from "./body";
+import { forwardKinematics } from "../kinematics/forward";
+import { inverseKinematics } from "../kinematics/inverse";
+import { bodyRotationPose, bodyTranslationPose } from "./body";
 import { LegPose } from "./leg-pose";
-import { Pose } from "./pose2";
+import { Pose } from "./pose";
 
-import { maxRotationX, maxRotationY, maxRotationZ } from "./limits";
+import { maxRotationX, maxRotationY, maxRotationZ, maxTranslationX, maxTranslationY, maxTranslationZ } from "./limits";
 
 export function zeroPose() {
   return Pose.fromLegPose(new LegPose(0, 0, 0));
 }
 
 export function centerPose() {
-  const [upPosition] = forwardKinematics(upPose());
-  const [downPosition] = forwardKinematics(downPose());
-  const centerPosition = upPosition.add(downPosition).multiplyScalar(0.5);
-  return Pose.fromLegPose(legInverseKinematics(0, centerPosition));
+  const upPose = Pose.fromLegPose(new LegPose(0, 100, 0));
+  const upPositions = forwardKinematics(upPose);
+
+  upPositions.map((position) => position.setY(position.y + maxTranslationY()));
+
+  return inverseKinematics(upPositions).unwrap();
 }
 
 export function upPose() {
-  return Pose.fromLegPose(new LegPose(0, 100, 0));
+  return bodyTranslationPose(0, maxTranslationY(), 0).unwrap();
 }
 
 export function downPose() {
-  const height = Math.hypot(hipFlexionFrames[0].offset.length(), kneeFlexionFrames[0].offset.length());
-  const [upPosition] = forwardKinematics(upPose());
-  const downPosition = upPosition.clone().setY(-height);
-  return Pose.fromLegPose(legInverseKinematics(0, downPosition));
+  return bodyTranslationPose(0, -maxTranslationY(), 0).unwrap();
 }
 
 export function leftPose() {
-  const [centerPosition] = forwardKinematics(centerPose());
-  const adjustedY = centerPosition.y / Math.cos(hipAbductionAngleFromPercentage(100));
-  const adjustedPosition = centerPosition.clone().setY(adjustedY);
-  return Pose.fromLegPose(legInverseKinematics(0, adjustedPosition).withHipAbductionAngle(100));
+  return bodyTranslationPose(0, 0, -maxTranslationZ()).unwrap();
 }
 
 export function rightPose() {
-  return leftPose().map((legPose) => legPose.withHipAbductionAngle(-100));
+  return bodyTranslationPose(0, 0, maxTranslationZ()).unwrap();
 }
 
 export function forwardPose() {
-  const [centerPosition] = forwardKinematics(centerPose());
-
-  const hipFlexionLength = hipFlexionFrames[0].offset.length();
-  const kneeFlexionLength = kneeFlexionFrames[0].offset.length();
-  const height = centerPosition.y + hipFlexionLength;
-
-  const xOffset = Math.sqrt(kneeFlexionLength * kneeFlexionLength - height * height);
-
-  const forwardPosition = centerPosition.clone().setX(centerPosition.x - xOffset);
-  const backwardPosition = centerPosition.clone().setX(centerPosition.x + xOffset);
-
-  return new Pose([
-    legInverseKinematics(0, forwardPosition),
-    legInverseKinematics(0, forwardPosition),
-    legInverseKinematics(0, backwardPosition),
-    legInverseKinematics(0, backwardPosition),
-  ]);
+  return bodyTranslationPose(maxTranslationX(), 0, 0).unwrap();
 }
 
 export function backwardPose() {
-  const { legPoses } = forwardPose();
-  return new Pose([legPoses[2], legPoses[3], legPoses[0], legPoses[1]]);
+  return bodyTranslationPose(-maxTranslationX(), 0, 0).unwrap();
 }
 
 export function fallLeftPose() {

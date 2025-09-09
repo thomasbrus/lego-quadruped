@@ -2,7 +2,7 @@ import { Button, Tab, Table, TableBody, TableCell, TableColumn, TableHeader, Tab
 import { Panel } from "./panel";
 import { useStore } from "@/store";
 import { ControlSlider } from "./controls";
-import { Pose } from "@/lib/poses/pose";
+import { zeroPose } from "@/lib/poses/presets";
 
 function MotorsTable({ values, onChange }: { values: number[]; onChange: (value: number[]) => void }) {
   const motors = [
@@ -10,6 +10,8 @@ function MotorsTable({ values, onChange }: { values: number[]; onChange: (value:
     { name: "Port B", value: values[1], index: 1 },
     { name: "Port C", value: values[2], index: 2 },
     { name: "Port D", value: values[3], index: 3 },
+    { name: "Port E", value: values[4], index: 4 },
+    { name: "Port F", value: values[5], index: 5 },
   ];
 
   function handleChange(index: number, value: number) {
@@ -45,20 +47,17 @@ export function MotorsPanel() {
     <Panel
       title="Motors"
       actions={
-        <Button variant="faded" size="sm" onPress={() => setTargetPose(Pose.zero())}>
+        <Button variant="faded" size="sm" onPress={() => setTargetPose(zeroPose())}>
           Reset
         </Button>
       }
     >
       <Tabs fullWidth>
-        <Tab key="center" title="Center">
-          <MotorsTable values={targetPose.shoulderAngles} onChange={(values) => setTargetPose(targetPose.withShoulderAngles(values))} />
-        </Tab>
         <Tab key="front" title="Front">
-          <MotorsTable values={targetPose.frontHipAngles} onChange={(values) => setTargetPose(targetPose.withFrontHipAngles(values))} />
+          <MotorsTable values={targetPose.frontLegAngles} onChange={(values) => setTargetPose(targetPose.withFrontLegAngles(values))} />
         </Tab>
         <Tab key="back" title="Back">
-          <MotorsTable values={targetPose.backHipAngles} onChange={(values) => setTargetPose(targetPose.withBackHipAngles(values))} />
+          <MotorsTable values={targetPose.backLegAngles} onChange={(values) => setTargetPose(targetPose.withBackLegAngles(values))} />
         </Tab>
       </Tabs>
     </Panel>

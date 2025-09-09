@@ -1,40 +1,43 @@
-import { degToRad } from "three/src/math/MathUtils.js";
-import { LimbPose } from "../poses/limb-pose";
+import { LegPose } from "../poses/leg-pose";
 import { Pose } from "../poses/pose";
-import { hipMotorMaxSpeed, shoulderMotorMaxSpeed } from "./config";
-import { hipAngleFromPercentage, shoulderAngleFromPercentage } from "./utils";
+import {
+  hipAbductionRange,
+  hipFlexionRange,
+  kneeFlexionRange,
+  hipAbductionMotorMaxSpeed,
+  hipFlexionMotorMaxSpeed,
+  kneeMotorMaxSpeed,
+} from "./config";
 
 export function solveTransitionDuration(startPose: Pose, endPose: Pose): number {
-  const maxShoulderDelta = Math.max(...shoulderDeltas(startPose, endPose));
-  const maxHipDelta = Math.max(...hipDeltas(startPose, endPose));
+  const maxHipAbductionDelta = maxDelta(startPose, endPose, hipAbductionDelta);
+  const maxHipFlexionDelta = maxDelta(startPose, endPose, hipFlexionDelta);
+  const maxKneeFlexionDelta = maxDelta(startPose, endPose, kneeFlexionDelta);
 
-  const minShoulderDuration = shoulderAngleFromPercentage(maxShoulderDelta) / degToRad(shoulderMotorMaxSpeed);
-  const minHipDuration = hipAngleFromPercentage(maxHipDelta) / degToRad(hipMotorMaxSpeed);
+  const hipAbductionDuration = (hipAbductionRange * (maxHipAbductionDelta / 200)) / hipAbductionMotorMaxSpeed;
+  const hipFlexionDuration = (hipFlexionRange * (maxHipFlexionDelta / 200)) / hipFlexionMotorMaxSpeed;
+  const kneeFlexionDuration = (kneeFlexionRange * (maxKneeFlexionDelta / 200)) / kneeMotorMaxSpeed;
 
-  return 1000 * Math.max(minShoulderDuration, minHipDuration);
+  return 1000 * Math.max(hipAbductionDuration, hipFlexionDuration, kneeFlexionDuration);
 }
 
-function shoulderDeltas(startPose: Pose, endPose: Pose): number[] {
-  return startPose.limbPoses.map((limbPose, index) => {
-    const endLimbPose = endPose.limbPoses[index];
-    return shoulderDelta(limbPose, endLimbPose);
-  });
-}
-function hipDeltas(startPose: Pose, endPose: Pose): number[] {
-  return startPose.limbPoses.map((limbPose, index) => {
-    const endLimbPose = endPose.limbPoses[index];
-    return Math.max(leftHipDelta(limbPose, endLimbPose), rightHipDelta(limbPose, endLimbPose));
-  });
+function maxDelta(startPose: Pose, endPose: Pose, deltaFn: (legPose1: LegPose, legPose2: LegPose) => number): number {
+  return Math.max(
+    ...startPose.legPoses.map((legPose, index) => {
+      const endLegPose = endPose.legPoses[index];
+      return deltaFn(legPose, endLegPose);
+    })
+  );
 }
 
-function shoulderDelta(limbPose1: LimbPose, limbPose2: LimbPose): number {
-  return Math.abs(limbPose1.shoulderAngle - limbPose2.shoulderAngle);
+function hipAbductionDelta(legPose1: LegPose, legPose2: LegPose): number {
+  return Math.abs(legPose1.hipAbductionAngle - legPose2.hipAbductionAngle);
 }
 
-function leftHipDelta(limbPose1: LimbPose, limbPose2: LimbPose): number {
-  return Math.abs(limbPose1.leftHipAngle - limbPose2.leftHipAngle);
+function hipFlexionDelta(legPose1: LegPose, legPose2: LegPose): number {
+  return Math.abs(legPose1.hipFlexionAngle - legPose2.hipFlexionAngle);
 }
 
-function rightHipDelta(limbPose1: LimbPose, limbPose2: LimbPose): number {
-  return Math.abs(limbPose1.rightHipAngle - limbPose2.rightHipAngle);
+function kneeFlexionDelta(legPose1: LegPose, legPose2: LegPose): number {
+  return Math.abs(legPose1.kneeFlexionAngle - legPose2.kneeFlexionAngle);
 }

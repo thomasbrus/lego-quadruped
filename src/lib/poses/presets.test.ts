@@ -17,8 +17,8 @@ import {
   upPose,
   zeroPose,
 } from "./presets";
-import { forwardKinematics } from "../kinematics/forward2";
-import { inverseKinematics } from "../kinematics/inverse2";
+import { forwardKinematics } from "../kinematics/forward";
+import { inverseKinematics } from "../kinematics/inverse";
 
 describe("presets", () => {
   test("calculates zero pose", () => {

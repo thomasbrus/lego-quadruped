@@ -1,6 +1,6 @@
 import { Vector2 } from "three";
-import { hipAbductionFrames, hipAbductionRange, hipFlexionFrames, kneeFlexionFrames, legFrames } from "../kinematics/config2";
-import { forwardKinematics } from "../kinematics/forward2";
+import { hipAbductionFrames, hipAbductionRange, hipFlexionFrames, kneeFlexionFrames, legFrames } from "../kinematics/config";
+import { forwardKinematics } from "../kinematics/forward";
 import { centerPose, downPose, upPose } from "./presets";
 import { circleIntersection } from "../geometry";
 import { degToRad } from "three/src/math/MathUtils.js";
@@ -64,4 +64,25 @@ export function maxRotationZ() {
   const hipFlexionPosition = circleIntersection(kneeFlexionPosition, hipFlexionLength, new Vector2(0, 0), baseWidth);
 
   return Math.atan2(hipFlexionPosition.y, -hipFlexionPosition.x);
+}
+
+export function maxTranslationX() {
+  const [centerPosition] = forwardKinematics(centerPose());
+  const hipFlexionLength = hipFlexionFrames[0].offset.length();
+  const kneeFlexionLength = kneeFlexionFrames[0].offset.length();
+  const height = centerPosition.y + hipFlexionLength;
+
+  return Math.sqrt(kneeFlexionLength * kneeFlexionLength - height * height);
+}
+
+export function maxTranslationY() {
+  const maxHeight = hipFlexionFrames[0].offset.length() + kneeFlexionFrames[0].offset.length();
+  const minHeight = Math.hypot(hipFlexionFrames[0].offset.length(), kneeFlexionFrames[0].offset.length());
+
+  return (maxHeight - minHeight) / 2;
+}
+
+export function maxTranslationZ() {
+  const frontFootPosition = forwardKinematics(centerPose())[1];
+  return Math.sin(degToRad(hipAbductionRange / 2)) * -frontFootPosition.y;
 }

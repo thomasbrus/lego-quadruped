@@ -1,5 +1,5 @@
 import DefaultLayout from "@/layouts/default";
-import { Dashboard } from "@/components/dashboard2";
+import { Dashboard } from "@/components/dashboard";
 
 export default function IndexPage() {
   return (

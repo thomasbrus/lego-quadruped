@@ -4,9 +4,8 @@ import { Panel } from "./panel";
 
 export function HubsPanel() {
   const items = [
-    { name: "Technic Hub A", batteryLevel: 98 },
-    { name: "Technic Hub B", batteryLevel: 48 },
-    { name: "Technic Hub C", batteryLevel: 18 },
+    { name: "Inventor Hub A", batteryLevel: 98 },
+    { name: "Inventor Hub B", batteryLevel: 48 },
   ];
 
   function batteryLevelColor(batteryLevel: number) {

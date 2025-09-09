@@ -3,6 +3,7 @@ import { Pose } from "@/lib/poses/pose";
 import { solveTransitionDuration } from "./lib/kinematics/transition";
 import { motorMaxSpeed } from "./lib/kinematics/config";
 import { clamp } from "./lib/kinematics/utils";
+import { centerPose } from "./lib/poses/presets";
 
 type Settings = { motorSpeed: number };
 
@@ -17,8 +18,8 @@ interface StoreState {
 }
 
 export const useStore = create<StoreState>((set, get) => ({
-  pose: Pose.zero(),
-  targetPose: Pose.zero(),
+  pose: centerPose(),
+  targetPose: centerPose(),
   isAnimating: false,
   settings: { motorSpeed: 500 },
   setSettings: (settings: Settings) => set({ settings: { ...get().settings, ...settings } }),

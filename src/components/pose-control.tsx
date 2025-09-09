@@ -19,50 +19,58 @@ import { Pose } from "@/lib/poses/pose";
 import { ControlSlider } from "./controls";
 import { Euler, Quaternion } from "three";
 import { groundKinematics, solveBodyRotation, solveBodyTranslation } from "@/lib/kinematics/ground";
-import { leanLeftPose, leanRightPose, lookLeftPose, lookRightPose, tiltDownPose, tiltUpPose } from "@/lib/kinematics/poses";
 import { mapLinear } from "three/src/math/MathUtils.js";
 import {
-  maxRotationX,
-  maxRotationY,
-  maxRotationZ,
-  maxTranslationX,
-  maxTranslationY,
-  maxTranslationZ,
-  minRotationX,
-  minRotationY,
-  minRotationZ,
-  minTranslationX,
-  minTranslationY,
-  minTranslationZ,
-} from "@/lib/kinematics/workspace";
+  backwardPose,
+  centerPose,
+  downPose,
+  fallBackwardPose,
+  fallForwardPose,
+  fallLeftPose,
+  fallRightPose,
+  forwardPose,
+  leanLeftPose,
+  leanRightPose,
+  leftPose,
+  lookLeftPose,
+  lookRightPose,
+  rightPose,
+  tiltDownPose,
+  tiltUpPose,
+  turnLeftPose,
+  turnRightPose,
+  upPose,
+  zeroPose,
+} from "@/lib/poses/presets";
+import { maxRotationX, maxRotationY, maxRotationZ, maxTranslationX, maxTranslationY, maxTranslationZ } from "@/lib/poses/limits";
 
 type Preset = {
   name: string;
-  pose: Pose;
+  pose: () => Pose;
   color?: ButtonProps["color"];
 };
 
 const presets: Preset[] = [
-  { name: "Up", pose: Pose.up() },
-  { name: "Down", pose: Pose.down() },
-  { name: "Center", pose: Pose.center() },
-  { name: "Zero", pose: Pose.zero() },
-  { name: "Tilt up", pose: tiltUpPose() },
-  { name: "Tilt down", pose: tiltDownPose() },
-  { name: "Lean left", pose: leanLeftPose() },
-  { name: "Lean right", pose: leanRightPose() },
-  { name: "Left", pose: Pose.left() },
-  { name: "Right", pose: Pose.right() },
-  { name: "Forward", pose: Pose.forward(), color: "warning" },
-  { name: "Backward", pose: Pose.backward(), color: "warning" },
-  { name: "Fall left", pose: Pose.fallLeft(), color: "warning" },
-  { name: "Fall right", pose: Pose.fallRight(), color: "warning" },
-  { name: "Fall forward", pose: Pose.fallForward(), color: "warning" },
-  { name: "Fall backward", pose: Pose.fallBackward(), color: "warning" },
-  { name: "Look left", pose: lookLeftPose() },
-  { name: "Look right", pose: lookRightPose() },
-  { name: "Turn left", pose: Pose.turnLeft(), color: "danger" },
-  { name: "Turn right", pose: Pose.turnRight(), color: "danger" },
+  { name: "Up", pose: upPose },
+  { name: "Down", pose: downPose },
+  { name: "Center", pose: centerPose },
+  { name: "Zero", pose: zeroPose },
+  { name: "Tilt up", pose: tiltUpPose },
+  { name: "Tilt down", pose: tiltDownPose },
+  { name: "Lean left", pose: leanLeftPose },
+  { name: "Lean right", pose: leanRightPose },
+  { name: "Left", pose: leftPose },
+  { name: "Right", pose: rightPose },
+  { name: "Forward", pose: forwardPose, color: "warning" },
+  { name: "Backward", pose: backwardPose, color: "warning" },
+  { name: "Fall left", pose: fallLeftPose, color: "warning" },
+  { name: "Fall right", pose: fallRightPose, color: "warning" },
+  { name: "Fall forward", pose: fallForwardPose, color: "warning" },
+  { name: "Fall backward", pose: fallBackwardPose, color: "warning" },
+  { name: "Look left", pose: lookLeftPose },
+  { name: "Look right", pose: lookRightPose },
+  { name: "Turn left", pose: turnLeftPose, color: "danger" },
+  { name: "Turn right", pose: turnRightPose, color: "danger" },
 ];
 
 function sliderEndContent(Icon1: React.ComponentType<{ className?: string }>, Icon2: React.ComponentType<{ className?: string }>) {
@@ -85,22 +93,22 @@ function RotationTabContent() {
     groundKinematics(quaternion, solveBodyTranslation(targetPose)).map(setTargetPose);
   };
 
-  const leanLeftRight = mapLinear(bodyRotation.x, minRotationX, maxRotationX, -100, 100);
-  const turnLeftRight = mapLinear(bodyRotation.y, minRotationY, maxRotationY, -100, 100);
-  const tiltDownUp = mapLinear(bodyRotation.z, minRotationZ, maxRotationZ, -100, 100);
+  const leanLeftRight = mapLinear(bodyRotation.x, -maxRotationX(), maxRotationX(), -100, 100);
+  const turnLeftRight = mapLinear(bodyRotation.y, -maxRotationY(), maxRotationY(), -100, 100);
+  const tiltDownUp = mapLinear(bodyRotation.z, -maxRotationZ(), maxRotationZ(), -100, 100);
 
   const handleLeanLeftRightChange = (value: number) => {
-    const mappedValue = mapLinear(value, -100, 100, minRotationX, maxRotationX);
+    const mappedValue = mapLinear(value, -100, 100, -maxRotationX(), maxRotationX());
     applyRotation({ rotateX: mappedValue });
   };
 
   const handleTurnLeftRightChange = (value: number) => {
-    const mappedValue = mapLinear(value, -100, 100, minRotationY, maxRotationY);
+    const mappedValue = mapLinear(value, -100, 100, -maxRotationY(), maxRotationY());
     applyRotation({ rotateY: mappedValue });
   };
 
   const handleTiltDownUpChange = (value: number) => {
-    const mappedValue = mapLinear(value, -100, 100, minRotationZ, maxRotationZ);
+    const mappedValue = mapLinear(value, -100, 100, -maxRotationZ(), maxRotationZ());
     applyRotation({ rotateZ: mappedValue });
   };
 
@@ -142,22 +150,22 @@ function TranslationTabContent() {
     groundKinematics(quaternion, bodyTranslation).map(setTargetPose);
   };
 
-  const backwardForward = mapLinear(bodyTranslation.x, minTranslationX, maxTranslationX, -100, 100);
-  const leftRight = mapLinear(bodyTranslation.z, minTranslationZ, maxTranslationZ, -100, 100);
-  const downUp = mapLinear(bodyTranslation.y, minTranslationY, maxTranslationY, -100, 100);
+  const backwardForward = mapLinear(bodyTranslation.x, -maxTranslationX(), maxTranslationX(), -100, 100);
+  const leftRight = mapLinear(bodyTranslation.z, -maxTranslationZ(), maxTranslationZ(), -100, 100);
+  const downUp = mapLinear(bodyTranslation.y, -maxTranslationY(), maxTranslationY(), -100, 100);
 
   const handleBackwardForwardChange = (value: number) => {
-    const mappedValue = mapLinear(value, -100, 100, minTranslationX, maxTranslationX);
+    const mappedValue = mapLinear(value, -100, 100, -maxTranslationX(), maxTranslationX());
     applyTranslation({ translateX: mappedValue });
   };
 
   const handleLeftRightChange = (value: number) => {
-    const mappedValue = mapLinear(value, -100, 100, minTranslationZ, maxTranslationZ);
+    const mappedValue = mapLinear(value, -100, 100, -maxTranslationZ(), maxTranslationZ());
     applyTranslation({ translateZ: mappedValue });
   };
 
   const handleDownUpChange = (value: number) => {
-    const mappedValue = mapLinear(value, -100, 100, minTranslationY, maxTranslationY);
+    const mappedValue = mapLinear(value, -100, 100, -maxTranslationY(), maxTranslationY());
     applyTranslation({ translateY: mappedValue });
   };
 
@@ -192,7 +200,7 @@ export function PoseControlPanel() {
     <Panel
       title="Pose control"
       actions={
-        <Button variant="faded" size="sm" onPress={() => setTargetPose(Pose.center())}>
+        <Button variant="faded" size="sm" onPress={() => setTargetPose(centerPose())}>
           Reset
         </Button>
       }
@@ -201,7 +209,7 @@ export function PoseControlPanel() {
         <Tab key="presets" title="Presets">
           <div className="grid grid-cols-4 gap-3">
             {presets.map((preset) => (
-              <Button key={preset.name} variant="faded" color={preset.color} size="sm" onPress={() => setTargetPose(preset.pose)}>
+              <Button key={preset.name} variant="faded" color={preset.color} size="sm" onPress={() => setTargetPose(preset.pose())}>
                 {preset.name}
               </Button>
             ))}

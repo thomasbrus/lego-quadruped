@@ -1,6 +1,6 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
 import { degToRad, radToDeg } from "three/src/math/MathUtils.js";
-import { hipRange, shoulderRange } from "./config";
+import { hipAbductionRange, hipFlexionRange, kneeFlexionRange } from "./config";
 import { Pose } from "../poses/pose";
 import { groundKinematics, solveBodyRotation, solveBodyTranslation } from "./ground";
 import { Maybe } from "@sweet-monads/maybe";
@@ -21,22 +21,36 @@ export function clamp(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
-export function shoulderAngleFromPercentage(percentage: number): number {
-  return (degToRad(shoulderRange / 2) * percentage) / 100;
+export function hipAbductionAngleFromPercentage(percentage: number): number {
+  return angleFromPercentage(-percentage, hipAbductionRange);
 }
 
-export function shoulderAngleFromRad(radians: number): number {
-  const degrees = radToDeg(radians);
-  return (degrees / (shoulderRange / 2)) * 100;
+export function hipFlexionAngleFromPercentage(percentage: number): number {
+  return angleFromPercentage(percentage - 100, hipFlexionRange);
 }
 
-export function hipAngleFromPercentage(percentage: number): number {
-  return (degToRad(hipRange / 2) * percentage) / 100;
+export function kneeFlexionAngleFromPercentage(percentage: number): number {
+  return angleFromPercentage(percentage, kneeFlexionRange);
 }
 
-export function hipAngleFromRad(radians: number): number {
-  const degrees = radToDeg(radians);
-  return (degrees / (hipRange / 2)) * 100;
+function angleFromPercentage(percentage: number, range: number): number {
+  return (degToRad(range / 2) * percentage) / 100;
+}
+
+export function hipAbductionPercentageFromAngle(angle: number): number {
+  return percentageFromAngle(-angle, hipAbductionRange);
+}
+
+export function hipFlexionPercentageFromAngle(angle: number): number {
+  return percentageFromAngle(angle, hipFlexionRange) + 100;
+}
+
+export function kneeFlexionPercentageFromAngle(angle: number): number {
+  return percentageFromAngle(angle, kneeFlexionRange);
+}
+
+function percentageFromAngle(angle: number, range: number): number {
+  return (radToDeg(angle) * 100) / (range / 2);
 }
 
 function eulerLerp(startRotation: Euler, targetRotation: Euler, progress: number): Euler {
