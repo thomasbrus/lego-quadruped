@@ -91,6 +91,11 @@ async def set_knee_flexion_motor_percentage(motor: Motor, percentage):
     await motor.run_target(speed=percentage_to_speed(100, KNEE_FLEXION_RPM), target_angle=target_angle)
 
 
+async def set_left_leg_pose(hip_abduction_percentage, hip_flexion_percentage, knee_flexion_percentage):
+    # TODO: Implement me
+    pass
+
+
 def setup_motors():
     left_hip_abduction_motor.reset_angle(0)
     left_hip_flexion_motor.reset_angle(0)
@@ -143,7 +148,14 @@ async def demo(calibrate=False):
     )
     await wait(1000)
 
-    await teardown_motors()
+
+def loop():
+    while True:
+        pass
 
 
-run_task(demo(calibrate=False))
+try:
+    run_task(demo(calibrate=False))
+    loop()
+except SystemExit:
+    run_task(teardown_motors())
