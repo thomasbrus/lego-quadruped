@@ -4,158 +4,143 @@ from pybricks.parameters import Port, Button, Direction, Axis, Color
 from pybricks.pupdevices import Motor
 from pybricks.tools import wait, multitask, run_task
 
-HIP_ABDUCTION_GEARS = [[12, 20], [8, 60]]
-HIP_FLEXION_GEARS = [12, 60]
-KNEE_FLEXION_GEARS = [[8, 24], [12, 60]]
 
 hub = InventorHub()
 
-left_hip_abduction_motor = Motor(Port.D, gears=HIP_ABDUCTION_GEARS, positive_direction=Direction.COUNTERCLOCKWISE)
-left_hip_flexion_motor = Motor(Port.E, gears=HIP_FLEXION_GEARS, positive_direction=Direction.COUNTERCLOCKWISE)
-left_knee_flexion_motor = Motor(Port.F, gears=KNEE_FLEXION_GEARS)
 
-right_hip_abduction_motor = Motor(Port.A, gears=HIP_ABDUCTION_GEARS)
-right_hip_flexion_motor = Motor(Port.B, gears=HIP_FLEXION_GEARS)
-right_knee_flexion_motor = Motor(Port.C, gears=KNEE_FLEXION_GEARS, positive_direction=Direction.COUNTERCLOCKWISE)
+class LegMotor:
+    def __init__(self, port: Port, positive_direction):
+        self.motor = Motor(port, positive_direction=positive_direction)
+        self.motor.reset_angle(0)
 
+    def rpm(self):
+        pass
 
-def rpm_to_dps(rpm):
-    return rpm * 6
+    def ratio(self):
+        pass
 
+    def range(self):
+        pass
 
-HIP_ABDUCTION_RPM = rpm_to_dps(198)
-HIP_FLEXION_RPM = rpm_to_dps(156)
-KNEE_FLEXION_RPM = rpm_to_dps(138)
+    def rpm_to_dps(self):
+        return self.rpm * 6
 
+    def percentage_to_speed(self, percentage):
+        return percentage / 100 * self.rpm_to_dps()
 
-def percentage_to_speed(percentage, max_speed):
-    return percentage / 100 * max_speed
+    def angle_from_percentage(self, percentage):
+        return percentage / 100 * (self.range() / 2)
 
+    async def calibrate(self):
+        pass
 
-HIP_ABDUCTION_RANGE = 45
-HIP_FLEXION_RANGE = 90
-KNEE_FLEXION_RANGE = 180
-
-
-def hip_abduction_angle_from_percentage(percentage):
-    return percentage / 100 * (HIP_ABDUCTION_RANGE / 2)
-
-
-def hip_flexion_angle_from_percentage(percentage):
-    return percentage / 100 * (HIP_FLEXION_RANGE / 2)
+    async def center(self):
+        await self.motor.run_target(speed=self.percentage_to_speed(100), target_angle=0)
 
 
-def knee_flexion_angle_from_percentage(percentage):
-    return percentage / 100 * (KNEE_FLEXION_RANGE / 2)
+class HipAbductionMotor(LegMotor):
+    def rpm(self):
+        return 198
+
+    def ratio(self):
+        return (12 / 20) * (8 / 60)
+
+    def range(self):
+        return 45
+
+    async def calibrate(self):
+        await self.motor.run_until_stalled(speed=-self.percentage_to_speed(100), duty_limit=25)
+        self.motor.reset_angle(-64)
 
 
-async def calibrate_hip_abduction_motor(motor: Motor):
-    await motor.run_until_stalled(speed=-percentage_to_speed(100, HIP_ABDUCTION_RPM), duty_limit=25)
-    motor.reset_angle(-64)
+class HipFlexionMotor(LegMotor):
+    def rpm(self):
+        return 156
+
+    def ratio(self):
+        return 12 / 60
+
+    def range(self):
+        return 90
+
+    async def calibrate(self):
+        await self.motor.run_until_stalled(speed=-self.percentage_to_speed(100), duty_limit=25)
+        self.motor.reset_angle(-45 - 5)
 
 
-async def calibrate_hip_flexion_motor(motor: Motor):
-    await motor.run_until_stalled(speed=-percentage_to_speed(100, HIP_FLEXION_RPM), duty_limit=25)
-    motor.reset_angle(-45 - 5)
+class KneeFlexionMotor(LegMotor):
+    def rpm(self):
+        return 138
+
+    def ratio(self):
+        return (8 / 24) * (12 / 60)
+
+    def range(self):
+        return 180
+
+    async def calibrate(self):
+        await self.motor.run_until_stalled(speed=self.percentage_to_speed(100), duty_limit=50)
+        self.motor.reset_angle(90 + 20)
 
 
-async def calibrate_knee_flexion_motor(motor: Motor):
-    await motor.run_until_stalled(speed=-percentage_to_speed(100, KNEE_FLEXION_RPM), duty_limit=50)
-    motor.reset_angle(-90 - 20)
+class LegPose:
+    def __init__(self, hip_abduction_motor, hip_flexion_motor, knee_flexion_motor):
+        self.hip_abduction_motor = hip_abduction_motor
+        self.hip_flexion_motor = hip_flexion_motor
+        self.knee_flexion_motor = knee_flexion_motor
 
 
-async def center_hip_abduction_motor(motor: Motor):
-    await motor.run_target(speed=percentage_to_speed(100, HIP_ABDUCTION_RPM), target_angle=0)
+left_hip_abduction_motor = HipAbductionMotor(Port.D, positive_direction=Direction.COUNTERCLOCKWISE)
+left_hip_flexion_motor = HipFlexionMotor(Port.E, positive_direction=Direction.COUNTERCLOCKWISE)
+left_knee_flexion_motor = KneeFlexionMotor(Port.F)
+
+right_hip_abduction_motor = HipAbductionMotor(Port.A)
+right_hip_flexion_motor = HipFlexionMotor(Port.B)
+right_knee_flexion_motor = KneeFlexionMotor(Port.C, positive_direction=Direction.COUNTERCLOCKWISE)
+
+left_leg_pose = LegPose(left_hip_abduction_motor, left_hip_flexion_motor, left_knee_flexion_motor)
+right_leg_pose = LegPose(right_hip_abduction_motor, right_hip_flexion_motor, right_knee_flexion_motor)
 
 
-async def center_hip_flexion_motor(motor: Motor):
-    await motor.run_target(speed=percentage_to_speed(100, HIP_FLEXION_RPM), target_angle=0)
-
-
-async def center_knee_flexion_motor(motor: Motor):
-    await motor.run_target(speed=percentage_to_speed(100, KNEE_FLEXION_RPM), target_angle=0)
-
-
-async def set_hip_abduction_motor_percentage(motor: Motor, percentage):
-    target_angle = hip_abduction_angle_from_percentage(percentage)
-    await motor.run_target(speed=percentage_to_speed(100, HIP_ABDUCTION_RPM), target_angle=target_angle)
-
-
-async def set_hip_flexion_motor_percentage(motor: Motor, percentage):
-    target_angle = hip_flexion_angle_from_percentage(percentage)
-    await motor.run_target(speed=percentage_to_speed(100, HIP_FLEXION_RPM), target_angle=target_angle)
-
-
-async def set_knee_flexion_motor_percentage(motor: Motor, percentage):
-    target_angle = knee_flexion_angle_from_percentage(percentage)
-    await motor.run_target(speed=percentage_to_speed(100, KNEE_FLEXION_RPM), target_angle=target_angle)
-
-
-async def set_left_leg_pose(hip_abduction_percentage, hip_flexion_percentage, knee_flexion_percentage):
-    # TODO: Implement me
-    pass
-
-
-def setup_motors():
-    left_hip_abduction_motor.reset_angle(0)
-    left_hip_flexion_motor.reset_angle(0)
-    left_knee_flexion_motor.reset_angle(0)
-    right_hip_abduction_motor.reset_angle(0)
-    right_hip_flexion_motor.reset_angle(0)
-    right_knee_flexion_motor.reset_angle(0)
-
-
-async def teardown_motors():
+async def teardown():
     await multitask(
-        set_hip_abduction_motor_percentage(left_hip_abduction_motor, 0),
-        set_hip_abduction_motor_percentage(right_hip_abduction_motor, 0),
-        set_hip_flexion_motor_percentage(left_hip_flexion_motor, 0),
-        set_hip_flexion_motor_percentage(right_hip_flexion_motor, 0),
-        set_knee_flexion_motor_percentage(left_knee_flexion_motor, 0),
-        set_knee_flexion_motor_percentage(right_knee_flexion_motor, 0),
+        left_hip_abduction_motor.center(),
+        right_hip_abduction_motor.center(),
+        left_hip_flexion_motor.center(),
+        right_hip_flexion_motor.center(),
+        left_knee_flexion_motor.center(),
+        right_knee_flexion_motor.center(),
     )
 
 
 async def calibration():
     await multitask(
-        calibrate_hip_flexion_motor(left_hip_flexion_motor),
-        calibrate_hip_flexion_motor(right_hip_flexion_motor),
-        calibrate_knee_flexion_motor(left_knee_flexion_motor),
-        calibrate_knee_flexion_motor(right_knee_flexion_motor),
+        left_hip_flexion_motor.calibrate(),
+        left_knee_flexion_motor.calibrate(),
+        right_hip_flexion_motor.calibrate(),
+        right_knee_flexion_motor.calibrate(),
     )
+
+    await multitask(left_hip_abduction_motor.calibrate(), right_hip_abduction_motor.calibrate())
 
     await multitask(
-        center_hip_flexion_motor(left_hip_flexion_motor),
-        center_hip_flexion_motor(right_hip_flexion_motor),
-        center_knee_flexion_motor(left_knee_flexion_motor),
-        center_knee_flexion_motor(right_knee_flexion_motor),
+        left_hip_abduction_motor.center(),
+        left_hip_flexion_motor.center(),
+        left_knee_flexion_motor.center(),
+        right_hip_abduction_motor.center(),
+        right_hip_flexion_motor.center(),
+        right_knee_flexion_motor.center(),
     )
-
-    await multitask(calibrate_hip_abduction_motor(left_hip_abduction_motor), calibrate_hip_abduction_motor(right_hip_abduction_motor))
-    await multitask(center_hip_abduction_motor(left_hip_abduction_motor), center_hip_abduction_motor(right_hip_abduction_motor))
 
 
 async def demo(calibrate=False):
-    setup_motors()
-
     if calibrate:
         await calibration()
-
-    await set_hip_flexion_motor_percentage(left_hip_flexion_motor, -100)
-    await wait(1000)
-    await multitask(
-        set_hip_flexion_motor_percentage(left_hip_flexion_motor, 0), set_knee_flexion_motor_percentage(left_knee_flexion_motor, -100)
-    )
-    await wait(1000)
-
-
-def loop():
-    while True:
-        pass
 
 
 try:
     run_task(demo(calibrate=False))
-    loop()
 except SystemExit:
-    run_task(teardown_motors())
+    run_task(teardown())
+finally:
+    run_task(teardown())
