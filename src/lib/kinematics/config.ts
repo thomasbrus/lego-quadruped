@@ -12,17 +12,17 @@ export const hipFlexionRange = 90;
 export const kneeFlexionRange = 180;
 
 export const legFrames = [
-  new Frame({ axis: positiveYAxis, offset: new Vector3(9, 0, -13) }),
-  new Frame({ axis: positiveYAxis, offset: new Vector3(9, 0, 13) }),
-  new Frame({ axis: positiveYAxis, offset: new Vector3(-9, 0, -13) }),
-  new Frame({ axis: positiveYAxis, offset: new Vector3(-9, 0, 13) }),
+  new Frame({ axis: positiveYAxis, offset: new Vector3(8, 0, -8) }),
+  new Frame({ axis: positiveYAxis, offset: new Vector3(8, 0, 8) }),
+  new Frame({ axis: positiveYAxis, offset: new Vector3(-8, 0, -8) }),
+  new Frame({ axis: positiveYAxis, offset: new Vector3(-8, 0, 8) }),
 ];
 
 export const hipAbductionFrames = [
-  new Frame({ axis: positiveXAxis, offset: new Vector3(8, 0, 0) }),
-  new Frame({ axis: positiveXAxis, offset: new Vector3(8, 0, 0) }),
-  new Frame({ axis: negativeXAxis, offset: new Vector3(-8, 0, 0) }),
-  new Frame({ axis: negativeXAxis, offset: new Vector3(-8, 0, 0) }),
+  new Frame({ axis: positiveXAxis, offset: new Vector3(8, -2, 0) }),
+  new Frame({ axis: positiveXAxis, offset: new Vector3(8, -2, 0) }),
+  new Frame({ axis: negativeXAxis, offset: new Vector3(-8, -2, 0) }),
+  new Frame({ axis: negativeXAxis, offset: new Vector3(-8, -2, 0) }),
 ];
 
 export const hipFlexionFrames = [

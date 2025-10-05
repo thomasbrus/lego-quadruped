@@ -53,8 +53,10 @@ function HipAbduction({ index, children }: { index: number; children?: React.Rea
 
   return (
     <Joint type="motor" quaternion={hipAbductionFrame.withRelativeAngle(angle).toQuaternion()}>
-      <Link type="fixed" offset={hipAbductionFrame.offset}>
-        {children}
+      <Link type="fixed" offset={hipAbductionFrame.yOffset}>
+        <Link type="fixed" offset={hipAbductionFrame.xOffset}>
+          {children}
+        </Link>
       </Link>
     </Joint>
   );

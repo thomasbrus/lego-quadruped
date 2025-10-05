@@ -9,21 +9,27 @@ hub = InventorHub()
 
 
 class LegMotor:
-    def __init__(self, port: Port, positive_direction):
-        self.motor = Motor(port, positive_direction=positive_direction)
+    def __init__(self, port: Port, positive_direction=Direction.CLOCKWISE):
+        self.motor = Motor(port, positive_direction=positive_direction, gears=self.gears())
         self.motor.reset_angle(0)
 
     def rpm(self):
         pass
 
-    def ratio(self):
+    def gears(self):
         pass
+
+    def ratio(self):
+        ratio = 1.0
+        for train in self.gears:
+            ratio *= train[-1] / train[0]
+        return ratio
 
     def range(self):
         pass
 
     def rpm_to_dps(self):
-        return self.rpm * 6
+        return self.rpm() * 6
 
     def percentage_to_speed(self, percentage):
         return percentage / 100 * self.rpm_to_dps()
@@ -37,13 +43,17 @@ class LegMotor:
     async def center(self):
         await self.motor.run_target(speed=self.percentage_to_speed(100), target_angle=0)
 
+    async def run_target(self, speed, target_angle):
+        print(f"Running motor to {self.angle_from_percentage(target_angle)} at speed {self.percentage_to_speed(speed)}")
+        await self.motor.run_target(speed=self.percentage_to_speed(speed), target_angle=self.angle_from_percentage(target_angle))
+
 
 class HipAbductionMotor(LegMotor):
     def rpm(self):
         return 198
 
-    def ratio(self):
-        return (12 / 20) * (8 / 60)
+    def gears(self):
+        return [[12, 20], [8, 60]]
 
     def range(self):
         return 45
@@ -57,8 +67,8 @@ class HipFlexionMotor(LegMotor):
     def rpm(self):
         return 156
 
-    def ratio(self):
-        return 12 / 60
+    def gears(self):
+        return [[12, 60]]
 
     def range(self):
         return 90
@@ -72,8 +82,8 @@ class KneeFlexionMotor(LegMotor):
     def rpm(self):
         return 138
 
-    def ratio(self):
-        return (8 / 24) * (12 / 60)
+    def gears(self):
+        return [[8, 24], [12, 60]]
 
     def range(self):
         return 180
@@ -84,10 +94,15 @@ class KneeFlexionMotor(LegMotor):
 
 
 class LegPose:
-    def __init__(self, hip_abduction_motor, hip_flexion_motor, knee_flexion_motor):
-        self.hip_abduction_motor = hip_abduction_motor
-        self.hip_flexion_motor = hip_flexion_motor
-        self.knee_flexion_motor = knee_flexion_motor
+    def __init__(self, hip_abduction_percentage, hip_flexion_percentage, knee_flexion_percentage):
+        self.hip_abduction_percentage = hip_abduction_percentage
+        self.hip_flexion_percentage = hip_flexion_percentage
+        self.knee_flexion_percentage = knee_flexion_percentage
+
+
+class Pose:
+    def __init__(self, leg_poses):
+        self.leg_poses = leg_poses
 
 
 left_hip_abduction_motor = HipAbductionMotor(Port.D, positive_direction=Direction.COUNTERCLOCKWISE)
@@ -136,6 +151,32 @@ async def calibration():
 async def demo(calibrate=False):
     if calibrate:
         await calibration()
+
+    await multitask(
+        left_hip_flexion_motor.run_target(speed=100, target_angle=-100),
+        right_hip_flexion_motor.run_target(speed=100, target_angle=-100),
+    )
+
+    await wait(2000)
+
+    await multitask(
+        left_hip_flexion_motor.run_target(speed=4.5, target_angle=8),
+        left_knee_flexion_motor.run_target(speed=100, target_angle=-100),
+        right_hip_flexion_motor.run_target(speed=4.5, target_angle=8),
+        right_knee_flexion_motor.run_target(speed=100, target_angle=-100),
+    )
+
+    await wait(2000)
+
+    await multitask(
+        left_hip_flexion_motor.run_target(speed=4.5, target_angle=-100),
+        left_knee_flexion_motor.run_target(speed=100, target_angle=0),
+        right_hip_flexion_motor.run_target(speed=4.5, target_angle=-100),
+        right_knee_flexion_motor.run_target(speed=100, target_angle=0),
+    )
+
+    while True:
+        await wait(10)
 
 
 try:
