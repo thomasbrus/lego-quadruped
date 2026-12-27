@@ -13,9 +13,17 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
   return (
     <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-card px-4">
       <div className="flex items-center gap-4">
-        <Text as="h1" variant="title">
-          {m.app_name()}
-        </Text>
+        <div className="flex items-center gap-2">
+          <img
+            src="/favicon.svg"
+            alt=""
+            aria-hidden="true"
+            className="size-6 shrink-0"
+          />
+          <Text as="h1" variant="title">
+            {m.app_name()}
+          </Text>
+        </div>
 
         <nav
           aria-label={m.nav_primary_label()}
