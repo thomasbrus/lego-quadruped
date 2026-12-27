@@ -43,6 +43,21 @@ describe("PartsPage", () => {
     expect(
       screen.getByRole("heading", { name: "Large Angular Motor" })
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Medium Angular Motor" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "SPIKE Prime Hub" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Robot Inventor Hub" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "60 Tooth Turntable Top" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "60 Tooth Turntable Base" })
+    ).toBeInTheDocument();
 
     const rotateBtn = screen.getByRole("button", { name: "Auto-rotate" });
     expect(rotateBtn).toHaveAttribute("aria-pressed", "true");

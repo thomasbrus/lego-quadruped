@@ -7,19 +7,32 @@ import {
   createPinHolePath,
 } from "./primitives";
 
+export interface AngularMotorOptions {
+  name: string;
+  /** Box length along X in studs. */
+  length: number;
+  /** Box height along Y in studs (excluding 1-stud top output cylinder). */
+  boxHeight: number;
+  /** Box width along Z in studs. */
+  width: number;
+  /** Center X position of the 3-stud output cylinder. */
+  hubX: number;
+}
+
 /**
- * Builds a schematic LEGO Powered Up Large Angular Motor (88017 / 54675)
- * as a light-gray box with a dark-gray output cylinder extruding from one side (top),
- * reusing shared cross-axle and pin-hole cutout primitives on the cylinder.
- *
- * Standard LEGO Technic dimensions (1 stud = 8 mm):
- * - Box:      9 studs (L, X) x 3 studs (H, Y) x 5 studs (W, Z)
- * - Cylinder: 3 studs diameter, extruding 1 stud from the top (+Y) face
- * - Envelope: 9 x 4 x 5 studs
+ * Shared builder for schematic LEGO Powered Up Angular Motors:
+ * a light-gray box with a dark-gray 3-stud output cylinder extruding 1 stud
+ * from the top (+Y) face, reusing shared cross-axle and pin-hole cutouts.
  */
-export function createLargeAngularMotorGroup(): THREE.Group {
+export function createAngularMotorGroup({
+  name,
+  length,
+  boxHeight,
+  width,
+  hubX,
+}: AngularMotorOptions): THREE.Group {
   const group = new THREE.Group();
-  group.name = "large-angular-motor-88017";
+  group.name = name;
 
   const boxMat = new THREE.MeshStandardMaterial({
     color: SCHEMATIC_COLORS.slate400,
@@ -32,8 +45,7 @@ export function createLargeAngularMotorGroup(): THREE.Group {
     metalness: 0.15,
   });
 
-  // Main rectangular housing: 9 (X) x 3 (Y) x 5 (Z) studs
-  const boxGeom = new THREE.BoxGeometry(9, 3, 5);
+  const boxGeom = new THREE.BoxGeometry(length, boxHeight, width);
   const boxMesh = new THREE.Mesh(boxGeom, boxMat);
   boxMesh.add(
     new THREE.LineSegments(
@@ -47,9 +59,6 @@ export function createLargeAngularMotorGroup(): THREE.Group {
   );
   group.add(boxMesh);
 
-  // Dark-gray output cylinder extruding 1 stud from the top (+Y) face only,
-  // with real shared center cross-axle and 4 radial pin-hole cutouts
-  const hubX = 2.5;
   const hubGeom = createExtrudedDiscGeometry({
     radius: 1.5,
     depth: 1,
@@ -65,7 +74,7 @@ export function createLargeAngularMotorGroup(): THREE.Group {
   hubGeom.rotateX(-Math.PI / 2);
 
   const cylinderMesh = new THREE.Mesh(hubGeom, cylinderMat);
-  cylinderMesh.position.set(hubX, 2.0, 0);
+  cylinderMesh.position.set(hubX, boxHeight / 2 + 0.5, 0);
   cylinderMesh.add(
     new THREE.LineSegments(
       new THREE.EdgesGeometry(hubGeom, 25),
@@ -79,4 +88,32 @@ export function createLargeAngularMotorGroup(): THREE.Group {
   group.add(cylinderMesh);
 
   return group;
+}
+
+/**
+ * Part 88017 — Powered Up Large Angular Motor.
+ * Envelope: 9 (L) x 4 (H) x 5 (W) studs (9x3x5 box + 1-stud top output cylinder).
+ */
+export function createLargeAngularMotorGroup(): THREE.Group {
+  return createAngularMotorGroup({
+    name: "large-angular-motor-88017",
+    length: 9,
+    boxHeight: 3,
+    width: 5,
+    hubX: 2.5,
+  });
+}
+
+/**
+ * Part 88018 — Powered Up Medium Angular Motor.
+ * Envelope: 7 (L) x 4 (H) x 3 (W) studs (7x3x3 box + 1-stud top output cylinder).
+ */
+export function createMediumAngularMotorGroup(): THREE.Group {
+  return createAngularMotorGroup({
+    name: "medium-angular-motor-88018",
+    length: 7,
+    boxHeight: 3,
+    width: 3,
+    hubX: 2.0,
+  });
 }

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 
 import { SCHEMATIC_COLORS } from "./palette";
-import { LEGO_GEAR_MODULE_STUDS, createAxleHolePath } from "./primitives";
+import { createAxleHolePath, createSimpleGearShape } from "./primitives";
 
 export interface SpurGearOptions {
   teeth: number;
@@ -14,45 +14,6 @@ export interface SpurGearOptions {
 }
 
 /**
- * Builds a simple schematic gear 2D profile with crisp rectangular teeth
- * and a shared center cross-axle cutout.
- */
-function createSimpleGearShape(teeth: number): THREE.Shape {
-  const m = LEGO_GEAR_MODULE_STUDS;
-  const pitchRadius = (teeth * m) / 2;
-  const outerRadius = pitchRadius + m * 0.85;
-  const rootRadius = pitchRadius - m * 0.85;
-
-  const step = (Math.PI * 2) / teeth;
-  const shape = new THREE.Shape();
-
-  for (let i = 0; i < teeth; i++) {
-    const a0 = i * step;
-    const a1 = a0 + step * 0.25;
-    const a2 = a0 + step * 0.5;
-    const a3 = a0 + step * 0.75;
-
-    const x0 = Math.cos(a0) * rootRadius;
-    const y0 = Math.sin(a0) * rootRadius;
-    if (i === 0) {
-      shape.moveTo(x0, y0);
-    } else {
-      shape.lineTo(x0, y0);
-    }
-
-    shape.lineTo(Math.cos(a1) * rootRadius, Math.sin(a1) * rootRadius);
-    shape.lineTo(Math.cos(a1) * outerRadius, Math.sin(a1) * outerRadius);
-    shape.lineTo(Math.cos(a2) * outerRadius, Math.sin(a2) * outerRadius);
-    shape.lineTo(Math.cos(a2) * rootRadius, Math.sin(a2) * rootRadius);
-    shape.lineTo(Math.cos(a3) * rootRadius, Math.sin(a3) * rootRadius);
-  }
-  shape.closePath();
-  shape.holes.push(createAxleHolePath());
-
-  return shape;
-}
-
-/**
  * Builds a schematic LEGO Technic flat spur gear centered at the origin,
  * with its rotation axis aligned to the Three.js Z axis.
  */
@@ -61,11 +22,14 @@ export function createSpurGearGroup(options: SpurGearOptions): THREE.Group {
   const group = new THREE.Group();
   group.name = `gear-${teeth}t`;
 
-  const geom = new THREE.ExtrudeGeometry(createSimpleGearShape(teeth), {
-    depth: thickness,
-    bevelEnabled: false,
-    curveSegments: 1,
-  });
+  const geom = new THREE.ExtrudeGeometry(
+    createSimpleGearShape(teeth, [createAxleHolePath()]),
+    {
+      depth: thickness,
+      bevelEnabled: false,
+      curveSegments: 1,
+    }
+  );
   geom.translate(0, 0, -thickness / 2);
 
   const gearMat = new THREE.MeshStandardMaterial({

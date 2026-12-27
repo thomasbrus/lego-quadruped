@@ -6,14 +6,24 @@ import {
   createGear12TGroup,
   createGear20TGroup,
   createLargeAngularMotorGroup,
+  createMediumAngularMotorGroup,
+  createRobotInventorHubGroup,
+  createSpikePrimeHubGroup,
+  createTurntable60TBaseGroup,
+  createTurntable60TTopGroup,
 } from "@/parts";
 
 describe("parts schematic models", () => {
-  it("lists all three initial parts in the catalog", () => {
+  it("lists all eight parts in the catalog", () => {
     expect(PARTS_CATALOG.map((p) => p.partNumber)).toEqual([
       "69779",
       "69778",
       "88017",
+      "88018",
+      "45601",
+      "51515",
+      "18938",
+      "18939",
     ]);
   });
 
@@ -43,7 +53,7 @@ describe("parts schematic models", () => {
     expect(size.z).toBeCloseTo(1.0, 2);
   });
 
-  it("models the Large Angular Motor (88017) as a 9 x 4 x 5 stud box + cylinder envelope", () => {
+  it("models the Large Angular Motor (88017) as a 9 x 4 x 5 stud envelope", () => {
     const group = createLargeAngularMotorGroup();
     const size = new THREE.Box3()
       .setFromObject(group)
@@ -52,5 +62,49 @@ describe("parts schematic models", () => {
     expect(size.x).toBeCloseTo(9.0, 2);
     expect(size.y).toBeCloseTo(4.0, 2);
     expect(size.z).toBeCloseTo(5.0, 2);
+  });
+
+  it("models the Medium Angular Motor (88018) as a 7 x 4 x 3 stud envelope", () => {
+    const group = createMediumAngularMotorGroup();
+    const size = new THREE.Box3()
+      .setFromObject(group)
+      .getSize(new THREE.Vector3());
+
+    expect(size.x).toBeCloseTo(7.0, 2);
+    expect(size.y).toBeCloseTo(4.0, 2);
+    expect(size.z).toBeCloseTo(3.0, 2);
+  });
+
+  it("models both SPIKE Prime (45601) and Robot Inventor (51515) hubs to 11 x 4 x 7 studs", () => {
+    for (const group of [
+      createSpikePrimeHubGroup(),
+      createRobotInventorHubGroup(),
+    ]) {
+      const size = new THREE.Box3()
+        .setFromObject(group)
+        .getSize(new THREE.Vector3());
+
+      expect(size.x).toBeCloseTo(11.0, 2);
+      expect(size.y).toBeCloseTo(4.0, 1);
+      expect(size.z).toBeCloseTo(7.0, 2);
+    }
+  });
+
+  it("models the 60T turntable top (18938) and base (18939) to standard stud sizes", () => {
+    const topSize = new THREE.Box3()
+      .setFromObject(createTurntable60TTopGroup())
+      .getSize(new THREE.Vector3());
+    expect(topSize.x).toBeGreaterThan(7.5);
+    expect(topSize.x).toBeLessThan(7.9);
+    expect(topSize.y).toBeCloseTo(1.5, 2);
+    expect(topSize.z).toBeGreaterThan(7.5);
+    expect(topSize.z).toBeLessThan(7.9);
+
+    const baseSize = new THREE.Box3()
+      .setFromObject(createTurntable60TBaseGroup())
+      .getSize(new THREE.Vector3());
+    expect(baseSize.x).toBeCloseTo(6.75, 1);
+    expect(baseSize.y).toBeCloseTo(1.3, 2);
+    expect(baseSize.z).toBeCloseTo(6.75, 1);
   });
 });

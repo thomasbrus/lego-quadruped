@@ -35,13 +35,68 @@ export function createAxleHolePath(cx = 0, cy = 0): THREE.Path {
 }
 
 /**
+ * Shared 2D circular cutout path centered at (cx, cy) with an arbitrary radius in studs.
+ */
+export function createCircleHolePath(
+  radius: number,
+  cx = 0,
+  cy = 0
+): THREE.Path {
+  const path = new THREE.Path();
+  path.absarc(cx, cy, radius, 0, Math.PI * 2, true);
+  return path;
+}
+
+/**
  * Shared 2D circular Technic pin-hole cutout path centered at (cx, cy) in LEGO studs.
  * Reusable across motor hubs, liftarms, frames, and turntables.
  */
 export function createPinHolePath(cx = 0, cy = 0): THREE.Path {
-  const path = new THREE.Path();
-  path.absarc(cx, cy, PIN_HOLE_RADIUS_STUDS, 0, Math.PI * 2, true);
-  return path;
+  return createCircleHolePath(PIN_HOLE_RADIUS_STUDS, cx, cy);
+}
+
+/**
+ * Shared 2D simple spur gear outer profile with crisp rectangular teeth.
+ */
+export function createSimpleGearShape(
+  teeth: number,
+  holes: readonly THREE.Path[] = []
+): THREE.Shape {
+  const m = LEGO_GEAR_MODULE_STUDS;
+  const pitchRadius = (teeth * m) / 2;
+  const outerRadius = pitchRadius + m * 0.85;
+  const rootRadius = pitchRadius - m * 0.85;
+
+  const step = (Math.PI * 2) / teeth;
+  const shape = new THREE.Shape();
+
+  for (let i = 0; i < teeth; i++) {
+    const a0 = i * step;
+    const a1 = a0 + step * 0.25;
+    const a2 = a0 + step * 0.5;
+    const a3 = a0 + step * 0.75;
+
+    const x0 = Math.cos(a0) * rootRadius;
+    const y0 = Math.sin(a0) * rootRadius;
+    if (i === 0) {
+      shape.moveTo(x0, y0);
+    } else {
+      shape.lineTo(x0, y0);
+    }
+
+    shape.lineTo(Math.cos(a1) * rootRadius, Math.sin(a1) * rootRadius);
+    shape.lineTo(Math.cos(a1) * outerRadius, Math.sin(a1) * outerRadius);
+    shape.lineTo(Math.cos(a2) * outerRadius, Math.sin(a2) * outerRadius);
+    shape.lineTo(Math.cos(a2) * rootRadius, Math.sin(a2) * rootRadius);
+    shape.lineTo(Math.cos(a3) * rootRadius, Math.sin(a3) * rootRadius);
+  }
+  shape.closePath();
+
+  for (const hole of holes) {
+    shape.holes.push(hole);
+  }
+
+  return shape;
 }
 
 export interface ExtrudedDiscOptions {
@@ -53,7 +108,7 @@ export interface ExtrudedDiscOptions {
 
 /**
  * Creates a centered circular ExtrudeGeometry along the Z axis with optional
- * shared cutout paths (axle holes, pin holes, etc.).
+ * shared cutout paths (axle holes, pin holes, center bores, etc.).
  */
 export function createExtrudedDiscGeometry({
   radius,
@@ -73,5 +128,34 @@ export function createExtrudedDiscGeometry({
     curveSegments,
   });
   geom.translate(0, 0, -depth / 2);
+  return geom;
+}
+
+/**
+ * Creates a centered straight Technic beam segment along X with `holeCount`
+ * shared pin-hole cutouts spaced 1 stud apart (1 stud tall in Y, 1 stud thick in Z).
+ */
+export function createTechnicBeamGeometry(
+  holeCount: number,
+  thickness = 1
+): THREE.ExtrudeGeometry {
+  const halfLen = (holeCount - 1) / 2;
+  const r = 0.5;
+  const shape = new THREE.Shape();
+
+  shape.absarc(-halfLen, 0, r, Math.PI / 2, (Math.PI * 3) / 2, false);
+  shape.absarc(halfLen, 0, r, -Math.PI / 2, Math.PI / 2, false);
+  shape.closePath();
+
+  for (let i = 0; i < holeCount; i++) {
+    shape.holes.push(createPinHolePath(-halfLen + i, 0));
+  }
+
+  const geom = new THREE.ExtrudeGeometry(shape, {
+    depth: thickness,
+    bevelEnabled: false,
+    curveSegments: 16,
+  });
+  geom.translate(0, 0, -thickness / 2);
   return geom;
 }

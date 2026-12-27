@@ -10,7 +10,18 @@ export {
   createSpurGearGroup,
   type SpurGearOptions,
 } from "./gears";
-export { createLargeAngularMotorGroup } from "./large-angular-motor";
+export {
+  createRobotInventorHubGroup,
+  createSpikePrimeHubGroup,
+  createTechnicHubGroup,
+  type TechnicHubOptions,
+} from "./hubs";
+export {
+  createAngularMotorGroup,
+  createLargeAngularMotorGroup,
+  createMediumAngularMotorGroup,
+  type AngularMotorOptions,
+} from "./large-angular-motor";
 export { SCHEMATIC_COLORS } from "./palette";
 export {
   AXLE_ARM_THICKNESS_STUDS,
@@ -18,7 +29,14 @@ export {
   LEGO_GEAR_MODULE_STUDS,
   PIN_HOLE_RADIUS_STUDS,
   createAxleHolePath,
+  createCircleHolePath,
   createExtrudedDiscGeometry,
   createPinHolePath,
+  createSimpleGearShape,
+  createTechnicBeamGeometry,
   type ExtrudedDiscOptions,
 } from "./primitives";
+export {
+  createTurntable60TBaseGroup,
+  createTurntable60TTopGroup,
+} from "./turntables";

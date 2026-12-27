@@ -9,11 +9,24 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { m } from "@/paraglide/messages";
-import { PARTS_CATALOG, type PartDefinition } from "@/parts";
+import { PARTS_CATALOG, type PartCategory, type PartDefinition } from "@/parts";
 
 export const Route = createFileRoute("/parts")({
   component: PartsPage,
 });
+
+function getCategoryLabel(category: PartCategory): string {
+  switch (category) {
+    case "gear":
+      return m.parts_category_gear();
+    case "motor":
+      return m.parts_category_motor();
+    case "hub":
+      return m.parts_category_hub();
+    case "turntable":
+      return m.parts_category_turntable();
+  }
+}
 
 function PartCard({
   part,
@@ -25,10 +38,7 @@ function PartCard({
   showGrid: boolean;
 }) {
   const name = part.getName();
-  const categoryLabel =
-    part.category === "gear"
-      ? m.parts_category_gear()
-      : m.parts_category_motor();
+  const categoryLabel = getCategoryLabel(part.category);
 
   return (
     <article className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">

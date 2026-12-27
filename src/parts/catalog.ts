@@ -3,9 +3,17 @@ import type * as THREE from "three";
 import { m } from "@/paraglide/messages";
 
 import { createGear12TGroup, createGear20TGroup } from "./gears";
-import { createLargeAngularMotorGroup } from "./large-angular-motor";
+import { createRobotInventorHubGroup, createSpikePrimeHubGroup } from "./hubs";
+import {
+  createLargeAngularMotorGroup,
+  createMediumAngularMotorGroup,
+} from "./large-angular-motor";
+import {
+  createTurntable60TBaseGroup,
+  createTurntable60TTopGroup,
+} from "./turntables";
 
-export type PartCategory = "gear" | "motor";
+export type PartCategory = "gear" | "motor" | "hub" | "turntable";
 
 export interface PartSpec {
   id: string;
@@ -88,5 +96,111 @@ export const PARTS_CATALOG: readonly PartDefinition[] = [
       },
     ],
     buildMesh: createLargeAngularMotorGroup,
+  },
+  {
+    id: "88018",
+    partNumber: "88018",
+    getName: () => m.parts_item_88018_name(),
+    category: "motor",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?S=88018-1",
+    specs: [
+      {
+        id: "dimensions",
+        getLabel: () => m.parts_spec_dimensions(),
+        value: "7 × 3 × 4 studs",
+      },
+      {
+        id: "hub",
+        getLabel: () => m.parts_spec_output_hub(),
+        value: "3 studs Ø",
+      },
+    ],
+    buildMesh: createMediumAngularMotorGroup,
+  },
+  {
+    id: "45601",
+    partNumber: "45601",
+    getName: () => m.parts_item_45601_name(),
+    category: "hub",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=67718c01",
+    specs: [
+      {
+        id: "dimensions",
+        getLabel: () => m.parts_spec_dimensions(),
+        value: "11 × 7 × 4 studs",
+      },
+    ],
+    buildMesh: createSpikePrimeHubGroup,
+  },
+  {
+    id: "51515",
+    partNumber: "51515",
+    getName: () => m.parts_item_51515_name(),
+    category: "hub",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=67718c01",
+    specs: [
+      {
+        id: "dimensions",
+        getLabel: () => m.parts_spec_dimensions(),
+        value: "11 × 7 × 4 studs",
+      },
+    ],
+    buildMesh: createRobotInventorHubGroup,
+  },
+  {
+    id: "18938",
+    partNumber: "18938",
+    getName: () => m.parts_item_18938_name(),
+    category: "turntable",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=18938",
+    specs: [
+      { id: "teeth", getLabel: () => m.parts_spec_teeth(), value: "60T" },
+      {
+        id: "pitch",
+        getLabel: () => m.parts_spec_pitch_diameter(),
+        value: "7.5 studs (60 mm)",
+      },
+      {
+        id: "bore",
+        getLabel: () => m.parts_spec_center_bore(),
+        value: "3 studs Ø",
+      },
+      {
+        id: "height",
+        getLabel: () => m.parts_spec_height(),
+        value: "1.5 studs",
+      },
+    ],
+    buildMesh: createTurntable60TTopGroup,
+  },
+  {
+    id: "18939",
+    partNumber: "18939",
+    getName: () => m.parts_item_18939_name(),
+    category: "turntable",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=18939",
+    specs: [
+      {
+        id: "outer",
+        getLabel: () => m.parts_spec_outer_diameter(),
+        value: "6.75 studs",
+      },
+      {
+        id: "bore",
+        getLabel: () => m.parts_spec_center_bore(),
+        value: "3 studs Ø",
+      },
+      {
+        id: "height",
+        getLabel: () => m.parts_spec_height(),
+        value: "1.3 studs",
+      },
+    ],
+    buildMesh: createTurntable60TBaseGroup,
   },
 ] as const;
