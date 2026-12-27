@@ -4,13 +4,19 @@ import {
   BODY_POSE_PRESETS,
   DEFAULT_ROBOT_CONFIG,
   LEG_IDS,
+  computeEffectiveHipGearRatio,
+  computeEffectiveWormStudsPerRev,
+  computeGearTrainDirection,
+  computeGearTrainRatio,
   computeNominalWorldFeet,
   computeStandingHeightRange,
   createNeutralBodyPose,
   distVec3,
   jointsToMotorAngles,
+  linearOutputToMotorDeg,
   motorAnglesToJoints,
   resolveBodyPosePreset,
+  rotaryOutputToMotorDeg,
   solveLegFk,
   solveLegIk,
   solveRobotBodyPose,
@@ -374,5 +380,41 @@ describe("6-DOF body pose solver", () => {
         ).toBeGreaterThanOrEqual(-1e-4);
       }
     }
+  });
+});
+
+describe("declarative gear-train drive model", () => {
+  it("computes ratios and direction parity for single, idler, and compound stages", () => {
+    expect(computeGearTrainRatio([[12, 60]])).toBeCloseTo(5, 8);
+    expect(computeGearTrainDirection([[12, 60]])).toBe(-1);
+
+    // 20T idler keeps 5:1 ratio while flipping direction back to +1
+    expect(computeGearTrainRatio([[12, 20, 60]])).toBeCloseTo(5, 8);
+    expect(computeGearTrainDirection([[12, 20, 60]])).toBe(1);
+
+    // Compound stage: 20T -> 12T coaxial with 12T -> 60T = 3:1
+    expect(
+      computeGearTrainRatio([
+        [20, 12],
+        [12, 60],
+      ])
+    ).toBeCloseTo(3, 8);
+    expect(
+      computeGearTrainDirection([
+        [20, 12],
+        [12, 60],
+      ])
+    ).toBe(1);
+  });
+
+  it("matches the physical 6L worm screw (5 studs = 450 deg) and 12T->60T turntable", () => {
+    const { drive } = DEFAULT_ROBOT_CONFIG;
+    expect(computeEffectiveHipGearRatio(drive)).toBeCloseTo(5, 8);
+    expect(computeEffectiveWormStudsPerRev(drive)).toBeCloseTo(4, 8);
+
+    // Full 5-stud travel of a 1-stud slider across the 6L worm screw = 360° + 90° = 450°
+    expect(linearOutputToMotorDeg(5, drive.wormSlider)).toBeCloseTo(450, 8);
+    // 10° hip roll through 12T -> 60T turntable = 50° motor shaft rotation
+    expect(rotaryOutputToMotorDeg(10, drive.hip)).toBeCloseTo(50, 8);
   });
 });

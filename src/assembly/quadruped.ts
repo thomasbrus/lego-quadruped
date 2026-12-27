@@ -145,9 +145,15 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
     nominalStanceForeAft: 0,
   },
   drive: {
-    // 6L worm screw (73763) has 1-stud axial pitch per revolution
-    wormStudsPerMotorRev: 1,
-    // 20T/12T gear stage into 60T turntable (adjust to match final gear train)
-    hipTurntableGearRatio: 60 / 12,
+    // 12T gear driving the 60T hip turntable (5:1 reduction)
+    hip: {
+      gears: [[12, 60]],
+    },
+    // Direct-drive 6L 4-start worm screw (#73763): 1-stud thread pitch × 4 starts = 4 studs/rev
+    // (5 studs of travel across the 6L screw = 1.25 rev = 450°)
+    wormSlider: {
+      gears: [],
+      leadStudsPerRev: 4,
+    },
   },
 };

@@ -1,4 +1,4 @@
-import type { DriveRatiosConfig, EulerDeg, LegId } from "@/robot/types";
+import type { DriveConfig, EulerDeg, LegId } from "@/robot/types";
 
 export type Vec3Tuple = readonly [number, number, number];
 
@@ -111,5 +111,5 @@ export interface RobotAssembly {
   leg: ParallelLegAssemblySpec;
   mounts: Record<LegId, LegAssemblyMount>;
   stance: StanceConfig;
-  drive: DriveRatiosConfig;
+  drive: DriveConfig;
 }

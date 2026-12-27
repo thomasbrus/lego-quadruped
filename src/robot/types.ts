@@ -55,11 +55,27 @@ export interface LegGeometryConfig {
   hipRollRangeDeg: readonly [min: number, max: number];
 }
 
-export interface DriveRatiosConfig {
-  /** Linear slider travel per full motor revolution (studs / rev). */
-  wormStudsPerMotorRev: number;
-  /** Motor revolutions per full turntable revolution (e.g. 56/12 = 4.667). */
-  hipTurntableGearRatio: number;
+/**
+ * A single meshed gear stage ordered from driver to driven tooth counts
+ * (e.g. `[12, 60]` for 12T -> 60T, or `[12, 20, 60]` with a 20T idler).
+ */
+export type GearStage = readonly [number, number, ...number[]];
+
+export interface RotaryTransmission {
+  /** Ordered compound gear stages from motor shaft to driven output. */
+  gears: readonly GearStage[];
+}
+
+export interface LinearTransmission extends RotaryTransmission {
+  /** Linear output travel per full output-shaft revolution (studs / rev). */
+  leadStudsPerRev: number;
+}
+
+export interface DriveConfig {
+  /** Hip roll turntable transmission (e.g. 12T gear driving 60T turntable). */
+  hip: RotaryTransmission;
+  /** Worm-gear slider transmission (e.g. direct-drive 6L 4-start worm screw: 4 studs/rev). */
+  wormSlider: LinearTransmission;
 }
 
 export interface LegMountConfig {
@@ -88,7 +104,7 @@ export interface BodyConfig {
 export interface RobotConfig {
   body: BodyConfig;
   leg: LegGeometryConfig;
-  drive: DriveRatiosConfig;
+  drive: DriveConfig;
   mounts: Record<LegId, LegMountConfig>;
 }
 

@@ -23,6 +23,17 @@ export type {
   BodyPosePresetId,
 } from "./pose-presets";
 export {
+  computeEffectiveHipGearRatio,
+  computeEffectiveWormStudsPerRev,
+  computeGearTrainDirection,
+  computeGearTrainRatio,
+  computeLinearStudsPerMotorRev,
+  linearOutputToMotorDeg,
+  motorDegToLinearOutput,
+  motorDegToRotaryOutput,
+  rotaryOutputToMotorDeg,
+} from "./gear-train";
+export {
   jointsToMotorAngles,
   motorAnglesToJoints,
   solveLegFk,
@@ -46,8 +57,9 @@ export { LEG_IDS } from "./types";
 export type {
   BodyConfig,
   BodyPose,
-  DriveRatiosConfig,
+  DriveConfig,
   EulerDeg,
+  GearStage,
   LegGeometryConfig,
   LegId,
   LegIkResult,
@@ -56,8 +68,10 @@ export type {
   LegMotorAngles,
   LegMountConfig,
   LegSchematicPoints,
+  LinearTransmission,
   RobotConfig,
   RobotPoseSolution,
+  RotaryTransmission,
   SolvedLegState,
   Vec2,
   Vec3,

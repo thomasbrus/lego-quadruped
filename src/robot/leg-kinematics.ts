@@ -1,6 +1,12 @@
+import {
+  linearOutputToMotorDeg,
+  motorDegToLinearOutput,
+  motorDegToRotaryOutput,
+  rotaryOutputToMotorDeg,
+} from "./gear-train";
 import { clamp, degToRad, normalizeAngleRad, radToDeg } from "./math";
 import type {
-  DriveRatiosConfig,
+  DriveConfig,
   LegGeometryConfig,
   LegIkResult,
   LegJointState,
@@ -37,7 +43,7 @@ function rolledPlaneToLegLocal(
 /** Converts joint state (hip deg, slider studs) to motor shaft angles (deg). */
 export function jointsToMotorAngles(
   joints: LegJointState,
-  drive: DriveRatiosConfig,
+  drive: DriveConfig,
   mount?: Pick<
     LegMountConfig,
     "invertHip" | "invertRearSlider" | "invertFrontSlider"
@@ -48,18 +54,18 @@ export function jointsToMotorAngles(
   const frontSign = mount?.invertFrontSlider ? -1 : 1;
 
   return {
-    hipDeg: joints.hipRollDeg * drive.hipTurntableGearRatio * hipSign,
+    hipDeg: rotaryOutputToMotorDeg(joints.hipRollDeg, drive.hip) * hipSign,
     rearSliderDeg:
-      (joints.rearSlider / drive.wormStudsPerMotorRev) * 360 * rearSign,
+      linearOutputToMotorDeg(joints.rearSlider, drive.wormSlider) * rearSign,
     frontSliderDeg:
-      (joints.frontSlider / drive.wormStudsPerMotorRev) * 360 * frontSign,
+      linearOutputToMotorDeg(joints.frontSlider, drive.wormSlider) * frontSign,
   };
 }
 
 /** Converts motor shaft angles (deg) back to mechanical joint state. */
 export function motorAnglesToJoints(
   motors: LegMotorAngles,
-  drive: DriveRatiosConfig,
+  drive: DriveConfig,
   mount?: Pick<
     LegMountConfig,
     "invertHip" | "invertRearSlider" | "invertFrontSlider"
@@ -70,11 +76,12 @@ export function motorAnglesToJoints(
   const frontSign = mount?.invertFrontSlider ? -1 : 1;
 
   return {
-    hipRollDeg: (motors.hipDeg / drive.hipTurntableGearRatio) * hipSign,
+    hipRollDeg: motorDegToRotaryOutput(motors.hipDeg, drive.hip) * hipSign,
     rearSlider:
-      (motors.rearSliderDeg / 360) * drive.wormStudsPerMotorRev * rearSign,
+      motorDegToLinearOutput(motors.rearSliderDeg, drive.wormSlider) * rearSign,
     frontSlider:
-      (motors.frontSliderDeg / 360) * drive.wormStudsPerMotorRev * frontSign,
+      motorDegToLinearOutput(motors.frontSliderDeg, drive.wormSlider) *
+      frontSign,
   };
 }
 
@@ -282,7 +289,7 @@ function clampSliders(
 export function solveLegIk(
   targetTireCenterLocal: Vec3,
   geom: LegGeometryConfig,
-  drive: DriveRatiosConfig,
+  drive: DriveConfig,
   mount?: Pick<
     LegMountConfig,
     "invertHip" | "invertRearSlider" | "invertFrontSlider"
