@@ -25,3 +25,28 @@ describe("HomePage", () => {
     expect(screen.getByText("Drive Ratios")).toBeInTheDocument();
   });
 });
+
+describe("PartsPage", () => {
+  it("renders the /parts catalog with all modeled parts and display toggles", async () => {
+    const user = userEvent.setup();
+    renderApp("/parts");
+
+    expect(
+      await screen.findByRole("heading", { name: "Parts" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Technic Gear 20 Tooth" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Technic Gear 12 Tooth" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Large Angular Motor" })
+    ).toBeInTheDocument();
+
+    const rotateBtn = screen.getByRole("button", { name: "Auto-rotate" });
+    expect(rotateBtn).toHaveAttribute("aria-pressed", "true");
+    await user.click(rotateBtn);
+    expect(rotateBtn).toHaveAttribute("aria-pressed", "false");
+  });
+});

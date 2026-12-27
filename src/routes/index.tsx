@@ -8,9 +8,9 @@ import {
   SingleLegPanel,
   type SingleLegMode,
 } from "@/components/controls/single-leg-panel";
+import { AppHeader } from "@/components/layout/app-header";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Text } from "@/components/ui/text";
 import { RobotViewport } from "@/components/viewport/robot-viewport";
 import { m } from "@/paraglide/messages";
 import {
@@ -108,19 +108,18 @@ function HomePage() {
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
-      <header className="flex h-12 shrink-0 items-center justify-between border-b border-border bg-card px-4">
-        <div className="flex items-center gap-2.5">
-          <Text as="h1" variant="title">
-            {m.app_name()}
-          </Text>
-          <Badge variant="secondary">{m.header_sim_badge()}</Badge>
-        </div>
-        <Badge variant={solution.allReachable ? "outline" : "destructive"}>
-          {solution.allReachable
-            ? m.header_status_reachable()
-            : m.header_status_limited()}
-        </Badge>
-      </header>
+      <AppHeader
+        rightSlot={
+          <>
+            <Badge variant="secondary">{m.header_sim_badge()}</Badge>
+            <Badge variant={solution.allReachable ? "outline" : "destructive"}>
+              {solution.allReachable
+                ? m.header_status_reachable()
+                : m.header_status_limited()}
+            </Badge>
+          </>
+        }
+      />
 
       <div className="flex min-h-0 flex-1 max-md:flex-col">
         <main className="relative flex min-h-0 flex-1">
