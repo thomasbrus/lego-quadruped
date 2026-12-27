@@ -11,6 +11,13 @@ export interface SubmodelDimensions {
   z: number;
 }
 
+export interface SubmodelAnchor {
+  /** Local position relative to the submodel center, in LEGO studs [x, y, z]. */
+  position: readonly [number, number, number];
+  /** Optional local Euler rotation in degrees [rx, ry, rz] (XYZ order). */
+  rotationDeg?: readonly [number, number, number];
+}
+
 export interface SubmodelPartPlacement {
   /** Part ID matching an entry in PARTS_CATALOG (e.g. "45601", "88017"). */
   partId: string;
@@ -29,6 +36,8 @@ export interface SubmodelDefinition {
   dimensions: SubmodelDimensions;
   /** Modeled parts placed inside the submodel frame. */
   parts: readonly SubmodelPartPlacement[];
+  /** Named local attachment or joint reference points in LEGO studs. */
+  anchors?: Readonly<Record<string, SubmodelAnchor>>;
   buildMesh: () => THREE.Group;
 }
 

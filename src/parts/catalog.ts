@@ -180,7 +180,7 @@ export const PARTS_CATALOG: readonly PartDefinition[] = [
       {
         id: "height",
         getLabel: () => m.parts_spec_height(),
-        value: "1.5 studs",
+        value: "2 studs",
       },
     ],
     buildMesh: createTurntable60TTopGroup,

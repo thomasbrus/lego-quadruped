@@ -16,8 +16,8 @@ const TURNTABLE_BASE_RADIUS_STUDS = 3.375;
 const TURNTABLE_TOP_RECESS_RADIUS_STUDS = 3.4;
 /** Depth of the underside recess and matching height of the base flange. */
 const TURNTABLE_FLANGE_HEIGHT_STUDS = 0.3;
-/** Thickness of the turntable top's upper web plate. */
-const TURNTABLE_TOP_WEB_HEIGHT_STUDS = 0.2;
+/** Thickness of the turntable top's upper web plate (sums with flange recess to 1 stud). */
+const TURNTABLE_TOP_WEB_HEIGHT_STUDS = 0.7;
 
 /**
  * Adds two parallel 3-hole Technic beam lugs along X at Z = ±2 studs,
@@ -43,27 +43,27 @@ function addTurntableMountingLugs(
 
 /**
  * Part 18938 — Technic Gear 60 Tooth Turntable Top.
- * 60-tooth gear ring (7.5 studs pitch Ø, 0.5 stud total rim height) with a
+ * 60-tooth gear ring (7.5 studs pitch Ø, 1 stud total rim height) with a
  * 3-stud center bore, a recessed underside cutout (6.8 studs Ø x 0.3 deep)
  * that accepts the turntable base flange, and two parallel 3-hole mounting lugs
- * on top (total height: 1.5 studs).
+ * on top (total height: 2 studs).
  */
 export function createTurntable60TTopGroup(): THREE.Group {
   const group = new THREE.Group();
   group.name = "turntable-60t-top-18938";
 
   const mat = new THREE.MeshStandardMaterial({
-    color: LEGO_COLORS.darkBluishGray.fill,
+    color: LEGO_COLORS.black.fill,
     roughness: 0.45,
     metalness: 0.15,
   });
   const edgeMat = new THREE.LineBasicMaterial({
-    color: LEGO_COLORS.darkBluishGray.edge,
+    color: LEGO_COLORS.black.edge,
     transparent: true,
     opacity: 0.4,
   });
 
-  // Upper web plate (y = -0.2 to 0.0) with 3-stud center bore
+  // Upper web plate (y = -0.7 to 0.0) with 3-stud center bore
   const webGeom = new THREE.ExtrudeGeometry(
     createSimpleGearShape(60, [
       createCircleHolePath(TURNTABLE_BORE_RADIUS_STUDS),
@@ -84,7 +84,7 @@ export function createTurntable60TTopGroup(): THREE.Group {
   );
   group.add(webMesh);
 
-  // Lower toothed skirt (y = -0.5 to -0.2) with 6.8-stud Ø underside cutout
+  // Lower toothed skirt (y = -1.0 to -0.7) with 6.8-stud Ø underside cutout
   // so the 6.75-stud Ø turntable base flange nests cleanly inside
   const skirtGeom = new THREE.ExtrudeGeometry(
     createSimpleGearShape(60, [

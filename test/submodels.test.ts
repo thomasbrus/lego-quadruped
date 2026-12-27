@@ -286,4 +286,75 @@ describe("SUBMODELS_CATALOG", () => {
     expect(groupBounds.min.z).toBeCloseTo(-2.5, 2);
     expect(groupBounds.max.z).toBeCloseTo(2.5, 2);
   });
+
+  it("builds Hip with a 19 x 7 x 7 frame, two opposed worm drives, two opposed turntable tops, and anchors", () => {
+    const submodel = SUBMODELS_CATALOG.find((s) => s.id === "hip");
+    expect(submodel).toBeDefined();
+    if (!submodel) return;
+
+    const group = submodel.buildMesh();
+    const frame = group.getObjectByName("submodel-frame");
+    expect(frame).toBeDefined();
+    if (!frame) return;
+
+    const size = new THREE.Box3()
+      .setFromObject(frame)
+      .getSize(new THREE.Vector3());
+
+    expect(size.x).toBeCloseTo(19, 2);
+    expect(size.y).toBeCloseTo(7, 2);
+    expect(size.z).toBeCloseTo(7, 2);
+
+    const worms = group.children.filter(
+      (child) => child.name === "worm-gear-6l-73763"
+    );
+    expect(worms).toHaveLength(2);
+    expect(worms.map((w) => w.position.x)).toEqual([4.5, -4.5]);
+    expect(worms[0]?.rotation.y).toBeCloseTo(0, 5);
+    expect(worms[1]?.rotation.y).toBeCloseTo(Math.PI, 5);
+
+    const turntables = group.children.filter(
+      (child) => child.name === "turntable-60t-top-18938"
+    );
+    expect(turntables).toHaveLength(2);
+    expect(turntables.map((t) => t.position.x)).toEqual([8.5, -8.5]);
+    expect(turntables[0]?.rotation.z).toBeCloseTo(Math.PI / 2, 5);
+    expect(turntables[1]?.rotation.z).toBeCloseTo(-Math.PI / 2, 5);
+
+    expect(submodel.anchors?.turntableFront?.position).toEqual([8.5, 0, 0]);
+    expect(submodel.anchors?.turntableRear?.position).toEqual([-8.5, 0, 0]);
+    expect(submodel.anchors?.centerPivot?.position).toEqual([0, 0, 0]);
+
+    const groupBounds = new THREE.Box3().setFromObject(group);
+    expect(groupBounds.min.x).toBeCloseTo(-9.5, 2);
+    expect(groupBounds.max.x).toBeCloseTo(9.5, 2);
+  });
+
+  it("builds Worm Slider with a 1 x 3 x 5 frame and centered 7660 slider block", () => {
+    const submodel = SUBMODELS_CATALOG.find((s) => s.id === "worm-slider");
+    expect(submodel).toBeDefined();
+    if (!submodel) return;
+
+    const group = submodel.buildMesh();
+    const frame = group.getObjectByName("submodel-frame");
+    expect(frame).toBeDefined();
+    if (!frame) return;
+
+    const size = new THREE.Box3()
+      .setFromObject(frame)
+      .getSize(new THREE.Vector3());
+
+    expect(size.x).toBeCloseTo(1, 2);
+    expect(size.y).toBeCloseTo(3, 2);
+    expect(size.z).toBeCloseTo(5, 2);
+
+    const slider = group.getObjectByName("worm-gear-slider-7660");
+    expect(slider).toBeDefined();
+    expect(slider?.position.x).toBeCloseTo(0, 5);
+    expect(slider?.position.y).toBeCloseTo(0, 5);
+    expect(slider?.position.z).toBeCloseTo(0, 5);
+    expect(slider?.rotation.y).toBeCloseTo(Math.PI / 2, 5);
+
+    expect(submodel.anchors?.boreCenter?.position).toEqual([0, 0, 0]);
+  });
 });

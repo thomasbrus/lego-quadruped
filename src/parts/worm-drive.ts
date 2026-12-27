@@ -8,35 +8,249 @@ import {
   createPinHolePath,
 } from "./primitives";
 
-class HelixCurve extends THREE.Curve<THREE.Vector3> {
-  private readonly radius: number;
-  private readonly length: number;
-  private readonly turns: number;
-  private readonly phase: number;
+const WORM_LENGTH_STUDS = 6;
+const WORM_OUTER_RADIUS_STUDS = 1.0;
+const WORM_ROOT_RADIUS_STUDS = 0.64;
+const WORM_THREAD_STARTS = 4;
+/**
+ * 1.5 turns over 6 studs with 4 starts gives a 1-stud axial pitch and a ~38°
+ * pitch helix angle, matching the 4-way symmetry of the cross-axle so multiple
+ * 6L worm screws align end-to-end in any orientation.
+ */
+const WORM_TURNS = 1.5;
+const WORM_AXIAL_SEGMENTS = 96;
 
-  constructor(radius: number, length: number, turns: number, phase = 0) {
-    super();
-    this.radius = radius;
-    this.length = length;
-    this.turns = turns;
-    this.phase = phase;
+interface ProfilePoint {
+  radius: number;
+  angle: number;
+  /** Profile derivative d(radius)/ds along this smooth strip. */
+  dr: number;
+  /** Profile derivative d(angle)/ds along this smooth strip. */
+  dAngle: number;
+}
+
+/**
+ * Returns the 4-start trapezoidal worm profile split into smooth surface strips
+ * (leading flank, outer crest, trailing flank, root valley) so each crease
+ * renders crisply while curved and helical surfaces shade smoothly.
+ */
+function createWormProfileStrips(): ProfilePoint[][] {
+  const sector = (Math.PI * 2) / WORM_THREAD_STARTS;
+  const rootHalf = sector * 0.3;
+  const crestHalf = sector * 0.15;
+  const flankSegments = 3;
+  const crestSegments = 4;
+  const valleySegments = 5;
+
+  const strips: ProfilePoint[][] = [];
+
+  for (let start = 0; start < WORM_THREAD_STARTS; start++) {
+    const base = start * sector;
+
+    // 1. Leading flank (root -> crest)
+    const leadDr = WORM_OUTER_RADIUS_STUDS - WORM_ROOT_RADIUS_STUDS;
+    const leadDAlpha = rootHalf - crestHalf;
+    const leadFlank: ProfilePoint[] = [];
+    for (let i = 0; i <= flankSegments; i++) {
+      const t = i / flankSegments;
+      leadFlank.push({
+        radius: WORM_ROOT_RADIUS_STUDS + t * leadDr,
+        angle: base - rootHalf + t * leadDAlpha,
+        dr: leadDr,
+        dAngle: leadDAlpha,
+      });
+    }
+    strips.push(leadFlank);
+
+    // 2. Outer cylindrical crest arc
+    const crestSpan = 2 * crestHalf;
+    const crest: ProfilePoint[] = [];
+    for (let i = 0; i <= crestSegments; i++) {
+      const t = i / crestSegments;
+      crest.push({
+        radius: WORM_OUTER_RADIUS_STUDS,
+        angle: base - crestHalf + t * crestSpan,
+        dr: 0,
+        dAngle: crestSpan,
+      });
+    }
+    strips.push(crest);
+
+    // 3. Trailing flank (crest -> root)
+    const trailDr = WORM_ROOT_RADIUS_STUDS - WORM_OUTER_RADIUS_STUDS;
+    const trailDAlpha = rootHalf - crestHalf;
+    const trailFlank: ProfilePoint[] = [];
+    for (let i = 0; i <= flankSegments; i++) {
+      const t = i / flankSegments;
+      trailFlank.push({
+        radius: WORM_OUTER_RADIUS_STUDS + t * trailDr,
+        angle: base + crestHalf + t * trailDAlpha,
+        dr: trailDr,
+        dAngle: trailDAlpha,
+      });
+    }
+    strips.push(trailFlank);
+
+    // 4. Cylindrical root valley arc to the next thread start
+    const valleyStart = base + rootHalf;
+    const valleySpan = sector - 2 * rootHalf;
+    const valley: ProfilePoint[] = [];
+    for (let i = 0; i <= valleySegments; i++) {
+      const t = i / valleySegments;
+      valley.push({
+        radius: WORM_ROOT_RADIUS_STUDS,
+        angle: valleyStart + t * valleySpan,
+        dr: 0,
+        dAngle: valleySpan,
+      });
+    }
+    strips.push(valley);
   }
 
-  override getPoint(t: number, target = new THREE.Vector3()): THREE.Vector3 {
-    const x = (t - 0.5) * this.length;
-    const angle = t * this.turns * Math.PI * 2 + this.phase;
-    return target.set(
-      x,
-      Math.cos(angle) * this.radius,
-      Math.sin(angle) * this.radius
+  return strips;
+}
+
+function createWormHelicalOuterGeometry(
+  strips: readonly ProfilePoint[][]
+): THREE.BufferGeometry {
+  const halfLen = WORM_LENGTH_STUDS / 2;
+  const totalTwist = WORM_TURNS * Math.PI * 2;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+
+  for (const strip of strips) {
+    const cols = strip.length;
+    const baseVertex = positions.length / 3;
+
+    for (let step = 0; step <= WORM_AXIAL_SEGMENTS; step++) {
+      const t = step / WORM_AXIAL_SEGMENTS;
+      const x = -halfLen + t * WORM_LENGTH_STUDS;
+      const twist = t * totalTwist;
+
+      for (const pt of strip) {
+        const phi = pt.angle + twist;
+        const sinPhi = Math.sin(phi);
+        const cosPhi = Math.cos(phi);
+        positions.push(x, pt.radius * sinPhi, -pt.radius * cosPhi);
+
+        // Analytical helicoid normal (dP/ds x dP/dt) avoids diagonal facet banding
+        const nx = pt.dr * pt.radius * totalTwist;
+        const ny =
+          (-pt.dr * cosPhi + pt.radius * pt.dAngle * sinPhi) *
+          WORM_LENGTH_STUDS;
+        const nz =
+          -(pt.dr * sinPhi + pt.radius * pt.dAngle * cosPhi) *
+          WORM_LENGTH_STUDS;
+        const invLen = 1 / Math.hypot(nx, ny, nz);
+        normals.push(nx * invLen, ny * invLen, nz * invLen);
+      }
+    }
+
+    for (let step = 0; step < WORM_AXIAL_SEGMENTS; step++) {
+      const row0 = baseVertex + step * cols;
+      const row1 = baseVertex + (step + 1) * cols;
+
+      for (let c = 0; c < cols - 1; c++) {
+        const a0 = row0 + c;
+        const b0 = row0 + c + 1;
+        const a1 = row1 + c;
+        const b1 = row1 + c + 1;
+        indices.push(a0, b0, b1, a0, b1, a1);
+      }
+    }
+  }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geom.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  geom.setIndex(indices);
+  return geom;
+}
+
+function createWormEndCapGeometry(
+  strips: readonly ProfilePoint[][],
+  xPos: number,
+  twist: number,
+  flipWinding: boolean
+): THREE.ShapeGeometry {
+  const shape = new THREE.Shape();
+  let started = false;
+
+  for (const strip of strips) {
+    for (let i = 0; i < strip.length - 1; i++) {
+      const pt = strip[i]!;
+      const a = pt.angle + twist;
+      const sx = pt.radius * Math.cos(a);
+      const sy = pt.radius * Math.sin(a);
+      if (!started) {
+        shape.moveTo(sx, sy);
+        started = true;
+      } else {
+        shape.lineTo(sx, sy);
+      }
+    }
+  }
+  shape.closePath();
+  shape.holes.push(createAxleHolePath());
+
+  const geom = new THREE.ShapeGeometry(shape, 1);
+  geom.rotateY(Math.PI / 2);
+  geom.translate(xPos, 0, 0);
+
+  if (flipWinding && geom.index) {
+    const arr = geom.index.array;
+    for (let i = 0; i < arr.length; i += 3) {
+      const tmp = arr[i + 1]!;
+      arr[i + 1] = arr[i + 2]!;
+      arr[i + 2] = tmp;
+    }
+    geom.index.needsUpdate = true;
+    geom.computeVertexNormals();
+  }
+
+  return geom;
+}
+
+function createAxleBoreTunnelGeometry(length: number): THREE.BufferGeometry {
+  const halfLen = length / 2;
+  const pts = createAxleHolePath().getPoints();
+  const positions: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p = pts[i]!;
+    const q = pts[i + 1]!;
+    const base = positions.length / 3;
+
+    positions.push(
+      -halfLen,
+      p.y,
+      -p.x,
+      halfLen,
+      p.y,
+      -p.x,
+      halfLen,
+      q.y,
+      -q.x,
+      -halfLen,
+      q.y,
+      -q.x
     );
+    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
+
+  const geom = new THREE.BufferGeometry();
+  geom.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geom.setIndex(indices);
+  geom.computeVertexNormals();
+  return geom;
 }
 
 /**
  * Part 73763 — Technic Gear Worm Screw 6L (Light Bluish Gray).
- * 6 studs long, 2 studs outer diameter, with a shared center cross-axle through-hole
- * and a coarse double-start helical thread.
+ * 6 studs long, 2 studs outer diameter, with a straight cross-axle through-hole
+ * and a 4-start trapezoidal helical thread flush at both ends.
  */
 export function createWormGear6LGroup(): THREE.Group {
   const group = new THREE.Group();
@@ -53,35 +267,26 @@ export function createWormGear6LGroup(): THREE.Group {
   const edgeMat = new THREE.LineBasicMaterial({
     color: color.edge,
     transparent: true,
-    opacity: 0.4,
+    opacity: 0.45,
   });
 
-  // Core shaft (6 studs long along X) with shared cross-axle cutout
-  const coreGeom = createExtrudedDiscGeometry({
-    radius: 0.62,
-    depth: 6,
-    holes: [createAxleHolePath()],
-    curveSegments: 24,
-  });
-  coreGeom.rotateY(Math.PI / 2);
+  const strips = createWormProfileStrips();
+  const halfLen = WORM_LENGTH_STUDS / 2;
+  const totalTwist = WORM_TURNS * Math.PI * 2;
 
-  const coreMesh = new THREE.Mesh(coreGeom, mat);
-  coreMesh.add(
-    new THREE.LineSegments(new THREE.EdgesGeometry(coreGeom, 30), edgeMat)
-  );
-  group.add(coreMesh);
+  const geometries: THREE.BufferGeometry[] = [
+    createWormHelicalOuterGeometry(strips),
+    createWormEndCapGeometry(strips, -halfLen, 0, true),
+    createWormEndCapGeometry(strips, halfLen, totalTwist, false),
+    createAxleBoreTunnelGeometry(WORM_LENGTH_STUDS),
+  ];
 
-  // Double-start coarse helical thread ridges (outer radius = 0.78 + 0.22 = 1.0 stud -> 2 studs Ø)
-  const threadLength = 5.56;
-  const helixRadius = 0.78;
-  const tubeRadius = 0.22;
-  const turns = 2.25;
-
-  for (const phase of [0, Math.PI]) {
-    const curve = new HelixCurve(helixRadius, threadLength, turns, phase);
-    const tubeGeom = new THREE.TubeGeometry(curve, 64, tubeRadius, 10, false);
-    const tubeMesh = new THREE.Mesh(tubeGeom, mat);
-    group.add(tubeMesh);
+  for (const geom of geometries) {
+    const mesh = new THREE.Mesh(geom, mat);
+    mesh.add(
+      new THREE.LineSegments(new THREE.EdgesGeometry(geom, 25), edgeMat)
+    );
+    group.add(mesh);
   }
 
   return group;

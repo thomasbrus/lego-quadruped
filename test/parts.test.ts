@@ -134,7 +134,7 @@ describe("parts schematic models", () => {
       .getSize(new THREE.Vector3());
     expect(topSize.x).toBeGreaterThan(7.5);
     expect(topSize.x).toBeLessThan(7.9);
-    expect(topSize.y).toBeCloseTo(1.5, 2);
+    expect(topSize.y).toBeCloseTo(2.0, 2);
     expect(topSize.z).toBeGreaterThan(7.5);
     expect(topSize.z).toBeLessThan(7.9);
 
