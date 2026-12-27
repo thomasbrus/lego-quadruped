@@ -1,0 +1,18 @@
+import { m } from "@/paraglide/messages";
+
+import { defineSubmodel, type SubmodelDefinition } from "./builder";
+
+export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
+  defineSubmodel({
+    id: "front-hub",
+    getName: () => m.submodels_item_front_hub_name(),
+    dimensions: { x: 13, y: 6, z: 11 },
+    parts: [{ partId: "51515", position: [0, 1, 0] }],
+  }),
+  defineSubmodel({
+    id: "rear-hub",
+    getName: () => m.submodels_item_rear_hub_name(),
+    dimensions: { x: 13, y: 6, z: 11 },
+    parts: [{ partId: "45601", position: [0, 1, 0] }],
+  }),
+];

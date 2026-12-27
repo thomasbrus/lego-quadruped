@@ -4,7 +4,6 @@ import { useState } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { PartPreviewCanvas } from "@/components/parts/part-preview-canvas";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
@@ -81,13 +80,7 @@ function PartsPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <AppHeader
-        rightSlot={
-          <Badge variant="secondary">
-            {m.parts_count_badge({ count: String(PARTS_CATALOG.length) })}
-          </Badge>
-        }
-      />
+      <AppHeader />
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-6">
         <div className="flex flex-wrap items-center justify-between gap-4">

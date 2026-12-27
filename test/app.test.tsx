@@ -78,3 +78,28 @@ describe("PartsPage", () => {
     expect(rotateBtn).toHaveAttribute("aria-pressed", "false");
   });
 });
+
+describe("SubmodelsPage", () => {
+  it("renders the /submodels page with catalog entries and display toggles", async () => {
+    const user = userEvent.setup();
+    renderApp("/submodels");
+
+    expect(
+      await screen.findByRole("heading", { name: "Submodels" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Front Hub" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Rear Hub" })
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("13 × 11 × 6 studs")).toHaveLength(2);
+    expect(screen.getByText("Robot Inventor Hub")).toBeInTheDocument();
+    expect(screen.getByText("SPIKE Prime Hub")).toBeInTheDocument();
+
+    const frameBtn = screen.getByRole("button", { name: "Frame" });
+    expect(frameBtn).toHaveAttribute("aria-pressed", "true");
+    await user.click(frameBtn);
+    expect(frameBtn).toHaveAttribute("aria-pressed", "false");
+  });
+});

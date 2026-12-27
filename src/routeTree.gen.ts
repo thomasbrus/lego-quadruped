@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PartsRouteImport } from './routes/parts'
+import { Route as SubmodelsRouteImport } from './routes/submodels'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -22,31 +23,40 @@ const PartsRoute = PartsRouteImport.update({
   path: '/parts',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SubmodelsRoute = SubmodelsRouteImport.update({
+  id: '/submodels',
+  path: '/submodels',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/parts': typeof PartsRoute
+  '/submodels': typeof SubmodelsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/parts': typeof PartsRoute
+  '/submodels': typeof SubmodelsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/parts': typeof PartsRoute
+  '/submodels': typeof SubmodelsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/parts'
+  fullPaths: '/' | '/parts' | '/submodels'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/parts'
-  id: '__root__' | '/' | '/parts'
+  to: '/' | '/parts' | '/submodels'
+  id: '__root__' | '/' | '/parts' | '/submodels'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PartsRoute: typeof PartsRoute
+  SubmodelsRoute: typeof SubmodelsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -65,12 +75,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PartsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/submodels': {
+      id: '/submodels'
+      path: '/submodels'
+      fullPath: '/submodels'
+      preLoaderRoute: typeof SubmodelsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PartsRoute: PartsRoute,
+  SubmodelsRoute: SubmodelsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -3,14 +3,21 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 import { SCHEMATIC_COLORS } from "@/parts";
 
+import {
+  getSharedPreviewRenderer,
+  type PreviewRenderTarget,
+} from "./shared-preview-renderer";
+
 export interface PartPreviewSceneOptions {
   autoRotate?: boolean;
   showGrid?: boolean;
+  showFrame?: boolean;
 }
 
-export class PartPreviewScene {
+export class PartPreviewScene implements PreviewRenderTarget {
   private readonly container: HTMLElement;
-  private readonly renderer: THREE.WebGLRenderer;
+  private readonly canvas: HTMLCanvasElement;
+  public readonly context2d: CanvasRenderingContext2D;
   private readonly scene: THREE.Scene;
   private readonly camera: THREE.PerspectiveCamera;
   private readonly controls: OrbitControls;
@@ -19,15 +26,36 @@ export class PartPreviewScene {
   private readonly defaultCameraPos: THREE.Vector3;
   private readonly defaultTarget: THREE.Vector3;
   private readonly resizeObserver: ResizeObserver;
-  private animationFrameId = 0;
+  private readonly intersectionObserver: IntersectionObserver | null;
+  private visible = true;
+  private needsRender = true;
   private disposed = false;
+  public pixelWidth = 1;
+  public pixelHeight = 1;
 
   constructor(
     container: HTMLElement,
     buildMesh: () => THREE.Group,
     options: PartPreviewSceneOptions = {}
   ) {
+    // Verify WebGL availability before mutating the container DOM.
+    const sharedRenderer = getSharedPreviewRenderer();
+    sharedRenderer.ensureRenderer();
+
     this.container = container;
+
+    const canvas = document.createElement("canvas");
+    canvas.style.display = "block";
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
+    const context2d = canvas.getContext("2d", { alpha: false });
+    if (!context2d) {
+      throw new Error("2D canvas context unavailable");
+    }
+
+    this.canvas = canvas;
+    this.context2d = context2d;
+    container.appendChild(this.canvas);
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x141518);
@@ -36,24 +64,16 @@ export class PartPreviewScene {
     const height = Math.max(container.clientHeight, 1);
 
     this.camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 200);
+    this.syncCanvasSize();
 
-    this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
-      powerPreference: "high-performance",
-    });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(width, height);
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.1;
-    container.appendChild(this.renderer.domElement);
-
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls = new OrbitControls(this.camera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.enablePan = false;
     this.controls.enableZoom = false;
     this.controls.autoRotate = options.autoRotate ?? true;
     this.controls.autoRotateSpeed = 1.4;
+    this.controls.addEventListener("change", this.handleControlsChange);
 
     this.addLights();
 
@@ -64,6 +84,7 @@ export class PartPreviewScene {
     const size = box.getSize(new THREE.Vector3());
 
     this.partGroup.position.set(-center.x, -box.min.y, -center.z);
+    this.setFrameVisible(options.showFrame ?? true);
     this.scene.add(this.partGroup);
 
     // 1-stud reference grid beneath the part
@@ -89,8 +110,51 @@ export class PartPreviewScene {
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
 
-    this.animate();
+    if (typeof IntersectionObserver !== "undefined") {
+      this.intersectionObserver = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[entries.length - 1];
+          if (!entry) return;
+          this.visible = entry.isIntersecting;
+          if (this.visible) {
+            this.needsRender = true;
+          }
+        },
+        { rootMargin: "200px" }
+      );
+      this.intersectionObserver.observe(container);
+    } else {
+      this.intersectionObserver = null;
+    }
+
+    sharedRenderer.register(this);
   }
+
+  public get isVisible(): boolean {
+    return this.visible && !this.disposed;
+  }
+
+  public markDirty() {
+    this.needsRender = true;
+  }
+
+  public prepareFrame(): boolean {
+    if (this.disposed) return false;
+    const moved = this.controls.update();
+    if (!this.needsRender && !moved && !this.controls.autoRotate) {
+      return false;
+    }
+    this.needsRender = false;
+    return true;
+  }
+
+  public renderTo(renderer: THREE.WebGLRenderer) {
+    renderer.render(this.scene, this.camera);
+  }
+
+  private handleControlsChange = () => {
+    this.needsRender = true;
+  };
 
   private addLights() {
     const ambient = new THREE.AmbientLight(0xffffff, 0.75);
@@ -127,38 +191,64 @@ export class PartPreviewScene {
 
   public setAutoRotate(enabled: boolean) {
     this.controls.autoRotate = enabled;
+    if (enabled) {
+      this.needsRender = true;
+    }
   }
 
   public setGridVisible(visible: boolean) {
     this.gridGroup.visible = visible;
+    this.needsRender = true;
+  }
+
+  public setFrameVisible(visible: boolean) {
+    this.partGroup.traverse((obj) => {
+      if (obj.userData.isFrame) {
+        obj.visible = visible;
+      }
+    });
+    this.needsRender = true;
   }
 
   public resetCamera() {
     this.camera.position.copy(this.defaultCameraPos);
     this.controls.target.copy(this.defaultTarget);
     this.controls.update();
+    this.needsRender = true;
+  }
+
+  private syncCanvasSize() {
+    const cssWidth = Math.max(this.container.clientWidth, 1);
+    const cssHeight = Math.max(this.container.clientHeight, 1);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    this.pixelWidth = Math.max(Math.round(cssWidth * dpr), 1);
+    this.pixelHeight = Math.max(Math.round(cssHeight * dpr), 1);
+
+    if (
+      this.canvas.width !== this.pixelWidth ||
+      this.canvas.height !== this.pixelHeight
+    ) {
+      this.canvas.width = this.pixelWidth;
+      this.canvas.height = this.pixelHeight;
+    }
+
+    this.camera.aspect = cssWidth / cssHeight;
+    this.camera.updateProjectionMatrix();
   }
 
   private handleResize() {
     if (this.disposed) return;
-    const width = Math.max(this.container.clientWidth, 1);
-    const height = Math.max(this.container.clientHeight, 1);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
-    this.renderer.setSize(width, height);
+    this.syncCanvasSize();
+    this.needsRender = true;
   }
-
-  private animate = () => {
-    if (this.disposed) return;
-    this.animationFrameId = requestAnimationFrame(this.animate);
-    this.controls.update();
-    this.renderer.render(this.scene, this.camera);
-  };
 
   public dispose() {
     this.disposed = true;
-    cancelAnimationFrame(this.animationFrameId);
+    getSharedPreviewRenderer().unregister(this);
     this.resizeObserver.disconnect();
+    this.intersectionObserver?.disconnect();
+    this.controls.removeEventListener("change", this.handleControlsChange);
     this.controls.dispose();
 
     this.scene.traverse((obj) => {
@@ -172,9 +262,8 @@ export class PartPreviewScene {
       }
     });
 
-    this.renderer.dispose();
-    if (this.renderer.domElement.parentElement === this.container) {
-      this.container.removeChild(this.renderer.domElement);
+    if (this.canvas.parentElement === this.container) {
+      this.container.removeChild(this.canvas);
     }
   }
 }

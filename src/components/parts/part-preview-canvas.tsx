@@ -18,6 +18,7 @@ interface PartPreviewCanvasProps {
   buildMesh: () => THREE.Group;
   autoRotate: boolean;
   showGrid: boolean;
+  showFrame?: boolean;
 }
 
 export function PartPreviewCanvas({
@@ -25,6 +26,7 @@ export function PartPreviewCanvas({
   buildMesh,
   autoRotate,
   showGrid,
+  showFrame = true,
 }: PartPreviewCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<PartPreviewScene | null>(null);
@@ -38,6 +40,7 @@ export function PartPreviewCanvas({
       const scene = new PartPreviewScene(el, buildMesh, {
         autoRotate,
         showGrid,
+        showFrame,
       });
       sceneRef.current = scene;
       return () => {
@@ -58,6 +61,10 @@ export function PartPreviewCanvas({
   useEffect(() => {
     sceneRef.current?.setGridVisible(showGrid);
   }, [showGrid]);
+
+  useEffect(() => {
+    sceneRef.current?.setFrameVisible(showFrame);
+  }, [showFrame]);
 
   return (
     <div className="relative h-64 w-full overflow-hidden bg-[#141518]">

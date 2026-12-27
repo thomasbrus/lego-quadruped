@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { BoxIcon, ShapesIcon } from "lucide-react";
+import { BlocksIcon, BoxIcon, ShapesIcon } from "lucide-react";
 import type * as React from "react";
 
 import { Text } from "@/components/ui/text";
@@ -35,6 +35,13 @@ export function AppHeader({ rightSlot }: AppHeaderProps) {
           >
             <ShapesIcon className="size-3.5" />
             {m.nav_parts()}
+          </Link>
+          <Link
+            to="/submodels"
+            className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground"
+          >
+            <BlocksIcon className="size-3.5" />
+            {m.nav_submodels()}
           </Link>
         </nav>
       </div>
