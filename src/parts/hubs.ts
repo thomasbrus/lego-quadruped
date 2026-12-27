@@ -22,9 +22,10 @@ export function createTechnicHubGroup({
   group.name = name;
 
   const accent = LEGO_COLORS[accentColor];
+  const topShell = LEGO_COLORS.white;
 
-  // Lower battery shell: 11 x 2 x 7 studs
-  const bottomGeom = new THREE.BoxGeometry(11, 2, 7);
+  // Lower battery shell: 11 x 3 x 7 studs (y = -2 to +1)
+  const bottomGeom = new THREE.BoxGeometry(11, 3, 7);
   const bottomMesh = new THREE.Mesh(
     bottomGeom,
     new THREE.MeshStandardMaterial({
@@ -33,7 +34,7 @@ export function createTechnicHubGroup({
       metalness: 0.1,
     })
   );
-  bottomMesh.position.y = -1;
+  bottomMesh.position.y = -0.5;
   bottomMesh.add(
     new THREE.LineSegments(
       new THREE.EdgesGeometry(bottomGeom),
@@ -46,22 +47,22 @@ export function createTechnicHubGroup({
   );
   group.add(bottomMesh);
 
-  // Upper housing: 11 x 2 x 7 studs in light gray
-  const topGeom = new THREE.BoxGeometry(11, 2, 7);
+  // Upper housing: 11 x 1 x 7 studs in white (y = +1 to +2)
+  const topGeom = new THREE.BoxGeometry(11, 1, 7);
   const topMesh = new THREE.Mesh(
     topGeom,
     new THREE.MeshStandardMaterial({
-      color: SCHEMATIC_COLORS.slate300,
+      color: topShell.fill,
       roughness: 0.45,
       metalness: 0.1,
     })
   );
-  topMesh.position.y = 1;
+  topMesh.position.y = 1.5;
   topMesh.add(
     new THREE.LineSegments(
       new THREE.EdgesGeometry(topGeom),
       new THREE.LineBasicMaterial({
-        color: SCHEMATIC_COLORS.slate500,
+        color: topShell.edge,
         transparent: true,
         opacity: 0.45,
       })

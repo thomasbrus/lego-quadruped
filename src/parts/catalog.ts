@@ -7,6 +7,7 @@ import {
   createMediumAngularMotorGroup,
 } from "./angular-motors";
 import { createAxle3LGroup, createAxle4LGroup } from "./axles";
+import { createFrame5x11Group, createFrame7x11Group } from "./frames";
 import { createGear12TGroup, createGear20TGroup } from "./gears";
 import { createRobotInventorHubGroup, createSpikePrimeHubGroup } from "./hubs";
 import {
@@ -16,7 +17,7 @@ import {
 import { createWormGear6LGroup, createWormGearSliderGroup } from "./worm-drive";
 
 export type PartCategory =
-  "axle" | "gear" | "motor" | "hub" | "turntable" | "connector";
+  "axle" | "frame" | "gear" | "motor" | "hub" | "turntable" | "connector";
 
 export interface PartSpec {
   id: string;
@@ -279,5 +280,47 @@ export const PARTS_CATALOG: readonly PartDefinition[] = [
       },
     ],
     buildMesh: createAxle3LGroup,
+  },
+  {
+    id: "64178",
+    partNumber: "64178",
+    getName: () => m.parts_item_64178_name(),
+    category: "frame",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=64178&C=86#T=C&C=86",
+    specs: [
+      {
+        id: "dimensions",
+        getLabel: () => m.parts_spec_dimensions(),
+        value: "11 × 5 × 1 studs",
+      },
+      {
+        id: "open-center",
+        getLabel: () => m.parts_spec_open_center(),
+        value: "5 × 3 studs",
+      },
+    ],
+    buildMesh: createFrame5x11Group,
+  },
+  {
+    id: "39794",
+    partNumber: "39794",
+    getName: () => m.parts_item_39794_name(),
+    category: "frame",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=39794&C=11#T=C&C=11",
+    specs: [
+      {
+        id: "dimensions",
+        getLabel: () => m.parts_spec_dimensions(),
+        value: "11 × 7 × 1 studs",
+      },
+      {
+        id: "open-center",
+        getLabel: () => m.parts_spec_open_center(),
+        value: "9 × 5 studs",
+      },
+    ],
+    buildMesh: createFrame7x11Group,
   },
 ] as const;

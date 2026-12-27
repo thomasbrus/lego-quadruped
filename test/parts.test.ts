@@ -8,6 +8,8 @@ import {
   createAxle3LGroup,
   createAxle4LGroup,
   createAxleGroup,
+  createFrame5x11Group,
+  createFrame7x11Group,
   createGear12TGroup,
   createGear20TGroup,
   createLargeAngularMotorGroup,
@@ -21,7 +23,7 @@ import {
 } from "@/parts";
 
 describe("parts schematic models", () => {
-  it("lists all twelve parts in the catalog", () => {
+  it("lists all fourteen parts in the catalog", () => {
     expect(PARTS_CATALOG.map((p) => p.partNumber)).toEqual([
       "69779",
       "69778",
@@ -35,6 +37,8 @@ describe("parts schematic models", () => {
       "7660",
       "3705",
       "4519",
+      "64178",
+      "39794",
     ]);
   });
 
@@ -97,7 +101,7 @@ describe("parts schematic models", () => {
     expect(size.z).toBeCloseTo(3.0, 2);
   });
 
-  it("models both SPIKE Prime (45601) and Robot Inventor (51515) hubs to 11 x 4 x 7 studs", () => {
+  it("models both SPIKE Prime (45601) and Robot Inventor (51515) hubs to 11 x 4 x 7 studs (3-stud colored lower + 1-stud white upper)", () => {
     for (const group of [
       createSpikePrimeHubGroup(),
       createRobotInventorHubGroup(),
@@ -109,6 +113,16 @@ describe("parts schematic models", () => {
       expect(size.x).toBeCloseTo(11.0, 2);
       expect(size.y).toBeCloseTo(4.0, 1);
       expect(size.z).toBeCloseTo(7.0, 2);
+
+      const bottomSize = new THREE.Box3()
+        .setFromObject(group.children[0]!)
+        .getSize(new THREE.Vector3());
+      const topSize = new THREE.Box3()
+        .setFromObject(group.children[1]!)
+        .getSize(new THREE.Vector3());
+
+      expect(bottomSize.y).toBeCloseTo(3.0, 2);
+      expect(topSize.y).toBeCloseTo(1.0, 2);
     }
   });
 
@@ -176,5 +190,33 @@ describe("parts schematic models", () => {
       .getSize(new THREE.Vector3());
     expect(axle6LSize.x).toBeCloseTo(6.0, 2);
     expect(axle6L.userData.gridOffset).toEqual({ x: 0.5, z: 0 });
+  });
+
+  it("models the 5 x 11 (64178) and 7 x 11 (39794) open center frames to standard stud sizes", () => {
+    const frame5x11 = createFrame5x11Group();
+    const frame5x11Size = new THREE.Box3()
+      .setFromObject(frame5x11)
+      .getSize(new THREE.Vector3());
+    expect(frame5x11Size.x).toBeCloseTo(11.0, 2);
+    expect(frame5x11Size.y).toBeCloseTo(1.0, 2);
+    expect(frame5x11Size.z).toBeCloseTo(5.0, 2);
+    const frame5x11Mesh = frame5x11.children[0] as THREE.Mesh;
+    const frame5x11Material =
+      frame5x11Mesh.material as THREE.MeshStandardMaterial;
+    expect(frame5x11Material.color.getHex()).toBe(
+      LEGO_COLORS.lightBluishGray.fill
+    );
+
+    const frame7x11 = createFrame7x11Group();
+    const frame7x11Size = new THREE.Box3()
+      .setFromObject(frame7x11)
+      .getSize(new THREE.Vector3());
+    expect(frame7x11Size.x).toBeCloseTo(11.0, 2);
+    expect(frame7x11Size.y).toBeCloseTo(1.0, 2);
+    expect(frame7x11Size.z).toBeCloseTo(7.0, 2);
+    const frame7x11Mesh = frame7x11.children[0] as THREE.Mesh;
+    const frame7x11Material =
+      frame7x11Mesh.material as THREE.MeshStandardMaterial;
+    expect(frame7x11Material.color.getHex()).toBe(LEGO_COLORS.black.fill);
   });
 });

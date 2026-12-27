@@ -7,13 +7,21 @@ export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
     id: "front-hub",
     getName: () => m.submodels_item_front_hub_name(),
     dimensions: { x: 13, y: 6, z: 11 },
-    parts: [{ partId: "51515", position: [0, 1, 0] }],
+    parts: [
+      { partId: "51515", position: [0, 1, 0] },
+      { partId: "64178", position: [6, -0.5, 0], rotationDeg: [90, 0, 90] },
+      { partId: "64178", position: [-6, -0.5, 0], rotationDeg: [90, 0, 90] },
+    ],
   }),
   defineSubmodel({
     id: "rear-hub",
     getName: () => m.submodels_item_rear_hub_name(),
     dimensions: { x: 13, y: 6, z: 11 },
-    parts: [{ partId: "45601", position: [0, 1, 0] }],
+    parts: [
+      { partId: "45601", position: [0, 1, 0] },
+      { partId: "64178", position: [6, -0.5, 0], rotationDeg: [90, 0, 90] },
+      { partId: "64178", position: [-6, -0.5, 0], rotationDeg: [90, 0, 90] },
+    ],
   }),
   defineSubmodel({
     id: "medium-motor",
@@ -21,6 +29,12 @@ export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
     dimensions: { x: 13, y: 5, z: 7 },
     parts: [
       { partId: "88018", position: [-2, 0, -1], rotationDeg: [90, 180, 0] },
+      { partId: "69779", position: [-6, 0, 2], rotationDeg: [0, 0, 0] },
+      { partId: "69778", position: [-4, 0, 2], rotationDeg: [0, 0, 0] },
+      { partId: "4519", position: [-4, 0, 2], rotationDeg: [0, 90, 0] },
+      { partId: "4519", position: [-6, 0, 2], rotationDeg: [0, 90, 0] },
+      { partId: "39794", position: [0, 2, 0], rotationDeg: [0, 0, 0] },
+      { partId: "39794", position: [0, -2, 0], rotationDeg: [0, 0, 0] },
     ],
   }),
 ];

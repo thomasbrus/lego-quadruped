@@ -114,6 +114,8 @@ describe("SUBMODELS_CATALOG", () => {
     expect(hub?.position.x).toBeCloseTo(0, 5);
     expect(hub?.position.y).toBeCloseTo(1, 5);
     expect(hub?.position.z).toBeCloseTo(0, 5);
+
+    expect(group.getObjectByName("frame-5x11-64178")).toBeDefined();
   });
 
   it("builds Rear Hub with a 13 x 6 x 11 frame and top-aligned SPIKE Prime Hub", () => {
@@ -139,6 +141,8 @@ describe("SUBMODELS_CATALOG", () => {
     expect(hub?.position.x).toBeCloseTo(0, 5);
     expect(hub?.position.y).toBeCloseTo(1, 5);
     expect(hub?.position.z).toBeCloseTo(0, 5);
+
+    expect(group.getObjectByName("frame-5x11-64178")).toBeDefined();
   });
 
   it("builds Medium Motor with a 13 x 5 x 7 frame and positioned Medium Angular Motor", () => {
@@ -163,18 +167,23 @@ describe("SUBMODELS_CATALOG", () => {
     expect(motor).toBeDefined();
     expect(motor?.position.x).toBeCloseTo(-2, 5);
     expect(motor?.position.y).toBeCloseTo(0, 5);
-    expect(motor?.position.z).toBeCloseTo(-2, 5);
+    expect(motor?.position.z).toBeCloseTo(-1, 5);
     expect(motor?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
     expect(motor?.rotation.y).toBeCloseTo(Math.PI, 5);
     expect(motor?.rotation.z).toBeCloseTo(0, 5);
 
-    // Output cylinder starts at (+2, +2, 0); after rotation it is (-2, 0, +2), then offset by (-2, 0, -2) to (-4, 0, 0).
+    // Output cylinder starts at (+2, +2, 0); after rotation it is (-2, 0, +2), then offset by (-2, 0, -1) to (-4, 0, 1).
     group.updateMatrixWorld(true);
     const outputHubWorldPos = new THREE.Vector3(2, 2, 0).applyMatrix4(
       motor!.matrixWorld
     );
     expect(outputHubWorldPos.x).toBeCloseTo(-4, 5);
     expect(outputHubWorldPos.y).toBeCloseTo(0, 5);
-    expect(outputHubWorldPos.z).toBeCloseTo(0, 5);
+    expect(outputHubWorldPos.z).toBeCloseTo(1, 5);
+
+    expect(group.getObjectByName("gear-20t-69779")).toBeDefined();
+    expect(group.getObjectByName("gear-12t-69778")).toBeDefined();
+    expect(group.getObjectByName("axle-3l-4519")).toBeDefined();
+    expect(group.getObjectByName("frame-7x11-39794")).toBeDefined();
   });
 });
