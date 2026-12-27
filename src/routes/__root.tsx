@@ -4,12 +4,10 @@ import {
   Scripts,
   createRootRoute,
 } from "@tanstack/react-router";
-import { useLayoutEffect } from "react";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
 import appCss from "@/styles/globals.css?url";
 
-import { THEME_INIT_SCRIPT, applySavedDarkMode } from "../lib/theme";
 import { m } from "../paraglide/messages";
 import { getLocale } from "../paraglide/runtime";
 
@@ -23,6 +21,10 @@ export const Route = createRootRoute({
       {
         name: "viewport",
         content: "width=device-width, initial-scale=1",
+      },
+      {
+        name: "color-scheme",
+        content: "dark",
       },
       {
         title: m.app_name(),
@@ -62,12 +64,9 @@ function RootLayout() {
 }
 
 function RootDocument({ children }: { children: React.ReactNode }) {
-  useLayoutEffect(applySavedDarkMode, []);
-
   return (
-    <html lang={getLocale()} className="dark" suppressHydrationWarning>
+    <html lang={getLocale()} className="dark">
       <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
         <HeadContent />
       </head>
       <body>
