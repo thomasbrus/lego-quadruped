@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
+import { isVec3Tuple, type Vec3Tuple } from "@/lib/hmr-camera-state";
 import { SCHEMATIC_COLORS } from "@/parts";
 
 import { createAxisArrowsGroup } from "./axis-arrows";
@@ -14,7 +15,57 @@ export type PreviewCameraView =
 
 export type PreviewProjectionMode = "perspective" | "orthographic";
 
-export type PreviewGridMode = "axle" | "liftarm";
+export type PreviewGridMode = "hole-centers" | "stud-edges";
+
+export interface PreviewCameraState {
+  projectionMode: PreviewProjectionMode;
+  view: PreviewCameraView;
+  position: Vec3Tuple;
+  target: Vec3Tuple;
+  orthoZoom: number;
+}
+
+const VALID_CAMERA_VIEWS: ReadonlySet<string> = new Set<PreviewCameraView>([
+  "iso",
+  "front",
+  "back",
+  "left",
+  "right",
+  "top",
+  "bottom",
+]);
+
+const VALID_PROJECTION_MODES: ReadonlySet<string> =
+  new Set<PreviewProjectionMode>(["perspective", "orthographic"]);
+
+export function parsePreviewCameraState(
+  value: unknown
+): PreviewCameraState | null {
+  if (!value || typeof value !== "object") return null;
+
+  const candidate = value as Record<string, unknown>;
+  if (
+    typeof candidate.projectionMode !== "string" ||
+    !VALID_PROJECTION_MODES.has(candidate.projectionMode) ||
+    typeof candidate.view !== "string" ||
+    !VALID_CAMERA_VIEWS.has(candidate.view) ||
+    !isVec3Tuple(candidate.position) ||
+    !isVec3Tuple(candidate.target) ||
+    typeof candidate.orthoZoom !== "number" ||
+    !Number.isFinite(candidate.orthoZoom) ||
+    candidate.orthoZoom <= 0
+  ) {
+    return null;
+  }
+
+  return {
+    projectionMode: candidate.projectionMode as PreviewProjectionMode,
+    view: candidate.view as PreviewCameraView,
+    position: candidate.position,
+    target: candidate.target,
+    orthoZoom: candidate.orthoZoom,
+  };
+}
 
 export interface GridAxisOffsets {
   /** Horizontal (X and Z) grid line offset in studs. */
@@ -25,13 +76,13 @@ export interface GridAxisOffsets {
 
 /**
  * Returns the reference grid line offsets in studs for each alignment mode.
- * - "axle": grid intersections sit on Technic axle/pin hole centers
+ * - "hole-centers": grid intersections sit on Technic axle/pin hole centers
  *   (integer X/Z, half-integer Y since parts rest on y = 0).
- * - "liftarm": grid lines sit on 1-stud liftarm/frame boundaries
+ * - "stud-edges": grid lines sit on 1-stud boundaries
  *   (half-integer X/Z, integer Y).
  */
 export function getGridAxisOffsets(mode: PreviewGridMode): GridAxisOffsets {
-  return mode === "liftarm" ? { xz: 0.5, y: 0 } : { xz: 0, y: 0.5 };
+  return mode === "stud-edges" ? { xz: 0.5, y: 0 } : { xz: 0, y: 0.5 };
 }
 
 export interface PartPreviewSceneOptions {
@@ -39,6 +90,8 @@ export interface PartPreviewSceneOptions {
   showFrame?: boolean;
   gridMode?: PreviewGridMode;
   enableZoom?: boolean;
+  initialCameraState?: PreviewCameraState;
+  onCameraChange?: (state: PreviewCameraState) => void;
 }
 
 export interface StudGridOffset {
@@ -88,6 +141,8 @@ export class PartPreviewScene implements PreviewRenderTarget {
   private readonly maxZoom = 4;
   private readonly resizeObserver: ResizeObserver;
   private readonly intersectionObserver: IntersectionObserver | null;
+  private readonly onCameraChange?: (state: PreviewCameraState) => void;
+  private cameraCustomized = false;
   private visible = true;
   private needsRender = true;
   private disposed = false;
@@ -120,7 +175,7 @@ export class PartPreviewScene implements PreviewRenderTarget {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x141518);
-    this.gridMode = options.gridMode ?? "axle";
+    this.gridMode = options.gridMode ?? "hole-centers";
 
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
@@ -141,7 +196,10 @@ export class PartPreviewScene implements PreviewRenderTarget {
     this.controls.enableZoom = options.enableZoom ?? false;
     this.controls.minZoom = this.minZoom;
     this.controls.maxZoom = this.maxZoom;
+    this.onCameraChange = options.onCameraChange;
+    this.controls.addEventListener("start", this.handleControlsStart);
     this.controls.addEventListener("change", this.handleControlsChange);
+    this.controls.addEventListener("end", this.handleControlsEnd);
 
     this.addLights();
 
@@ -199,7 +257,12 @@ export class PartPreviewScene implements PreviewRenderTarget {
     this.controls.maxDistance = this.maxDistance;
 
     this.syncCanvasSize();
-    this.resetCamera();
+    if (options.initialCameraState) {
+      this.applyCameraState(options.initialCameraState);
+      this.cameraCustomized = true;
+    } else {
+      this.resetCamera();
+    }
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
@@ -246,9 +309,62 @@ export class PartPreviewScene implements PreviewRenderTarget {
     renderer.render(this.scene, this.activeCamera);
   }
 
+  private handleControlsStart = () => {
+    this.cameraCustomized = true;
+  };
+
   private handleControlsChange = () => {
     this.needsRender = true;
   };
+
+  private handleControlsEnd = () => {
+    this.cameraCustomized = true;
+    this.emitCameraState();
+  };
+
+  private emitCameraState() {
+    this.onCameraChange?.(this.getCameraState());
+  }
+
+  public hasCustomCameraState(): boolean {
+    return this.cameraCustomized;
+  }
+
+  public getCameraState(): PreviewCameraState {
+    const pos = this.activeCamera.position;
+    const target = this.controls.target;
+    return {
+      projectionMode: this.projectionMode,
+      view: this.currentView,
+      position: [pos.x, pos.y, pos.z],
+      target: [target.x, target.y, target.z],
+      orthoZoom: this.orthoCamera.zoom,
+    };
+  }
+
+  public applyCameraState(state: PreviewCameraState) {
+    this.projectionMode = state.projectionMode;
+    this.activeCamera =
+      state.projectionMode === "orthographic"
+        ? this.orthoCamera
+        : this.perspectiveCamera;
+    this.controls.object = this.activeCamera;
+    this.orthoCamera.zoom = THREE.MathUtils.clamp(
+      state.orthoZoom,
+      this.minZoom,
+      this.maxZoom
+    );
+    this.orthoCamera.updateProjectionMatrix();
+    this.activeCamera.position.set(
+      state.position[0],
+      state.position[1],
+      state.position[2]
+    );
+    this.controls.target.set(state.target[0], state.target[1], state.target[2]);
+    this.alignGridToView(state.view);
+    this.controls.update();
+    this.needsRender = true;
+  }
 
   private addLights() {
     const ambient = new THREE.AmbientLight(0xffffff, 0.75);
@@ -387,6 +503,8 @@ export class PartPreviewScene implements PreviewRenderTarget {
     this.controls.object = this.activeCamera;
     this.controls.update();
     this.needsRender = true;
+    this.cameraCustomized = true;
+    this.emitCameraState();
   }
 
   public resetCamera() {
@@ -399,6 +517,7 @@ export class PartPreviewScene implements PreviewRenderTarget {
     this.controls.target.copy(this.defaultTarget);
     this.alignGridToView("iso");
     this.controls.update();
+    this.cameraCustomized = false;
     this.needsRender = true;
   }
 
@@ -441,6 +560,8 @@ export class PartPreviewScene implements PreviewRenderTarget {
     this.alignGridToView(view);
     this.controls.update();
     this.needsRender = true;
+    this.cameraCustomized = true;
+    this.emitCameraState();
   }
 
   public zoomIn() {
@@ -461,6 +582,8 @@ export class PartPreviewScene implements PreviewRenderTarget {
       this.orthoCamera.updateProjectionMatrix();
       this.controls.update();
       this.needsRender = true;
+      this.cameraCustomized = true;
+      this.emitCameraState();
       return;
     }
 
@@ -479,6 +602,8 @@ export class PartPreviewScene implements PreviewRenderTarget {
     this.perspectiveCamera.position.copy(this.controls.target).add(offset);
     this.controls.update();
     this.needsRender = true;
+    this.cameraCustomized = true;
+    this.emitCameraState();
   }
 
   private syncCanvasSize() {
@@ -520,7 +645,9 @@ export class PartPreviewScene implements PreviewRenderTarget {
     getSharedPreviewRenderer().unregister(this);
     this.resizeObserver.disconnect();
     this.intersectionObserver?.disconnect();
+    this.controls.removeEventListener("start", this.handleControlsStart);
     this.controls.removeEventListener("change", this.handleControlsChange);
+    this.controls.removeEventListener("end", this.handleControlsEnd);
     this.controls.dispose();
 
     this.scene.traverse((obj) => {

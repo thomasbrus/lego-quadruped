@@ -2,8 +2,12 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
 import {
+  AXLE_SPAN_STUDS,
   LEGO_COLORS,
   PARTS_CATALOG,
+  createAxle3LGroup,
+  createAxle4LGroup,
+  createAxleGroup,
   createGear12TGroup,
   createGear20TGroup,
   createLargeAngularMotorGroup,
@@ -17,7 +21,7 @@ import {
 } from "@/parts";
 
 describe("parts schematic models", () => {
-  it("lists all ten parts in the catalog", () => {
+  it("lists all twelve parts in the catalog", () => {
     expect(PARTS_CATALOG.map((p) => p.partNumber)).toEqual([
       "69779",
       "69778",
@@ -29,6 +33,8 @@ describe("parts schematic models", () => {
       "18939",
       "73763",
       "7660",
+      "3705",
+      "4519",
     ]);
   });
 
@@ -140,5 +146,35 @@ describe("parts schematic models", () => {
     expect(sliderSize.x).toBeCloseTo(5.0, 1);
     expect(sliderSize.y).toBeCloseTo(2.5, 1);
     expect(sliderSize.z).toBeCloseTo(1.0, 2);
+  });
+
+  it("models the black 4L (3705) and yellow 3L (4519) Technic axles and supports arbitrary lengths via the base axle builder", () => {
+    const axle4L = createAxle4LGroup();
+    const axle4LSize = new THREE.Box3()
+      .setFromObject(axle4L)
+      .getSize(new THREE.Vector3());
+    expect(axle4LSize.x).toBeCloseTo(4.0, 2);
+    expect(axle4LSize.y).toBeCloseTo(AXLE_SPAN_STUDS, 2);
+    expect(axle4LSize.z).toBeCloseTo(AXLE_SPAN_STUDS, 2);
+    expect(axle4L.userData.gridOffset).toEqual({ x: 0.5, z: 0 });
+
+    const axle3L = createAxle3LGroup();
+    const axle3LSize = new THREE.Box3()
+      .setFromObject(axle3L)
+      .getSize(new THREE.Vector3());
+    expect(axle3LSize.x).toBeCloseTo(3.0, 2);
+    expect(axle3LSize.y).toBeCloseTo(AXLE_SPAN_STUDS, 2);
+    expect(axle3LSize.z).toBeCloseTo(AXLE_SPAN_STUDS, 2);
+    expect(axle3L.userData.gridOffset).toEqual({ x: 0, z: 0 });
+    const axle3LMesh = axle3L.children[0] as THREE.Mesh;
+    const axle3LMaterial = axle3LMesh.material as THREE.MeshStandardMaterial;
+    expect(axle3LMaterial.color.getHex()).toBe(LEGO_COLORS.yellow.fill);
+
+    const axle6L = createAxleGroup({ length: 6, color: "black" });
+    const axle6LSize = new THREE.Box3()
+      .setFromObject(axle6L)
+      .getSize(new THREE.Vector3());
+    expect(axle6LSize.x).toBeCloseTo(6.0, 2);
+    expect(axle6L.userData.gridOffset).toEqual({ x: 0.5, z: 0 });
   });
 });

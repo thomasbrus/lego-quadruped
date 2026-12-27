@@ -1,33 +1,34 @@
 import * as THREE from "three";
 
-import { LEGO_COLORS, SCHEMATIC_COLORS } from "./palette";
+import { LEGO_COLORS, SCHEMATIC_COLORS, type LegoColorName } from "./palette";
 
 export interface TechnicHubOptions {
-  name: string;
-  /** Tailwind schematic color for the lower battery shell. */
-  accentColor: number;
-  /** Edge highlight color for the lower battery shell. */
-  accentEdgeColor: number;
+  /** Official LEGO color name for the lower battery shell. */
+  accentColor: LegoColorName;
+  /** Optional Three.js group name. */
+  name?: string;
 }
 
 /**
- * Shared builder for schematic LEGO Technic Large Hubs (SPIKE Prime & Robot Inventor).
+ * Parameterized base builder for schematic LEGO Technic Large Hubs
+ * (SPIKE Prime & Robot Inventor).
  * Standard LEGO Technic dimensions: 11 (L, X) x 4 (H, Y) x 7 (W, Z) studs.
  */
 export function createTechnicHubGroup({
-  name,
   accentColor,
-  accentEdgeColor,
+  name = "technic-hub",
 }: TechnicHubOptions): THREE.Group {
   const group = new THREE.Group();
   group.name = name;
+
+  const accent = LEGO_COLORS[accentColor];
 
   // Lower battery shell: 11 x 2 x 7 studs
   const bottomGeom = new THREE.BoxGeometry(11, 2, 7);
   const bottomMesh = new THREE.Mesh(
     bottomGeom,
     new THREE.MeshStandardMaterial({
-      color: accentColor,
+      color: accent.fill,
       roughness: 0.45,
       metalness: 0.1,
     })
@@ -37,7 +38,7 @@ export function createTechnicHubGroup({
     new THREE.LineSegments(
       new THREE.EdgesGeometry(bottomGeom),
       new THREE.LineBasicMaterial({
-        color: accentEdgeColor,
+        color: accent.edge,
         transparent: true,
         opacity: 0.45,
       })
@@ -103,8 +104,7 @@ export function createTechnicHubGroup({
 export function createSpikePrimeHubGroup(): THREE.Group {
   return createTechnicHubGroup({
     name: "spike-prime-hub-45601",
-    accentColor: LEGO_COLORS.yellow.fill,
-    accentEdgeColor: LEGO_COLORS.yellow.edge,
+    accentColor: "yellow",
   });
 }
 
@@ -112,7 +112,6 @@ export function createSpikePrimeHubGroup(): THREE.Group {
 export function createRobotInventorHubGroup(): THREE.Group {
   return createTechnicHubGroup({
     name: "robot-inventor-hub-51515",
-    accentColor: LEGO_COLORS.darkTurquoise.fill,
-    accentEdgeColor: LEGO_COLORS.darkTurquoise.edge,
+    accentColor: "darkTurquoise",
   });
 }

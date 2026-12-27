@@ -1,27 +1,32 @@
 import * as THREE from "three";
 
-import { LEGO_COLORS } from "./palette";
+import { LEGO_COLORS, type LegoColorName } from "./palette";
 import { createAxleHolePath, createSimpleGearShape } from "./primitives";
 
 export interface SpurGearOptions {
   teeth: number;
   /** Gear thickness along its rotation axis in LEGO studs (1 stud = 8 mm). */
   thickness?: number;
-  /** Primary Tailwind schematic color (hex). */
-  color: number;
-  /** Accent color for edge highlight (hex). */
-  edgeColor: number;
+  /** Official LEGO color name mapped to the schematic palette. */
+  color: LegoColorName;
+  /** Optional Three.js group name. */
+  name?: string;
 }
 
 /**
- * Builds a schematic LEGO Technic flat spur gear centered at the origin,
- * with its rotation axis aligned to the Three.js Z axis.
+ * Parameterized base builder for schematic LEGO Technic flat spur gears
+ * centered at the origin, with the rotation axis aligned to the Three.js Z axis.
  */
-export function createSpurGearGroup(options: SpurGearOptions): THREE.Group {
-  const { teeth, thickness = 1, color, edgeColor } = options;
+export function createSpurGearGroup({
+  teeth,
+  thickness = 1,
+  color,
+  name = `gear-${teeth}t`,
+}: SpurGearOptions): THREE.Group {
   const group = new THREE.Group();
-  group.name = `gear-${teeth}t`;
+  group.name = name;
 
+  const palette = LEGO_COLORS[color];
   const geom = new THREE.ExtrudeGeometry(
     createSimpleGearShape(teeth, [createAxleHolePath()]),
     {
@@ -33,7 +38,7 @@ export function createSpurGearGroup(options: SpurGearOptions): THREE.Group {
   geom.translate(0, 0, -thickness / 2);
 
   const gearMat = new THREE.MeshStandardMaterial({
-    color,
+    color: palette.fill,
     roughness: 0.45,
     metalness: 0.15,
   });
@@ -43,7 +48,7 @@ export function createSpurGearGroup(options: SpurGearOptions): THREE.Group {
   const edgesMesh = new THREE.LineSegments(
     new THREE.EdgesGeometry(geom, 25),
     new THREE.LineBasicMaterial({
-      color: edgeColor,
+      color: palette.edge,
       transparent: true,
       opacity: 0.45,
     })
@@ -58,8 +63,8 @@ export function createGear20TGroup(): THREE.Group {
   return createSpurGearGroup({
     teeth: 20,
     thickness: 1,
-    color: LEGO_COLORS.darkAzure.fill,
-    edgeColor: LEGO_COLORS.darkAzure.edge,
+    color: "darkAzure",
+    name: "gear-20t-69779",
   });
 }
 
@@ -68,7 +73,7 @@ export function createGear12TGroup(): THREE.Group {
   return createSpurGearGroup({
     teeth: 12,
     thickness: 1,
-    color: LEGO_COLORS.blue.fill,
-    edgeColor: LEGO_COLORS.blue.edge,
+    color: "blue",
+    name: "gear-12t-69778",
   });
 }

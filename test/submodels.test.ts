@@ -84,9 +84,9 @@ describe("computeGridAlignedOffset", () => {
 });
 
 describe("getGridAxisOffsets", () => {
-  it("aligns axle mode to hole centers and liftarm mode to stud boundaries", () => {
-    expect(getGridAxisOffsets("axle")).toEqual({ xz: 0, y: 0.5 });
-    expect(getGridAxisOffsets("liftarm")).toEqual({ xz: 0.5, y: 0 });
+  it("aligns hole-centers mode to hole centers and stud-edges mode to stud boundaries", () => {
+    expect(getGridAxisOffsets("hole-centers")).toEqual({ xz: 0, y: 0.5 });
+    expect(getGridAxisOffsets("stud-edges")).toEqual({ xz: 0.5, y: 0 });
   });
 });
 

@@ -10,28 +10,39 @@ export const PIN_HOLE_RADIUS_STUDS = 0.3;
 export const AXLE_SPAN_STUDS = 0.6;
 export const AXLE_ARM_THICKNESS_STUDS = 0.22;
 
+function traceCrossAxleProfile(target: THREE.Path, cx = 0, cy = 0): THREE.Path {
+  const r = AXLE_SPAN_STUDS / 2;
+  const t = AXLE_ARM_THICKNESS_STUDS / 2;
+  target.moveTo(cx - t, cy - r);
+  target.lineTo(cx + t, cy - r);
+  target.lineTo(cx + t, cy - t);
+  target.lineTo(cx + r, cy - t);
+  target.lineTo(cx + r, cy + t);
+  target.lineTo(cx + t, cy + t);
+  target.lineTo(cx + t, cy + r);
+  target.lineTo(cx - t, cy + r);
+  target.lineTo(cx - t, cy + t);
+  target.lineTo(cx - r, cy + t);
+  target.lineTo(cx - r, cy - t);
+  target.lineTo(cx - t, cy - t);
+  target.closePath();
+  return target;
+}
+
 /**
  * Shared 2D cross-axle cutout path centered at (cx, cy) in LEGO studs.
  * Reusable across gears, motor hubs, beams, and connectors.
  */
 export function createAxleHolePath(cx = 0, cy = 0): THREE.Path {
-  const r = AXLE_SPAN_STUDS / 2;
-  const t = AXLE_ARM_THICKNESS_STUDS / 2;
-  const path = new THREE.Path();
-  path.moveTo(cx - t, cy - r);
-  path.lineTo(cx + t, cy - r);
-  path.lineTo(cx + t, cy - t);
-  path.lineTo(cx + r, cy - t);
-  path.lineTo(cx + r, cy + t);
-  path.lineTo(cx + t, cy + t);
-  path.lineTo(cx + t, cy + r);
-  path.lineTo(cx - t, cy + r);
-  path.lineTo(cx - t, cy + t);
-  path.lineTo(cx - r, cy + t);
-  path.lineTo(cx - r, cy - t);
-  path.lineTo(cx - t, cy - t);
-  path.closePath();
-  return path;
+  return traceCrossAxleProfile(new THREE.Path(), cx, cy);
+}
+
+/**
+ * Shared 2D solid cross-axle profile centered at (cx, cy) in LEGO studs.
+ * Uses the exact same dimensions as createAxleHolePath.
+ */
+export function createAxleShape(cx = 0, cy = 0): THREE.Shape {
+  return traceCrossAxleProfile(new THREE.Shape(), cx, cy) as THREE.Shape;
 }
 
 /**

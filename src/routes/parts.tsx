@@ -1,11 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Axis3dIcon, ExternalLinkIcon } from "lucide-react";
-import { useState } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { GridModeToggle } from "@/components/parts/grid-mode-toggle";
 import { PartPreviewCanvas } from "@/components/parts/part-preview-canvas";
 import type { PreviewGridMode } from "@/components/parts/part-preview-scene";
+import {
+  validatePreviewDisplaySearch,
+  type PreviewDisplaySearch,
+} from "@/components/parts/preview-search";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
@@ -13,6 +16,7 @@ import { m } from "@/paraglide/messages";
 import { PARTS_CATALOG, type PartDefinition } from "@/parts";
 
 export const Route = createFileRoute("/parts")({
+  validateSearch: validatePreviewDisplaySearch,
   component: PartsPage,
 });
 
@@ -30,6 +34,7 @@ function PartCard({
   return (
     <article className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
       <PartPreviewCanvas
+        cameraStorageKey={`part-card:${part.id}`}
         partName={name}
         buildMesh={part.buildMesh}
         showAxes={showAxes}
@@ -77,8 +82,18 @@ function PartCard({
 }
 
 function PartsPage() {
-  const [showAxes, setShowAxes] = useState(true);
-  const [gridMode, setGridMode] = useState<PreviewGridMode>("axle");
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+
+  const showAxes = search.axes ?? true;
+  const gridMode: PreviewGridMode = search.grid ?? "hole-centers";
+
+  const updateSearch = (patch: Partial<PreviewDisplaySearch>) => {
+    void navigate({
+      search: (prev) => ({ ...prev, ...patch }),
+      replace: true,
+    });
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -91,12 +106,21 @@ function PartsPage() {
           </Text>
 
           <div className="flex flex-wrap items-center gap-2">
-            <GridModeToggle value={gridMode} onChange={setGridMode} />
+            <GridModeToggle
+              value={gridMode}
+              onChange={(mode) =>
+                updateSearch({
+                  grid: mode === "hole-centers" ? undefined : mode,
+                })
+              }
+            />
             <Button
               variant={showAxes ? "secondary" : "outline"}
               size="sm"
               aria-pressed={showAxes}
-              onClick={() => setShowAxes((v) => !v)}
+              onClick={() =>
+                updateSearch({ axes: showAxes ? false : undefined })
+              }
             >
               <Axis3dIcon className="size-3.5" />
               {m.parts_toggle_axes()}

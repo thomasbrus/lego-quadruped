@@ -2,19 +2,21 @@ import type * as THREE from "three";
 
 import { m } from "@/paraglide/messages";
 
-import { createGear12TGroup, createGear20TGroup } from "./gears";
-import { createRobotInventorHubGroup, createSpikePrimeHubGroup } from "./hubs";
 import {
   createLargeAngularMotorGroup,
   createMediumAngularMotorGroup,
-} from "./large-angular-motor";
+} from "./angular-motors";
+import { createAxle3LGroup, createAxle4LGroup } from "./axles";
+import { createGear12TGroup, createGear20TGroup } from "./gears";
+import { createRobotInventorHubGroup, createSpikePrimeHubGroup } from "./hubs";
 import {
   createTurntable60TBaseGroup,
   createTurntable60TTopGroup,
 } from "./turntables";
 import { createWormGear6LGroup, createWormGearSliderGroup } from "./worm-drive";
 
-export type PartCategory = "gear" | "motor" | "hub" | "turntable" | "connector";
+export type PartCategory =
+  "axle" | "gear" | "motor" | "hub" | "turntable" | "connector";
 
 export interface PartSpec {
   id: string;
@@ -245,5 +247,37 @@ export const PARTS_CATALOG: readonly PartDefinition[] = [
       },
     ],
     buildMesh: createWormGearSliderGroup,
+  },
+  {
+    id: "3705",
+    partNumber: "3705",
+    getName: () => m.parts_item_3705_name(),
+    category: "axle",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=3705#T=C&C=11",
+    specs: [
+      {
+        id: "length",
+        getLabel: () => m.parts_spec_length(),
+        value: "4 studs (32 mm)",
+      },
+    ],
+    buildMesh: createAxle4LGroup,
+  },
+  {
+    id: "4519",
+    partNumber: "4519",
+    getName: () => m.parts_item_4519_name(),
+    category: "axle",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=4519#T=C&C=3",
+    specs: [
+      {
+        id: "length",
+        getLabel: () => m.parts_spec_length(),
+        value: "3 studs (24 mm)",
+      },
+    ],
+    buildMesh: createAxle3LGroup,
   },
 ] as const;

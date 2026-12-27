@@ -21,10 +21,17 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  clearHmrCameraState,
+  readHmrCameraState,
+  subscribeBeforeReload,
+  writeHmrCameraState,
+} from "@/lib/hmr-camera-state";
 import { m } from "@/paraglide/messages";
 
 import {
   PartPreviewScene,
+  parsePreviewCameraState,
   type PreviewCameraView,
   type PreviewGridMode,
   type PreviewProjectionMode,
@@ -75,6 +82,7 @@ function CanvasActionButton({
 }
 
 interface PartPreviewCanvasProps {
+  cameraStorageKey?: string;
   partName: string;
   buildMesh: () => THREE.Group;
   showAxes: boolean;
@@ -86,11 +94,12 @@ interface PartPreviewCanvasProps {
 }
 
 export function PartPreviewCanvas({
+  cameraStorageKey,
   partName,
   buildMesh,
   showAxes,
   showFrame = true,
-  gridMode = "axle",
+  gridMode = "hole-centers",
   showViewControls = false,
   enableZoom = false,
   className,
@@ -118,11 +127,18 @@ export function PartPreviewCanvas({
   const handleResetCamera = () => {
     sceneRef.current?.resetCamera();
     setProjectionMode("perspective");
+    if (cameraStorageKey) {
+      clearHmrCameraState(cameraStorageKey);
+    }
   };
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
+
+    const savedCameraState = cameraStorageKey
+      ? readHmrCameraState(cameraStorageKey, parsePreviewCameraState)
+      : null;
 
     try {
       const scene = new PartPreviewScene(el, buildMesh, {
@@ -130,9 +146,24 @@ export function PartPreviewCanvas({
         showFrame,
         gridMode,
         enableZoom,
+        initialCameraState: savedCameraState ?? undefined,
+        onCameraChange: cameraStorageKey
+          ? (state) => writeHmrCameraState(cameraStorageKey, state)
+          : undefined,
       });
       sceneRef.current = scene;
+      setProjectionMode(savedCameraState?.projectionMode ?? "perspective");
+
+      const persistCurrentState = () => {
+        if (cameraStorageKey && scene.hasCustomCameraState()) {
+          writeHmrCameraState(cameraStorageKey, scene.getCameraState());
+        }
+      };
+      const unsubscribeReload = subscribeBeforeReload(persistCurrentState);
+
       return () => {
+        unsubscribeReload();
+        persistCurrentState();
         scene.dispose();
         sceneRef.current = null;
       };
@@ -141,7 +172,7 @@ export function PartPreviewCanvas({
       return undefined;
     }
     // Mount scene once per part builder; display toggles update imperatively below.
-  }, [buildMesh, enableZoom]);
+  }, [buildMesh, enableZoom, cameraStorageKey]);
 
   useEffect(() => {
     sceneRef.current?.setAxesVisible(showAxes);

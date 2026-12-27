@@ -15,6 +15,7 @@ import { RobotViewport } from "@/components/viewport/robot-viewport";
 import { m } from "@/paraglide/messages";
 import {
   DEFAULT_ROBOT_CONFIG,
+  LEG_IDS,
   computeNominalWorldFeet,
   createNeutralBodyPose,
   solveRobotBodyPose,
@@ -24,28 +25,74 @@ import {
   type Vec3,
 } from "@/robot";
 
+type CockpitTab = "pose" | "leg" | "geometry";
+
+interface HomeSearch {
+  tab?: CockpitTab;
+  leg?: LegId;
+  mode?: SingleLegMode;
+}
+
+const VALID_TABS: ReadonlySet<string> = new Set<CockpitTab>([
+  "pose",
+  "leg",
+  "geometry",
+]);
+const VALID_LEGS: ReadonlySet<string> = new Set<LegId>(LEG_IDS);
+
+function validateHomeSearch(search: Record<string, unknown>): HomeSearch {
+  const tab =
+    typeof search.tab === "string" &&
+    VALID_TABS.has(search.tab) &&
+    search.tab !== "pose"
+      ? (search.tab as CockpitTab)
+      : undefined;
+  const leg =
+    typeof search.leg === "string" &&
+    VALID_LEGS.has(search.leg) &&
+    search.leg !== "FL"
+      ? (search.leg as LegId)
+      : undefined;
+  const mode = search.mode === "fk" ? "fk" : undefined;
+
+  return {
+    ...(tab !== undefined ? { tab } : {}),
+    ...(leg !== undefined ? { leg } : {}),
+    ...(mode !== undefined ? { mode } : {}),
+  };
+}
+
 export const Route = createFileRoute("/")({
+  validateSearch: validateHomeSearch,
   component: HomePage,
 });
-
-type CockpitTab = "pose" | "leg" | "geometry";
 
 function HomePage() {
   const config = DEFAULT_ROBOT_CONFIG;
   const nominalFeet = computeNominalWorldFeet(config);
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
 
-  const [activeTab, setActiveTab] = useState<CockpitTab>("pose");
+  const activeTab: CockpitTab = search.tab ?? "pose";
+  const activeLeg: LegId = search.leg ?? "FL";
+  const singleLegMode: SingleLegMode = search.mode ?? "ik";
+
   const [bodyPose, setBodyPose] = useState<BodyPose>(() =>
     createNeutralBodyPose(config)
   );
   const [worldFeet, setWorldFeet] = useState<Record<LegId, Vec3>>(
     () => nominalFeet
   );
-  const [activeLeg, setActiveLeg] = useState<LegId>("FL");
-  const [singleLegMode, setSingleLegMode] = useState<SingleLegMode>("ik");
   const [jointOverrides, setJointOverrides] = useState<
     Partial<Record<LegId, LegJointState>>
   >({});
+
+  const updateSearch = (patch: Partial<HomeSearch>) => {
+    void navigate({
+      search: (prev) => ({ ...prev, ...patch }),
+      replace: true,
+    });
+  };
 
   const solution = solveRobotBodyPose(
     config,
@@ -61,12 +108,14 @@ function HomePage() {
   };
 
   const handleSelectLegFromPose = (leg: LegId) => {
-    setActiveLeg(leg);
-    setActiveTab("leg");
+    updateSearch({
+      tab: "leg",
+      leg: leg === "FL" ? undefined : leg,
+    });
   };
 
   const handleChangeSingleLegMode = (nextMode: SingleLegMode) => {
-    setSingleLegMode(nextMode);
+    updateSearch({ mode: nextMode === "ik" ? undefined : nextMode });
     if (nextMode === "fk") {
       setJointOverrides((prev) => ({
         ...prev,
@@ -133,7 +182,10 @@ function HomePage() {
         <aside className="flex w-88 shrink-0 flex-col border-l border-border bg-card max-md:h-[46vh] max-md:w-full max-md:border-t max-md:border-l-0">
           <Tabs
             value={activeTab}
-            onValueChange={(v) => setActiveTab(v as CockpitTab)}
+            onValueChange={(v) => {
+              const nextTab = v as CockpitTab;
+              updateSearch({ tab: nextTab === "pose" ? undefined : nextTab });
+            }}
             className="flex min-h-0 flex-1 flex-col gap-0"
           >
             <div className="shrink-0 border-b border-border p-3">
@@ -174,7 +226,7 @@ function HomePage() {
                   targetFootWorld={worldFeet[activeLeg]}
                   solvedLeg={solution.legs[activeLeg]}
                   onSelectLeg={(leg) => {
-                    setActiveLeg(leg);
+                    updateSearch({ leg: leg === "FL" ? undefined : leg });
                     if (singleLegMode === "fk") {
                       setJointOverrides((prev) => ({
                         ...prev,

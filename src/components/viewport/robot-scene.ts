@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
+import { isVec3Tuple, type Vec3Tuple } from "@/lib/hmr-camera-state";
 import {
   LEG_IDS,
   eulerDegToMat3,
@@ -13,6 +14,30 @@ import {
 } from "@/robot";
 
 export type CameraPreset = "iso" | "front" | "side" | "top";
+
+export interface RobotCameraState {
+  position: Vec3Tuple;
+  target: Vec3Tuple;
+}
+
+export interface RobotSceneOptions {
+  initialCameraState?: RobotCameraState;
+  onCameraChange?: (state: RobotCameraState) => void;
+}
+
+export function parseRobotCameraState(value: unknown): RobotCameraState | null {
+  if (!value || typeof value !== "object") return null;
+
+  const candidate = value as Record<string, unknown>;
+  if (!isVec3Tuple(candidate.position) || !isVec3Tuple(candidate.target)) {
+    return null;
+  }
+
+  return {
+    position: candidate.position,
+    target: candidate.target,
+  };
+}
 
 const UP_Y = new THREE.Vector3(0, 1, 0);
 
@@ -102,10 +127,16 @@ export class RobotScene {
   private readonly legMeshes: Record<LegId, LegMeshes>;
   private readonly supportPolyLine: THREE.LineLoop;
   private readonly resizeObserver: ResizeObserver;
+  private readonly onCameraChange?: (state: RobotCameraState) => void;
+  private cameraCustomized = false;
   private animationFrameId = 0;
   private disposed = false;
 
-  constructor(container: HTMLElement, config: RobotConfig) {
+  constructor(
+    container: HTMLElement,
+    config: RobotConfig,
+    options: RobotSceneOptions = {}
+  ) {
     this.container = container;
 
     this.scene = new THREE.Scene();
@@ -134,7 +165,15 @@ export class RobotScene {
     this.controls.minDistance = 12;
     this.controls.maxDistance = 120;
     this.controls.maxPolarAngle = Math.PI * 0.495;
-    this.controls.update();
+    this.onCameraChange = options.onCameraChange;
+    this.controls.addEventListener("start", this.handleControlsStart);
+    this.controls.addEventListener("end", this.handleControlsEnd);
+    if (options.initialCameraState) {
+      this.applyCameraState(options.initialCameraState);
+      this.cameraCustomized = true;
+    } else {
+      this.controls.update();
+    }
 
     this.addLights();
     this.addGround();
@@ -580,6 +619,38 @@ export class RobotScene {
     }
   }
 
+  private handleControlsStart = () => {
+    this.cameraCustomized = true;
+  };
+
+  private handleControlsEnd = () => {
+    this.cameraCustomized = true;
+    this.onCameraChange?.(this.getCameraState());
+  };
+
+  public hasCustomCameraState(): boolean {
+    return this.cameraCustomized;
+  }
+
+  public getCameraState(): RobotCameraState {
+    const pos = this.camera.position;
+    const target = this.controls.target;
+    return {
+      position: [pos.x, pos.y, pos.z],
+      target: [target.x, target.y, target.z],
+    };
+  }
+
+  public applyCameraState(state: RobotCameraState) {
+    this.camera.position.set(
+      state.position[0],
+      state.position[1],
+      state.position[2]
+    );
+    this.controls.target.set(state.target[0], state.target[1], state.target[2]);
+    this.controls.update();
+  }
+
   public setCameraPreset(preset: CameraPreset) {
     const target = new THREE.Vector3(0, 9, 0);
     switch (preset) {
@@ -598,6 +669,10 @@ export class RobotScene {
     }
     this.controls.target.copy(target);
     this.controls.update();
+    this.cameraCustomized = preset !== "iso";
+    if (this.cameraCustomized) {
+      this.onCameraChange?.(this.getCameraState());
+    }
   }
 
   private handleResize() {
@@ -620,6 +695,8 @@ export class RobotScene {
     this.disposed = true;
     cancelAnimationFrame(this.animationFrameId);
     this.resizeObserver.disconnect();
+    this.controls.removeEventListener("start", this.handleControlsStart);
+    this.controls.removeEventListener("end", this.handleControlsEnd);
     this.controls.dispose();
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {

@@ -8,10 +8,22 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  clearHmrCameraState,
+  readHmrCameraState,
+  subscribeBeforeReload,
+  writeHmrCameraState,
+} from "@/lib/hmr-camera-state";
 import { m } from "@/paraglide/messages";
 import type { LegId, RobotConfig, RobotPoseSolution } from "@/robot";
 
-import { RobotScene, type CameraPreset } from "./robot-scene";
+import {
+  RobotScene,
+  parseRobotCameraState,
+  type CameraPreset,
+} from "./robot-scene";
+
+const ROBOT_CAMERA_STORAGE_KEY = "robot-viewport";
 
 interface RobotViewportProps {
   config: RobotConfig;
@@ -32,11 +44,30 @@ export function RobotViewport({
     const el = containerRef.current;
     if (!el) return;
 
+    const savedCameraState = readHmrCameraState(
+      ROBOT_CAMERA_STORAGE_KEY,
+      parseRobotCameraState
+    );
+
     try {
-      const scene = new RobotScene(el, config);
+      const scene = new RobotScene(el, config, {
+        initialCameraState: savedCameraState ?? undefined,
+        onCameraChange: (state) =>
+          writeHmrCameraState(ROBOT_CAMERA_STORAGE_KEY, state),
+      });
       sceneRef.current = scene;
       scene.update(solution, selectedLeg);
+
+      const persistCurrentState = () => {
+        if (scene.hasCustomCameraState()) {
+          writeHmrCameraState(ROBOT_CAMERA_STORAGE_KEY, scene.getCameraState());
+        }
+      };
+      const unsubscribeReload = subscribeBeforeReload(persistCurrentState);
+
       return () => {
+        unsubscribeReload();
+        persistCurrentState();
         scene.dispose();
         sceneRef.current = null;
       };
@@ -53,6 +84,9 @@ export function RobotViewport({
 
   const setPreset = (preset: CameraPreset) => {
     sceneRef.current?.setCameraPreset(preset);
+    if (preset === "iso") {
+      clearHmrCameraState(ROBOT_CAMERA_STORAGE_KEY);
+    }
   };
 
   return (

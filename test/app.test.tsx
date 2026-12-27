@@ -24,6 +24,23 @@ describe("HomePage", () => {
     expect(screen.getByText("Leg Mechanism")).toBeInTheDocument();
     expect(screen.getByText("Drive Ratios")).toBeInTheDocument();
   });
+  it("restores cockpit tab, selected leg, and control mode from URL search params", async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp("/?tab=leg&leg=RR&mode=fk");
+
+    expect(await screen.findByText("Direct Joint Control")).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({
+      tab: "leg",
+      leg: "RR",
+      mode: "fk",
+    });
+
+    await user.click(screen.getByRole("tab", { name: "Body Pose" }));
+    expect(router.state.location.search).toEqual({
+      leg: "RR",
+      mode: "fk",
+    });
+  });
 });
 
 describe("PartsPage", () => {
@@ -63,6 +80,12 @@ describe("PartsPage", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Worm Screw 6L Slider Block" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Technic Axle 4L" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Technic Axle 3L" })
     ).toBeInTheDocument();
 
     const gearLink = screen.getByRole("link", { name: "#69779" });
@@ -259,5 +282,34 @@ describe("SubmodelsPage", () => {
       "href",
       "/submodels"
     );
+  });
+
+  it("persists display toggles in URL search params and restores them on reload", async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp(
+      "/submodels/medium-motor?axes=false&frame=false&grid=stud-edges"
+    );
+
+    expect(
+      await screen.findByRole("heading", { name: "Medium Motor" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Axes" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+    expect(screen.getByRole("button", { name: "Frame" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+    expect(
+      screen.getByRole("button", { name: "Grid: Stud edges" })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Axes" }));
+    await user.click(screen.getByRole("button", { name: "Frame" }));
+    await user.click(screen.getByRole("button", { name: "Grid: Stud edges" }));
+    await user.click(screen.getByRole("button", { name: "Hole centers" }));
+
+    expect(router.state.location.search).toEqual({});
   });
 });

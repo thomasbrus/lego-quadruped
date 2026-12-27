@@ -20,17 +20,17 @@ const GRID_MODES: readonly {
   mode: PreviewGridMode;
   getLabel: () => string;
 }[] = [
-  { mode: "axle", getLabel: () => m.parts_grid_mode_axle() },
-  { mode: "liftarm", getLabel: () => m.parts_grid_mode_liftarm() },
+  { mode: "hole-centers", getLabel: () => m.parts_grid_mode_hole_centers() },
+  { mode: "stud-edges", getLabel: () => m.parts_grid_mode_stud_edges() },
 ];
 
 export function GridModeToggle({ value, onChange }: GridModeToggleProps) {
   const [open, setOpen] = useState(false);
 
   const activeLabel =
-    value === "liftarm"
-      ? m.parts_grid_mode_liftarm()
-      : m.parts_grid_mode_axle();
+    value === "stud-edges"
+      ? m.parts_grid_mode_stud_edges()
+      : m.parts_grid_mode_hole_centers();
 
   const handleSelect = (mode: PreviewGridMode) => {
     onChange(mode);

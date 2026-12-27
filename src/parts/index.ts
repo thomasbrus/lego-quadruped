@@ -1,4 +1,16 @@
 export {
+  createAngularMotorGroup,
+  createLargeAngularMotorGroup,
+  createMediumAngularMotorGroup,
+  type AngularMotorOptions,
+} from "./angular-motors";
+export {
+  createAxle3LGroup,
+  createAxle4LGroup,
+  createAxleGroup,
+  type AxleOptions,
+} from "./axles";
+export {
   PARTS_CATALOG,
   type PartCategory,
   type PartDefinition,
@@ -17,12 +29,6 @@ export {
   type TechnicHubOptions,
 } from "./hubs";
 export {
-  createAngularMotorGroup,
-  createLargeAngularMotorGroup,
-  createMediumAngularMotorGroup,
-  type AngularMotorOptions,
-} from "./large-angular-motor";
-export {
   LEGO_COLORS,
   SCHEMATIC_COLORS,
   type LegoColorMapping,
@@ -34,6 +40,7 @@ export {
   LEGO_GEAR_MODULE_STUDS,
   PIN_HOLE_RADIUS_STUDS,
   createAxleHolePath,
+  createAxleShape,
   createCircleHolePath,
   createExtrudedDiscGeometry,
   createPinHolePath,

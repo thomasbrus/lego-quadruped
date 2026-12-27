@@ -1,11 +1,14 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { Axis3dIcon, BoxIcon, ChevronRightIcon } from "lucide-react";
-import { useState } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { GridModeToggle } from "@/components/parts/grid-mode-toggle";
 import { PartPreviewCanvas } from "@/components/parts/part-preview-canvas";
 import type { PreviewGridMode } from "@/components/parts/part-preview-scene";
+import {
+  validateSubmodelDisplaySearch,
+  type SubmodelDisplaySearch,
+} from "@/components/parts/preview-search";
 import { SubmodelSpecs } from "@/components/submodels/submodel-specs";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -14,6 +17,7 @@ import { m } from "@/paraglide/messages";
 import { SUBMODELS_CATALOG, type SubmodelDefinition } from "@/submodels";
 
 export const Route = createFileRoute("/submodels/")({
+  validateSearch: validateSubmodelDisplaySearch,
   component: SubmodelsPage,
 });
 
@@ -33,6 +37,7 @@ function SubmodelCard({
   return (
     <article className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
       <PartPreviewCanvas
+        cameraStorageKey={`submodel-card:${submodel.id}`}
         partName={name}
         buildMesh={submodel.buildMesh}
         showAxes={showAxes}
@@ -65,9 +70,19 @@ function SubmodelCard({
 }
 
 function SubmodelsPage() {
-  const [showAxes, setShowAxes] = useState(true);
-  const [showFrame, setShowFrame] = useState(true);
-  const [gridMode, setGridMode] = useState<PreviewGridMode>("axle");
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+
+  const showAxes = search.axes ?? true;
+  const showFrame = search.frame ?? true;
+  const gridMode: PreviewGridMode = search.grid ?? "hole-centers";
+
+  const updateSearch = (patch: Partial<SubmodelDisplaySearch>) => {
+    void navigate({
+      search: (prev) => ({ ...prev, ...patch }),
+      replace: true,
+    });
+  };
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -80,12 +95,21 @@ function SubmodelsPage() {
           </Text>
 
           <div className="flex flex-wrap items-center gap-2">
-            <GridModeToggle value={gridMode} onChange={setGridMode} />
+            <GridModeToggle
+              value={gridMode}
+              onChange={(mode) =>
+                updateSearch({
+                  grid: mode === "hole-centers" ? undefined : mode,
+                })
+              }
+            />
             <Button
               variant={showFrame ? "secondary" : "outline"}
               size="sm"
               aria-pressed={showFrame}
-              onClick={() => setShowFrame((v) => !v)}
+              onClick={() =>
+                updateSearch({ frame: showFrame ? false : undefined })
+              }
             >
               <BoxIcon className="size-3.5" />
               {m.submodels_toggle_frame()}
@@ -94,7 +118,9 @@ function SubmodelsPage() {
               variant={showAxes ? "secondary" : "outline"}
               size="sm"
               aria-pressed={showAxes}
-              onClick={() => setShowAxes((v) => !v)}
+              onClick={() =>
+                updateSearch({ axes: showAxes ? false : undefined })
+              }
             >
               <Axis3dIcon className="size-3.5" />
               {m.parts_toggle_axes()}
