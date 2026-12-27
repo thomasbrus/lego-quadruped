@@ -14,7 +14,8 @@
     "typecheck": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --output-structure locale-modules --emit-ts-declarations && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "ci": "bun run typecheck && bun run format:check && bun run test && bun run lint"
+    "ci": "bun run typecheck && bun run format:check && bun run test && bun run lint",
+    "ship": "bun run ci && git push"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

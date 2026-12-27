@@ -1,0 +1,5 @@
+dist
+.output
+.tanstack
+src/paraglide
+src/routeTree.gen.ts
