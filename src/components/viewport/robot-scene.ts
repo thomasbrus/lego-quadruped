@@ -42,6 +42,23 @@ export interface RobotSceneOptions {
   onCameraChange?: (state: RobotCameraState) => void;
 }
 
+function applyGhostMaterial(
+  root: THREE.Object3D,
+  material: THREE.Material
+): void {
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) {
+      if (Array.isArray(obj.material)) {
+        obj.material.forEach((m) => m.dispose());
+      } else {
+        obj.material.dispose();
+      }
+      obj.material = material;
+      obj.renderOrder = 2;
+    }
+  });
+}
+
 const UP_Y = new THREE.Vector3(0, 1, 0);
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -143,11 +160,15 @@ export class RobotScene {
   private readonly assembly: RobotAssembly;
   private readonly centerPivotVerticalOffset: number;
   private readonly bodyGroup: THREE.Group;
+  private readonly ghostBodyGroup: THREE.Group;
+  private readonly ghostMaterial: THREE.MeshStandardMaterial;
   private readonly axesGroup: THREE.Group;
   private readonly legVisuals: Record<LegId, LegVisuals>;
+  private readonly ghostLegVisuals: Record<LegId, LegVisuals>;
   private readonly supportPolyLine: THREE.LineLoop;
   private readonly resizeObserver: ResizeObserver;
   private readonly onCameraChange?: (state: RobotCameraState) => void;
+  private liveSolutionSampler: (() => RobotPoseSolution | null) | null = null;
   private cameraCustomized = false;
   private animationFrameId = 0;
   private disposed = false;
@@ -259,10 +280,35 @@ export class RobotScene {
     // Build all 4 articulated leg assemblies
     this.legVisuals = {} as Record<LegId, LegVisuals>;
     for (const id of LEG_IDS) {
-      const leg = this.createLegVisuals(id, config);
+      const leg = this.createLegVisuals(id, config, this.bodyGroup);
       this.legVisuals[id] = leg;
       this.scene.add(leg.linkageGroup);
     }
+
+    // Translucent target ghost rig (shown when staged or target pose differs from telemetry)
+    this.ghostMaterial = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.25,
+      transparent: true,
+      opacity: 0.26,
+      depthWrite: false,
+      roughness: 0.5,
+      metalness: 0.05,
+    });
+    this.ghostBodyGroup = new THREE.Group();
+    this.ghostBodyGroup.name = "robot-ghost-body";
+    this.ghostBodyGroup.add(buildChassisAssemblyGroup(this.assembly));
+    this.ghostBodyGroup.visible = false;
+    this.scene.add(this.ghostBodyGroup);
+
+    this.ghostLegVisuals = {} as Record<LegId, LegVisuals>;
+    for (const id of LEG_IDS) {
+      const ghostLeg = this.createLegVisuals(id, config, this.ghostBodyGroup);
+      ghostLeg.linkageGroup.visible = false;
+      this.ghostLegVisuals[id] = ghostLeg;
+    }
+    applyGhostMaterial(this.ghostBodyGroup, this.ghostMaterial);
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
@@ -310,7 +356,11 @@ export class RobotScene {
     this.scene.add(majorGrid);
   }
 
-  private createLegVisuals(id: LegId, config: RobotConfig): LegVisuals {
+  private createLegVisuals(
+    id: LegId,
+    config: RobotConfig,
+    parentBodyGroup: THREE.Group
+  ): LegVisuals {
     const mount = config.mounts[id];
     const legSpec = this.assembly.leg;
 
@@ -319,7 +369,7 @@ export class RobotScene {
     mountGroup.name = `leg-mount-${id}`;
     toThreeVec3(mount.position, mountGroup.position);
     toThreeQuaternion(mount.orientation, mountGroup.quaternion);
-    this.bodyGroup.add(mountGroup);
+    parentBodyGroup.add(mountGroup);
 
     // 2. Hip roll frame containing the LEGO hip submodel and both moving worm sliders
     const hipRollGroup = new THREE.Group();
@@ -586,6 +636,12 @@ export class RobotScene {
     };
   }
 
+  public setLiveSolutionSampler(
+    sampler: (() => RobotPoseSolution | null) | null
+  ) {
+    this.liveSolutionSampler = sampler;
+  }
+
   public update(solution: RobotPoseSolution) {
     // 1. Update body chassis transform
     toThreeVec3(solution.bodyPose.position, this.bodyGroup.position);
@@ -606,6 +662,27 @@ export class RobotScene {
       attr.setXYZ(i, c.x, Math.max(0.03, c.z + 0.03), -c.y);
     });
     attr.needsUpdate = true;
+  }
+
+  public updateGhost(solution: RobotPoseSolution | null) {
+    if (!solution) {
+      this.ghostBodyGroup.visible = false;
+      return;
+    }
+
+    this.ghostBodyGroup.visible = true;
+    this.ghostMaterial.color.setHex(solution.feasible ? 0x38bdf8 : 0xf87171);
+    this.ghostMaterial.emissive.setHex(solution.feasible ? 0x0284c7 : 0xb91c1c);
+
+    toThreeVec3(solution.bodyPose.position, this.ghostBodyGroup.position);
+    toThreeQuaternion(
+      solution.bodyPose.orientation,
+      this.ghostBodyGroup.quaternion
+    );
+
+    for (const id of LEG_IDS) {
+      this.updateLeg(this.ghostLegVisuals[id], solution.legs[id]);
+    }
   }
 
   private updateLeg(visuals: LegVisuals, leg: SolvedLegState) {
@@ -959,6 +1036,10 @@ export class RobotScene {
   private animate = () => {
     if (this.disposed) return;
     this.animationFrameId = requestAnimationFrame(this.animate);
+    const liveSolution = this.liveSolutionSampler?.();
+    if (liveSolution) {
+      this.update(liveSolution);
+    }
     this.controls.update();
     this.renderer.render(this.scene, this.activeCamera);
   };

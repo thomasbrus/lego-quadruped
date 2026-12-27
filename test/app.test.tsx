@@ -20,10 +20,16 @@ describe("HomePage", () => {
       within(header).queryByRole("button", { name: "Controls" })
     ).not.toBeInTheDocument();
 
-    const drawer = screen.getByRole("complementary", { name: "Body Pose" });
+    const drawer = screen.getByRole("complementary", { name: "Controls" });
     expect(within(drawer).getByText("Pose feasible")).toBeInTheDocument();
     expect(
-      within(drawer).getByRole("heading", { name: "Body Pose" })
+      within(drawer).getByRole("heading", { name: "Controls" })
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole("tab", { name: "Pose" })
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole("tab", { name: "Hubs" })
     ).toBeInTheDocument();
     expect(within(drawer).getByText("X (Forward / Back)")).toBeInTheDocument();
 
@@ -66,10 +72,21 @@ describe("HomePage", () => {
     await user.click(lookLeftPreset);
     expect(lookLeftPreset).toHaveAttribute("aria-pressed", "true");
     expect(neutralPreset).toHaveAttribute("aria-pressed", "false");
-    expect(within(drawer).getByText("Pose feasible")).toBeInTheDocument();
 
     await user.click(neutralPreset);
     expect(neutralPreset).toHaveAttribute("aria-pressed", "true");
+
+    // Hubs tab displays Front and Rear hubs with port telemetry
+    await user.click(within(drawer).getByRole("tab", { name: "Hubs" }));
+    expect(
+      within(drawer).getByRole("heading", { name: "Front Hub" })
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole("heading", { name: "Rear Hub" })
+    ).toBeInTheDocument();
+    expect(within(drawer).getByText("FL Hip")).toBeInTheDocument();
+    expect(within(drawer).getByText("RR Front")).toBeInTheDocument();
+    await user.click(within(drawer).getByRole("tab", { name: "Pose" }));
 
     // Removed tabs, hint, and redundant simulation badge
     expect(
@@ -190,7 +207,7 @@ describe("HomePage", () => {
 
     expect(router.state.location.pathname).toBe("/");
     expect(
-      await screen.findByRole("complementary", { name: "Body Pose" })
+      await screen.findByRole("complementary", { name: "Controls" })
     ).toBeInTheDocument();
   });
 });

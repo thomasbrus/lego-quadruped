@@ -14,8 +14,11 @@ import {
   solveLegFk,
   solveLegIk,
   solveRobotBodyPose,
+  solveRobotFromMotorAngles,
   subVec3,
   type LegGeometryConfig,
+  type LegId,
+  type LegMotorAngles,
 } from "@/robot";
 
 describe("leg kinematics (FK / IK)", () => {
@@ -320,6 +323,55 @@ describe("6-DOF body pose solver", () => {
       expect(solution.feasible, preset.id).toBe(true);
       for (const id of LEG_IDS) {
         expect(solution.legs[id].reasons, `${preset.id}:${id}`).toEqual([]);
+      }
+    }
+  });
+
+  it("reconstructs exact 6-DOF body pose from 12 motor angles across all presets", () => {
+    for (const preset of BODY_POSE_PRESETS) {
+      const pose = resolveBodyPosePreset(config, preset);
+      const ikSolution = solveRobotBodyPose(config, pose, nominalFeet);
+      const motorsByLeg = {} as Record<LegId, LegMotorAngles>;
+      for (const id of LEG_IDS) {
+        motorsByLeg[id] = ikSolution.legs[id].motors;
+      }
+
+      const fkSolution = solveRobotFromMotorAngles(
+        config,
+        motorsByLeg,
+        nominalFeet
+      );
+
+      expect(fkSolution.bodyPose.position.x, preset.id).toBeCloseTo(
+        pose.position.x,
+        4
+      );
+      expect(fkSolution.bodyPose.position.y, preset.id).toBeCloseTo(
+        pose.position.y,
+        4
+      );
+      expect(fkSolution.bodyPose.position.z, preset.id).toBeCloseTo(
+        pose.position.z,
+        4
+      );
+      expect(fkSolution.bodyPose.orientation.roll, preset.id).toBeCloseTo(
+        pose.orientation.roll,
+        3
+      );
+      expect(fkSolution.bodyPose.orientation.pitch, preset.id).toBeCloseTo(
+        pose.orientation.pitch,
+        3
+      );
+      expect(fkSolution.bodyPose.orientation.yaw, preset.id).toBeCloseTo(
+        pose.orientation.yaw,
+        3
+      );
+
+      for (const id of LEG_IDS) {
+        expect(
+          fkSolution.legs[id].pointsWorld.contactPoint.z,
+          `${preset.id}:${id}`
+        ).toBeGreaterThanOrEqual(-1e-4);
       }
     }
   });

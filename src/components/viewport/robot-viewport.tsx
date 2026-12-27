@@ -66,6 +66,8 @@ function ViewportActionButton({
 interface RobotViewportProps {
   config: RobotConfig;
   solution: RobotPoseSolution;
+  ghostSolution?: RobotPoseSolution | null;
+  sampleLiveSolution?: () => RobotPoseSolution | null;
   showAxes: boolean;
   onToggleAxes: () => void;
   endControls?: ReactNode;
@@ -74,6 +76,8 @@ interface RobotViewportProps {
 export function RobotViewport({
   config,
   solution,
+  ghostSolution = null,
+  sampleLiveSolution,
   showAxes,
   onToggleAxes,
   endControls,
@@ -119,6 +123,8 @@ export function RobotViewport({
       sceneRef.current = scene;
       setProjectionMode(savedCameraState?.projectionMode ?? "perspective");
       scene.update(solution);
+      scene.updateGhost(ghostSolution);
+      scene.setLiveSolutionSampler(sampleLiveSolution ?? null);
 
       const persistCurrentState = () => {
         if (scene.hasCustomCameraState()) {
@@ -143,6 +149,14 @@ export function RobotViewport({
   useEffect(() => {
     sceneRef.current?.update(solution);
   }, [solution]);
+
+  useEffect(() => {
+    sceneRef.current?.updateGhost(ghostSolution);
+  }, [ghostSolution]);
+
+  useEffect(() => {
+    sceneRef.current?.setLiveSolutionSampler(sampleLiveSolution ?? null);
+  }, [sampleLiveSolution]);
 
   useEffect(() => {
     sceneRef.current?.setAxesVisible(showAxes);

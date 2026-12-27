@@ -5,6 +5,7 @@ export {
   createNeutralBodyPose,
   getLegWorldTransform,
   solveRobotBodyPose,
+  solveRobotFromMotorAngles,
   transformPointsLocalToWorld,
 } from "./body-pose";
 export type { StandingHeightRange } from "./body-pose";

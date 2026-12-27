@@ -4,6 +4,7 @@ import { CheckIcon, MenuIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { BodyPosePanel } from "@/components/controls/body-pose-panel";
+import { HubsPanel } from "@/components/controls/hubs-panel";
 import { AppHeader } from "@/components/layout/app-header";
 import {
   validatePreviewDisplaySearch,
@@ -11,6 +12,7 @@ import {
 } from "@/components/parts/preview-search";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
 import {
   Tooltip,
@@ -18,19 +20,48 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { RobotViewport } from "@/components/viewport/robot-viewport";
+import { useDualHub } from "@/hubs";
 import { m } from "@/paraglide/messages";
 import {
   DEFAULT_ROBOT_CONFIG,
+  LEG_IDS,
   computeNominalWorldFeet,
   createNeutralBodyPose,
+  resolveBodyPosePreset,
   solveRobotBodyPose,
+  solveRobotFromMotorAngles,
   type BodyPose,
+  type BodyPosePreset,
+  type LegId,
+  type LegMotorAngles,
+  type RobotPoseSolution,
 } from "@/robot";
 
 export const Route = createFileRoute("/")({
   validateSearch: validatePreviewDisplaySearch,
   component: HomePage,
 });
+
+function extractMotorsByLeg(
+  solution: RobotPoseSolution
+): Record<LegId, LegMotorAngles> {
+  const motors = {} as Record<LegId, LegMotorAngles>;
+  for (const id of LEG_IDS) {
+    motors[id] = solution.legs[id].motors;
+  }
+  return motors;
+}
+
+function areBodyPosesEqual(a: BodyPose, b: BodyPose, epsilon = 1e-4): boolean {
+  return (
+    Math.abs(a.position.x - b.position.x) < epsilon &&
+    Math.abs(a.position.y - b.position.y) < epsilon &&
+    Math.abs(a.position.z - b.position.z) < epsilon &&
+    Math.abs(a.orientation.roll - b.orientation.roll) < epsilon &&
+    Math.abs(a.orientation.pitch - b.orientation.pitch) < epsilon &&
+    Math.abs(a.orientation.yaw - b.orientation.yaw) < epsilon
+  );
+}
 
 function HomePage() {
   const config = DEFAULT_ROBOT_CONFIG;
@@ -40,7 +71,17 @@ function HomePage() {
 
   const showAxes = search.axes ?? true;
 
-  const [bodyPose, setBodyPose] = useState<BodyPose>(() =>
+  const [initialMotors] = useState(() => {
+    const neutral = createNeutralBodyPose(config);
+    return extractMotorsByLeg(solveRobotBodyPose(config, neutral, nominalFeet));
+  });
+
+  const { controller, snapshot: hubSnapshot } = useDualHub(initialMotors);
+
+  const [commandedPose, setCommandedPose] = useState<BodyPose>(() =>
+    createNeutralBodyPose(config)
+  );
+  const [stagedPose, setStagedPose] = useState<BodyPose>(() =>
     createNeutralBodyPose(config)
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -63,11 +104,73 @@ function HomePage() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [drawerOpen]);
 
-  const solution = solveRobotBodyPose(config, bodyPose, nominalFeet);
+  const actualSolution = solveRobotFromMotorAngles(
+    config,
+    hubSnapshot.motorsByLeg,
+    nominalFeet
+  );
+  const stagedSolution = solveRobotBodyPose(config, stagedPose, nominalFeet);
+  const commandedSolution = solveRobotBodyPose(
+    config,
+    commandedPose,
+    nominalFeet
+  );
+
+  const hasStagedChanges = !areBodyPosesEqual(stagedPose, commandedPose);
+
+  let ghostSolution: RobotPoseSolution | null = null;
+  if (hasStagedChanges) {
+    ghostSolution = stagedSolution;
+  } else if (hubSnapshot.isMoving || hubSnapshot.targetMotorsByLeg !== null) {
+    ghostSolution = commandedSolution;
+  }
+
+  const sampleLiveSolution = hubSnapshot.isMoving
+    ? () =>
+        solveRobotFromMotorAngles(
+          config,
+          controller.getInterpolatedMotors(),
+          nominalFeet
+        )
+    : undefined;
+
+  const executePose = (nextPose: BodyPose) => {
+    setStagedPose(nextPose);
+    setCommandedPose(nextPose);
+    const nextSolution = solveRobotBodyPose(config, nextPose, nominalFeet);
+    controller.moveToTargets(extractMotorsByLeg(nextSolution));
+  };
+
+  const handleSelectPreset = (preset: BodyPosePreset) => {
+    executePose(resolveBodyPosePreset(config, preset));
+  };
+
+  const handleApplyPose = () => {
+    executePose(stagedPose);
+  };
+
+  const handleCancelStagedPose = () => {
+    setStagedPose(commandedPose);
+  };
 
   const handleResetPose = () => {
-    setBodyPose(createNeutralBodyPose(config));
+    executePose(createNeutralBodyPose(config));
   };
+
+  const handleEmergencyStop = () => {
+    controller.emergencyStop();
+    const stoppedSolution = solveRobotFromMotorAngles(
+      config,
+      controller.getSnapshot().motorsByLeg,
+      nominalFeet
+    );
+    setCommandedPose(stoppedSolution.bodyPose);
+    setStagedPose(stoppedSolution.bodyPose);
+  };
+
+  const activePoseSolution = hasStagedChanges
+    ? stagedSolution
+    : commandedSolution;
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
@@ -77,7 +180,9 @@ function HomePage() {
         <main className="relative flex min-h-0 flex-1">
           <RobotViewport
             config={config}
-            solution={solution}
+            solution={actualSolution}
+            ghostSolution={ghostSolution}
+            sampleLiveSolution={sampleLiveSolution}
             showAxes={showAxes}
             onToggleAxes={() =>
               updateSearch({ axes: showAxes ? false : undefined })
@@ -130,14 +235,22 @@ function HomePage() {
               {m.pose_panel_title()}
             </Text>
             <div className="flex items-center gap-2">
-              <Badge variant={solution.feasible ? "success" : "destructive"}>
-                {solution.feasible && (
-                  <CheckIcon data-icon="inline-start" aria-hidden="true" />
-                )}
-                {solution.feasible
-                  ? m.pose_status_feasible()
-                  : m.pose_status_limited()}
-              </Badge>
+              {hubSnapshot.isMoving ? (
+                <Badge variant="secondary">{m.pose_status_moving()}</Badge>
+              ) : (
+                <Badge
+                  variant={
+                    activePoseSolution.feasible ? "success" : "destructive"
+                  }
+                >
+                  {activePoseSolution.feasible && (
+                    <CheckIcon data-icon="inline-start" aria-hidden="true" />
+                  )}
+                  {activePoseSolution.feasible
+                    ? m.pose_status_feasible()
+                    : m.pose_status_limited()}
+                </Badge>
+              )}
               <Tooltip>
                 <TooltipTrigger
                   render={
@@ -159,15 +272,46 @@ function HomePage() {
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto p-4">
-            <BodyPosePanel
-              config={config}
-              pose={bodyPose}
-              solution={solution}
-              onChangePose={setBodyPose}
-              onResetPose={handleResetPose}
-            />
-          </div>
+          <Tabs
+            defaultValue="pose"
+            className="flex min-h-0 flex-1 flex-col gap-0"
+          >
+            <div className="shrink-0 border-b border-border px-4 py-2">
+              <TabsList className="w-full">
+                <TabsTrigger value="pose">{m.pose_tab_pose()}</TabsTrigger>
+                <TabsTrigger value="hubs">{m.pose_tab_hubs()}</TabsTrigger>
+              </TabsList>
+            </div>
+
+            <TabsContent
+              value="pose"
+              className="min-h-0 flex-1 overflow-y-auto p-4"
+            >
+              <BodyPosePanel
+                config={config}
+                pose={stagedPose}
+                hasStagedChanges={hasStagedChanges}
+                isMoving={hubSnapshot.isMoving}
+                connected={hubSnapshot.connected}
+                onStagePose={setStagedPose}
+                onSelectPreset={handleSelectPreset}
+                onApplyPose={handleApplyPose}
+                onCancelStagedPose={handleCancelStagedPose}
+                onResetPose={handleResetPose}
+                onEmergencyStop={handleEmergencyStop}
+              />
+            </TabsContent>
+
+            <TabsContent
+              value="hubs"
+              className="min-h-0 flex-1 overflow-y-auto p-4"
+            >
+              <HubsPanel
+                snapshot={hubSnapshot}
+                onEmergencyStop={handleEmergencyStop}
+              />
+            </TabsContent>
+          </Tabs>
         </aside>
       </div>
     </div>

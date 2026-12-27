@@ -1,0 +1,500 @@
+import {
+  DEVICE_TYPE,
+  LEGO_DEVICE_TYPE_ID,
+  connectHub,
+  createSimulatedTransport,
+  type Hub,
+  type HubBatterySnapshot,
+  type HubConnectionState,
+  type HubImuSnapshot,
+  type HubSnapshot,
+  type PortName,
+} from "pybricks-direct";
+
+import type { LegId, LegMotorAngles } from "@/robot";
+
+import {
+  DEFAULT_ACTUATOR_MAPPINGS,
+  HUB_IDS,
+  cloneMotorsByLeg,
+  getActuatorAngle,
+  getHubMappings,
+  setActuatorAngle,
+  type ActuatorMapping,
+  type ActuatorRole,
+  type HubId,
+} from "./mapping";
+import {
+  DEFAULT_ANGLE_TOLERANCE_DEG,
+  planCoordinatedMotorMoves,
+  type CoordinatedMoveOptions,
+  type CoordinatedMovePlan,
+} from "./motion";
+
+export type HubTransportMode = "simulated" | "hardware";
+
+export interface PortTelemetryState {
+  readonly port: PortName;
+  readonly legId: LegId;
+  readonly role: ActuatorRole;
+  readonly angleDeg: number;
+  readonly targetAngleDeg: number | null;
+  readonly speedDegPerSec: number;
+  readonly load: number;
+  readonly busy: boolean;
+  readonly stalled: boolean;
+  readonly deviceName: string | null;
+}
+
+export interface ManagedHubSnapshot {
+  readonly id: HubId;
+  readonly name: string;
+  readonly mode: HubTransportMode;
+  readonly connectionState: HubConnectionState;
+  readonly battery: HubBatterySnapshot | null;
+  readonly imu: HubImuSnapshot | null;
+  readonly ports: readonly PortTelemetryState[];
+}
+
+export interface DualHubSnapshot {
+  readonly mode: HubTransportMode;
+  readonly connected: boolean;
+  readonly isMoving: boolean;
+  readonly lastTelemetryMs: number;
+  readonly hubs: Record<HubId, ManagedHubSnapshot>;
+  readonly motorsByLeg: Record<LegId, LegMotorAngles>;
+  readonly targetMotorsByLeg: Record<LegId, LegMotorAngles> | null;
+}
+
+type SnapshotListener = () => void;
+
+const MAX_INTERPOLATION_DT_SEC = 0.06;
+
+const SIMULATED_HUB_DEVICES = [
+  DEVICE_TYPE.MOTOR,
+  DEVICE_TYPE.MOTOR,
+  DEVICE_TYPE.MOTOR,
+  DEVICE_TYPE.MOTOR,
+  DEVICE_TYPE.MOTOR,
+  DEVICE_TYPE.MOTOR,
+];
+
+const SIMULATED_MOTOR_DEVICE_IDS = [
+  LEGO_DEVICE_TYPE_ID.SPIKE_M_MOTOR,
+  LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR,
+  LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR,
+  LEGO_DEVICE_TYPE_ID.SPIKE_M_MOTOR,
+  LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR,
+  LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR,
+];
+
+function createEmptyHubSnapshot(
+  hubId: HubId,
+  mode: HubTransportMode,
+  initialMotors: Record<LegId, LegMotorAngles>,
+  mappings: readonly ActuatorMapping[]
+): ManagedHubSnapshot {
+  const hubMappings = getHubMappings(hubId, mappings);
+  return {
+    id: hubId,
+    name: hubId === "front" ? "Front Hub" : "Rear Hub",
+    mode,
+    connectionState: "disconnected",
+    battery: null,
+    imu: null,
+    ports: hubMappings.map((entry) => ({
+      port: entry.port,
+      legId: entry.legId,
+      role: entry.role,
+      angleDeg: Math.round(
+        getActuatorAngle(initialMotors, entry.legId, entry.role)
+      ),
+      targetAngleDeg: null,
+      speedDegPerSec: 0,
+      load: 0,
+      busy: false,
+      stalled: false,
+      deviceName: null,
+    })),
+  };
+}
+
+export class DualHubController {
+  private readonly mappings: readonly ActuatorMapping[];
+  private readonly listeners = new Set<SnapshotListener>();
+  private readonly hubs: Record<HubId, Hub | null> = {
+    front: null,
+    rear: null,
+  };
+  private readonly unsubscribers: Record<HubId, (() => void) | null> = {
+    front: null,
+    rear: null,
+  };
+  private readonly hubSnapshots: Record<HubId, HubSnapshot | null> = {
+    front: null,
+    rear: null,
+  };
+  private readonly hubModes: Record<HubId, HubTransportMode> = {
+    front: "simulated",
+    rear: "simulated",
+  };
+  private readonly lastMotorAngles: Record<LegId, LegMotorAngles>;
+  private readonly lastMotorSpeeds: Record<LegId, LegMotorAngles>;
+  private targetMotorsByLeg: Record<LegId, LegMotorAngles> | null = null;
+  private lastTelemetryMs = 0;
+  private snapshot: DualHubSnapshot;
+  private connectGeneration = 0;
+
+  constructor(
+    initialMotors: Record<LegId, LegMotorAngles>,
+    mappings: readonly ActuatorMapping[] = DEFAULT_ACTUATOR_MAPPINGS
+  ) {
+    this.mappings = mappings;
+    this.lastMotorAngles = cloneMotorsByLeg(initialMotors);
+    this.lastMotorSpeeds = {
+      FL: { hipDeg: 0, rearSliderDeg: 0, frontSliderDeg: 0 },
+      FR: { hipDeg: 0, rearSliderDeg: 0, frontSliderDeg: 0 },
+      RL: { hipDeg: 0, rearSliderDeg: 0, frontSliderDeg: 0 },
+      RR: { hipDeg: 0, rearSliderDeg: 0, frontSliderDeg: 0 },
+    };
+    this.snapshot = this.buildSnapshot();
+  }
+
+  public subscribe = (listener: SnapshotListener): (() => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+
+  public getSnapshot = (): DualHubSnapshot => {
+    return this.snapshot;
+  };
+
+  /**
+   * Returns live telemetry motor angles with lightweight linear extrapolation
+   * between 20 Hz hub telemetry packets so the 3D viewport renders smoothly at 60 fps.
+   */
+  public getInterpolatedMotors(
+    nowMs = performance.now()
+  ): Record<LegId, LegMotorAngles> {
+    if (!this.snapshot.isMoving || this.lastTelemetryMs <= 0) {
+      return this.snapshot.motorsByLeg;
+    }
+
+    const dtSec = Math.min(
+      MAX_INTERPOLATION_DT_SEC,
+      Math.max(0, (nowMs - this.lastTelemetryMs) / 1000)
+    );
+    if (dtSec <= 0) {
+      return this.snapshot.motorsByLeg;
+    }
+
+    const result = cloneMotorsByLeg(this.lastMotorAngles);
+    for (const entry of this.mappings) {
+      const baseAngle = getActuatorAngle(
+        this.lastMotorAngles,
+        entry.legId,
+        entry.role
+      );
+      const speed = getActuatorAngle(
+        this.lastMotorSpeeds,
+        entry.legId,
+        entry.role
+      );
+      if (Math.abs(speed) < 0.5) continue;
+
+      let extrapolated = baseAngle + speed * dtSec;
+      if (this.targetMotorsByLeg) {
+        const target = Math.round(
+          getActuatorAngle(this.targetMotorsByLeg, entry.legId, entry.role)
+        );
+        if (speed > 0 && extrapolated > target) extrapolated = target;
+        if (speed < 0 && extrapolated < target) extrapolated = target;
+      }
+      setActuatorAngle(result, entry.legId, entry.role, extrapolated);
+    }
+    return result;
+  }
+
+  public async connectSimulated(
+    initialMotors: Record<LegId, LegMotorAngles>
+  ): Promise<void> {
+    const generation = ++this.connectGeneration;
+    await this.disconnectHubsOnly();
+    if (generation !== this.connectGeneration) return;
+
+    await Promise.all(
+      HUB_IDS.map((hubId) =>
+        this.connectSingleSimulatedHub(hubId, initialMotors, generation)
+      )
+    );
+  }
+
+  private async connectSingleSimulatedHub(
+    hubId: HubId,
+    initialMotors: Record<LegId, LegMotorAngles>,
+    generation: number
+  ): Promise<void> {
+    const hubMappings = getHubMappings(hubId, this.mappings);
+    const initialAngles = hubMappings.map((entry) =>
+      Math.round(getActuatorAngle(initialMotors, entry.legId, entry.role))
+    );
+
+    const transport = createSimulatedTransport({
+      deviceId: `sim-${hubId}-hub`,
+      name: hubId === "front" ? "Front Hub" : "Rear Hub",
+      devices: [...SIMULATED_HUB_DEVICES],
+      initialMotorAngles: initialAngles,
+      motorDeviceIds: SIMULATED_MOTOR_DEVICE_IDS,
+      writeLatencyMs: 2,
+    });
+
+    const hub = await connectHub({
+      transport,
+      fastStart: true,
+    });
+
+    if (generation !== this.connectGeneration) {
+      await hub.disconnect({ stopProgram: false }).catch(() => {});
+      return;
+    }
+
+    // Seed exact multi-turn angles because Pybricks resets encoders to [-180, 179] on boot.
+    await Promise.all(
+      hubMappings.map((entry, idx) =>
+        hub.motor(entry.port).resetAngle(initialAngles[idx])
+      )
+    );
+
+    if (generation !== this.connectGeneration) {
+      await hub.disconnect({ stopProgram: false }).catch(() => {});
+      return;
+    }
+
+    this.hubs[hubId] = hub;
+    this.hubModes[hubId] = "simulated";
+    this.hubSnapshots[hubId] = hub.snapshot;
+    this.unsubscribers[hubId] = hub.subscribe((next) => {
+      if (generation !== this.connectGeneration) return;
+      this.hubSnapshots[hubId] = next;
+      this.syncFromTelemetry();
+    });
+    this.syncFromTelemetry();
+  }
+
+  public moveToTargets(
+    targetMotorsByLeg: Record<LegId, LegMotorAngles>,
+    options?: CoordinatedMoveOptions
+  ): CoordinatedMovePlan {
+    const plan = planCoordinatedMotorMoves(
+      this.lastMotorAngles,
+      targetMotorsByLeg,
+      {
+        ...options,
+        mappings: this.mappings,
+      }
+    );
+
+    if (plan.moves.length === 0) {
+      this.targetMotorsByLeg = null;
+      this.emit();
+      return plan;
+    }
+
+    this.targetMotorsByLeg = cloneMotorsByLeg(targetMotorsByLeg);
+    this.emit();
+
+    for (const move of plan.moves) {
+      const hub = this.hubs[move.mapping.hubId];
+      if (!hub) continue;
+      void hub
+        .motor(move.mapping.port)
+        .runTarget(move.speedDegPerSec, move.targetAngleDeg, "hold")
+        .catch(() => {
+          // Preemption by a newer move or E-stop rejects the previous command.
+        });
+    }
+
+    return plan;
+  }
+
+  public emergencyStop(): void {
+    this.targetMotorsByLeg = null;
+    for (const entry of this.mappings) {
+      const hub = this.hubs[entry.hubId];
+      if (!hub) continue;
+      void hub
+        .motor(entry.port)
+        .stop("coast")
+        .catch(() => {});
+    }
+    this.emit();
+  }
+
+  private async disconnectHubsOnly(): Promise<void> {
+    const disconnects: Array<Promise<void>> = [];
+    for (const hubId of HUB_IDS) {
+      this.unsubscribers[hubId]?.();
+      this.unsubscribers[hubId] = null;
+      const hub = this.hubs[hubId];
+      this.hubs[hubId] = null;
+      this.hubSnapshots[hubId] = null;
+      if (hub) {
+        disconnects.push(hub.disconnect({ stopProgram: true }).catch(() => {}));
+      }
+    }
+    await Promise.all(disconnects);
+  }
+
+  public async disconnectAll(): Promise<void> {
+    this.connectGeneration++;
+    await this.disconnectHubsOnly();
+    this.targetMotorsByLeg = null;
+    this.emit();
+  }
+
+  public dispose(): void {
+    this.connectGeneration++;
+    this.listeners.clear();
+    void this.disconnectHubsOnly();
+  }
+
+  private syncFromTelemetry(): void {
+    this.lastTelemetryMs = performance.now();
+    for (const entry of this.mappings) {
+      const hubSnap = this.hubSnapshots[entry.hubId];
+      const motor = hubSnap?.motors[entry.port];
+      if (!motor) continue;
+      setActuatorAngle(
+        this.lastMotorAngles,
+        entry.legId,
+        entry.role,
+        motor.angle
+      );
+      setActuatorAngle(
+        this.lastMotorSpeeds,
+        entry.legId,
+        entry.role,
+        motor.speed
+      );
+    }
+
+    // Clear active target once every motor has settled at its target angle
+    if (this.targetMotorsByLeg) {
+      const anyBusy = this.mappings.some((entry) => {
+        const motor = this.hubSnapshots[entry.hubId]?.motors[entry.port];
+        return motor?.busy ?? false;
+      });
+      if (!anyBusy) {
+        const allSettled = this.mappings.every((entry) => {
+          const actual = getActuatorAngle(
+            this.lastMotorAngles,
+            entry.legId,
+            entry.role
+          );
+          const target = Math.round(
+            getActuatorAngle(this.targetMotorsByLeg!, entry.legId, entry.role)
+          );
+          return Math.abs(actual - target) <= DEFAULT_ANGLE_TOLERANCE_DEG;
+        });
+        if (allSettled) {
+          this.targetMotorsByLeg = null;
+        }
+      }
+    }
+
+    this.emit();
+  }
+
+  private buildSnapshot(): DualHubSnapshot {
+    const managedHubs = {} as Record<HubId, ManagedHubSnapshot>;
+    let allConnected = true;
+    let isMoving = false;
+
+    for (const hubId of HUB_IDS) {
+      const raw = this.hubSnapshots[hubId];
+      const mode = this.hubModes[hubId];
+      const hubMappings = getHubMappings(hubId, this.mappings);
+
+      if (!raw) {
+        allConnected = false;
+        managedHubs[hubId] = createEmptyHubSnapshot(
+          hubId,
+          mode,
+          this.lastMotorAngles,
+          this.mappings
+        );
+        continue;
+      }
+
+      if (raw.connectionState !== "connected") {
+        allConnected = false;
+      }
+
+      const ports: PortTelemetryState[] = hubMappings.map((entry) => {
+        const motor = raw.motors[entry.port];
+        const angleDeg =
+          motor?.angle ??
+          getActuatorAngle(this.lastMotorAngles, entry.legId, entry.role);
+        const speedDegPerSec = motor?.speed ?? 0;
+        const busy = motor?.busy ?? false;
+        if (busy || Math.abs(speedDegPerSec) >= 1) {
+          isMoving = true;
+        }
+        const targetAngleDeg = this.targetMotorsByLeg
+          ? Math.round(
+              getActuatorAngle(this.targetMotorsByLeg, entry.legId, entry.role)
+            )
+          : null;
+
+        return {
+          port: entry.port,
+          legId: entry.legId,
+          role: entry.role,
+          angleDeg,
+          targetAngleDeg,
+          speedDegPerSec,
+          load: motor?.load ?? 0,
+          busy,
+          stalled: motor?.stalled ?? false,
+          deviceName: motor?.deviceName ?? null,
+        };
+      });
+
+      managedHubs[hubId] = {
+        id: hubId,
+        name: raw.name || (hubId === "front" ? "Front Hub" : "Rear Hub"),
+        mode,
+        connectionState: raw.connectionState,
+        battery: raw.battery,
+        imu: raw.imu,
+        ports,
+      };
+    }
+
+    const mode: HubTransportMode =
+      this.hubModes.front === "hardware" || this.hubModes.rear === "hardware"
+        ? "hardware"
+        : "simulated";
+
+    return {
+      mode,
+      connected: allConnected,
+      isMoving,
+      lastTelemetryMs: this.lastTelemetryMs,
+      hubs: managedHubs,
+      motorsByLeg: cloneMotorsByLeg(this.lastMotorAngles),
+      targetMotorsByLeg: this.targetMotorsByLeg
+        ? cloneMotorsByLeg(this.targetMotorsByLeg)
+        : null,
+    };
+  }
+
+  private emit(): void {
+    this.snapshot = this.buildSnapshot();
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+}

@@ -1,18 +1,27 @@
-import { solveLegFk, solveLegIk, jointsToMotorAngles } from "./leg-kinematics";
+import {
+  solveLegFk,
+  solveLegIk,
+  jointsToMotorAngles,
+  motorAnglesToJoints,
+} from "./leg-kinematics";
 import {
   addVec3,
   eulerDegToMat3,
   mulMat3,
   mulMat3Vec3,
+  scaleVec3,
   subVec3,
   transposeMat3,
+  vec3,
   type Mat3,
 } from "./math";
 import {
   LEG_IDS,
   type BodyPose,
+  type EulerDeg,
   type LegId,
   type LegJointState,
+  type LegMotorAngles,
   type LegMountConfig,
   type LegSchematicPoints,
   type RobotConfig,
@@ -234,6 +243,229 @@ export function solveRobotBodyPose(
   return {
     bodyPose,
     feasible,
+    legs,
+  };
+}
+
+function solve3x3(
+  a00: number,
+  a01: number,
+  a02: number,
+  a10: number,
+  a11: number,
+  a12: number,
+  a20: number,
+  a21: number,
+  a22: number,
+  b0: number,
+  b1: number,
+  b2: number
+): readonly [number, number, number] | null {
+  const c00 = a11 * a22 - a12 * a21;
+  const c01 = a12 * a20 - a10 * a22;
+  const c02 = a10 * a21 - a11 * a20;
+  const det = a00 * c00 + a01 * c01 + a02 * c02;
+  if (Math.abs(det) < 1e-12) return null;
+
+  const invDet = 1 / det;
+  const x0 =
+    (b0 * c00 + b1 * (a02 * a21 - a01 * a22) + b2 * (a01 * a12 - a02 * a11)) *
+    invDet;
+  const x1 =
+    (b0 * c01 + b1 * (a00 * a22 - a02 * a20) + b2 * (a02 * a10 - a00 * a12)) *
+    invDet;
+  const x2 =
+    (b0 * c02 + b1 * (a01 * a20 - a00 * a21) + b2 * (a00 * a11 - a01 * a10)) *
+    invDet;
+  return [x0, x1, x2];
+}
+
+function fitBodyPoseFromFeet(
+  bodyFeet: Record<LegId, Vec3>,
+  worldFeet: Record<LegId, Vec3>
+): BodyPose {
+  let pBar = vec3(0, 0, 0);
+  let qBar = vec3(0, 0, 0);
+  for (const id of LEG_IDS) {
+    pBar = addVec3(pBar, bodyFeet[id]);
+    qBar = addVec3(qBar, worldFeet[id]);
+  }
+  pBar = scaleVec3(pBar, 1 / LEG_IDS.length);
+  qBar = scaleVec3(qBar, 1 / LEG_IDS.length);
+
+  const a = LEG_IDS.map((id) => subVec3(bodyFeet[id], pBar));
+  const b = LEG_IDS.map((id) => subVec3(worldFeet[id], qBar));
+
+  let roll = 0;
+  let pitch = 0;
+  let yaw = 0;
+  const eps = 1e-4;
+  const damping = 1e-8;
+
+  for (let iter = 0; iter < 12; iter++) {
+    const rot = eulerDegToMat3({ roll, pitch, yaw });
+    const rotDr = eulerDegToMat3({ roll: roll + eps, pitch, yaw });
+    const rotDp = eulerDegToMat3({ roll, pitch: pitch + eps, yaw });
+    const rotDy = eulerDegToMat3({ roll, pitch, yaw: yaw + eps });
+
+    let jtj00 = damping;
+    let jtj01 = 0;
+    let jtj02 = 0;
+    let jtj11 = damping;
+    let jtj12 = 0;
+    let jtj22 = damping;
+    let g0 = 0;
+    let g1 = 0;
+    let g2 = 0;
+
+    for (let i = 0; i < LEG_IDS.length; i++) {
+      const ai = a[i];
+      const bi = b[i];
+      if (!ai || !bi) continue;
+      const ra = mulMat3Vec3(rot, ai);
+      const rx = ra.x - bi.x;
+      const ry = ra.y - bi.y;
+      const rz = ra.z - bi.z;
+
+      const dra = mulMat3Vec3(rotDr, ai);
+      const dpa = mulMat3Vec3(rotDp, ai);
+      const dya = mulMat3Vec3(rotDy, ai);
+
+      const j0x = (dra.x - ra.x) / eps;
+      const j0y = (dra.y - ra.y) / eps;
+      const j0z = (dra.z - ra.z) / eps;
+
+      const j1x = (dpa.x - ra.x) / eps;
+      const j1y = (dpa.y - ra.y) / eps;
+      const j1z = (dpa.z - ra.z) / eps;
+
+      const j2x = (dya.x - ra.x) / eps;
+      const j2y = (dya.y - ra.y) / eps;
+      const j2z = (dya.z - ra.z) / eps;
+
+      jtj00 += j0x * j0x + j0y * j0y + j0z * j0z;
+      jtj01 += j0x * j1x + j0y * j1y + j0z * j1z;
+      jtj02 += j0x * j2x + j0y * j2y + j0z * j2z;
+      jtj11 += j1x * j1x + j1y * j1y + j1z * j1z;
+      jtj12 += j1x * j2x + j1y * j2y + j1z * j2z;
+      jtj22 += j2x * j2x + j2y * j2y + j2z * j2z;
+
+      g0 += j0x * rx + j0y * ry + j0z * rz;
+      g1 += j1x * rx + j1y * ry + j1z * rz;
+      g2 += j2x * rx + j2y * ry + j2z * rz;
+    }
+
+    const delta = solve3x3(
+      jtj00,
+      jtj01,
+      jtj02,
+      jtj01,
+      jtj11,
+      jtj12,
+      jtj02,
+      jtj12,
+      jtj22,
+      -g0,
+      -g1,
+      -g2
+    );
+    if (!delta) break;
+
+    roll += delta[0];
+    pitch += delta[1];
+    yaw += delta[2];
+
+    if (
+      Math.abs(delta[0]) < 1e-7 &&
+      Math.abs(delta[1]) < 1e-7 &&
+      Math.abs(delta[2]) < 1e-7
+    ) {
+      break;
+    }
+  }
+
+  const orientation: EulerDeg = { roll, pitch, yaw };
+  const rot = eulerDegToMat3(orientation);
+  const position = subVec3(qBar, mulMat3Vec3(rot, pBar));
+  return { position, orientation };
+}
+
+/**
+ * Reconstructs the full 3D robot pose strictly from 12 actual motor angles (e.g.
+ * hub telemetry) via forward kinematics, fitting the body's world position and
+ * orientation to the planted feet on the ground plane (`z = 0`).
+ */
+export function solveRobotFromMotorAngles(
+  config: RobotConfig,
+  motorsByLeg: Record<LegId, LegMotorAngles>,
+  worldFootAnchors: Record<LegId, Vec3>
+): RobotPoseSolution {
+  const jointsByLeg = {} as Record<LegId, LegJointState>;
+  const localPointsByLeg = {} as Record<LegId, LegSchematicPoints>;
+  const bodyFeet = {} as Record<LegId, Vec3>;
+
+  for (const id of LEG_IDS) {
+    const mount = config.mounts[id];
+    const joints = motorAnglesToJoints(motorsByLeg[id], config.drive, mount);
+    const pointsLocal = solveLegFk(joints, config.leg);
+    const legToBody = eulerDegToMat3(mount.orientation);
+
+    jointsByLeg[id] = joints;
+    localPointsByLeg[id] = pointsLocal;
+    bodyFeet[id] = addVec3(
+      mount.position,
+      mulMat3Vec3(legToBody, pointsLocal.tireCenter)
+    );
+  }
+
+  const fittedPose = fitBodyPoseFromFeet(bodyFeet, worldFootAnchors);
+
+  // Prevent tires from dipping below the ground plane during transient moves
+  let minContactZ = Infinity;
+  for (const id of LEG_IDS) {
+    const transform = getLegWorldTransform(fittedPose, config.mounts[id]);
+    const tireWorld = addVec3(
+      transform.hipOriginWorld,
+      mulMat3Vec3(transform.legToWorld, localPointsByLeg[id].tireCenter)
+    );
+    minContactZ = Math.min(minContactZ, tireWorld.z - config.leg.tireRadius);
+  }
+
+  const bodyPose: BodyPose =
+    minContactZ < 0
+      ? {
+          position: {
+            ...fittedPose.position,
+            z: fittedPose.position.z - minContactZ,
+          },
+          orientation: fittedPose.orientation,
+        }
+      : fittedPose;
+
+  const legs = {} as Record<LegId, SolvedLegState>;
+  for (const id of LEG_IDS) {
+    const mount = config.mounts[id];
+    const transform = getLegWorldTransform(bodyPose, mount);
+    const pointsWorld = transformPointsLocalToWorld(
+      localPointsByLeg[id],
+      transform,
+      config.leg.tireRadius
+    );
+    legs[id] = {
+      id,
+      reachable: true,
+      reasons: [],
+      joints: jointsByLeg[id],
+      motors: motorsByLeg[id],
+      targetFootWorld: worldFootAnchors[id],
+      achievedFootWorld: pointsWorld.tireCenter,
+      pointsWorld,
+    };
+  }
+
+  return {
+    bodyPose,
+    feasible: true,
     legs,
   };
 }

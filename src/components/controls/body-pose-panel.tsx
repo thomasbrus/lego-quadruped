@@ -1,23 +1,19 @@
 import { cn } from "cn";
-import { RotateCcwIcon } from "lucide-react";
+import { CheckIcon, OctagonXIcon, RotateCcwIcon } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { m } from "@/paraglide/messages";
 import {
   BODY_POSE_PRESET_GROUPS,
-  LEG_IDS,
   computeStandingHeightRange,
   isBodyPoseMatchingPreset,
-  resolveBodyPosePreset,
   type BodyPose,
   type BodyPosePreset,
   type BodyPosePresetGroupId,
   type BodyPosePresetId,
   type RobotConfig,
-  type RobotPoseSolution,
 } from "@/robot";
 
 import { AxisSlider } from "./axis-slider";
@@ -126,37 +122,45 @@ function PosePresetGroups({
 interface BodyPosePanelProps {
   config: RobotConfig;
   pose: BodyPose;
-  solution: RobotPoseSolution;
-  onChangePose: (pose: BodyPose) => void;
+  hasStagedChanges: boolean;
+  isMoving: boolean;
+  connected: boolean;
+  onStagePose: (pose: BodyPose) => void;
+  onSelectPreset: (preset: BodyPosePreset) => void;
+  onApplyPose: () => void;
+  onCancelStagedPose: () => void;
   onResetPose: () => void;
+  onEmergencyStop: () => void;
 }
 
 export function BodyPosePanel({
   config,
   pose,
-  solution,
-  onChangePose,
+  hasStagedChanges,
+  isMoving,
+  connected,
+  onStagePose,
+  onSelectPreset,
+  onApplyPose,
+  onCancelStagedPose,
   onResetPose,
+  onEmergencyStop,
 }: BodyPosePanelProps) {
   const nominalZ = config.body.nominalHeight;
   const standingHeightRange = computeStandingHeightRange(config);
 
   const updatePosition = (axis: "x" | "y" | "z", value: number) => {
-    onChangePose({
+    onStagePose({
       ...pose,
       position: { ...pose.position, [axis]: value },
     });
   };
 
   const updateOrientation = (axis: "roll" | "pitch" | "yaw", value: number) => {
-    onChangePose({
+    onStagePose({
       ...pose,
       orientation: { ...pose.orientation, [axis]: value },
     });
-  };
-
-  const handleSelectPreset = (preset: BodyPosePreset) => {
-    onChangePose(resolveBodyPosePreset(config, preset));
   };
 
   return (
@@ -168,7 +172,7 @@ export function BodyPosePanel({
         <PosePresetGroups
           config={config}
           pose={pose}
-          onSelectPreset={handleSelectPreset}
+          onSelectPreset={onSelectPreset}
         />
       </section>
 
@@ -251,45 +255,37 @@ export function BodyPosePanel({
         />
       </section>
 
-      <Button variant="secondary" size="lg" onClick={onResetPose}>
-        <RotateCcwIcon className="size-4" />
-        {m.pose_reset_button()}
-      </Button>
+      <div className="flex flex-col gap-2">
+        {hasStagedChanges ? (
+          <div className="flex items-center gap-2">
+            <Button
+              variant="default"
+              size="lg"
+              className="flex-1"
+              disabled={!connected}
+              onClick={onApplyPose}
+            >
+              <CheckIcon className="size-4" />
+              {m.pose_apply_button()}
+            </Button>
+            <Button variant="secondary" size="lg" onClick={onCancelStagedPose}>
+              {m.common_cancel()}
+            </Button>
+          </div>
+        ) : (
+          <Button variant="secondary" size="lg" onClick={onResetPose}>
+            <RotateCcwIcon className="size-4" />
+            {m.pose_reset_button()}
+          </Button>
+        )}
 
-      <Separator />
-
-      <section className="flex flex-col gap-2">
-        <Text variant="eyebrow" tone="default">
-          {m.pose_legs_heading()}
-        </Text>
-        <div className="grid grid-cols-2 gap-2">
-          {LEG_IDS.map((id) => {
-            const leg = solution.legs[id];
-            return (
-              <div
-                key={id}
-                className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/40 p-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <Text variant="heading">{id}</Text>
-                  <Badge variant={leg.reachable ? "success" : "destructive"}>
-                    {leg.reachable ? m.leg_status_ok() : m.leg_status_clamped()}
-                  </Badge>
-                </div>
-                <div className="flex items-center justify-between">
-                  <Text variant="mono" tone="default">
-                    {leg.joints.rearSlider.toFixed(1)} /{" "}
-                    {leg.joints.frontSlider.toFixed(1)}
-                  </Text>
-                  <Text variant="mono" tone="default">
-                    {leg.joints.hipRollDeg.toFixed(1)}°
-                  </Text>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
+        {isMoving && (
+          <Button variant="destructive" size="lg" onClick={onEmergencyStop}>
+            <OctagonXIcon className="size-4" />
+            {m.common_stop()}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

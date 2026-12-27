@@ -1,0 +1,31 @@
+export {
+  DualHubController,
+  type DualHubSnapshot,
+  type HubTransportMode,
+  type ManagedHubSnapshot,
+  type PortTelemetryState,
+} from "./dual-hub-controller";
+export {
+  ACTUATOR_ROLES,
+  DEFAULT_ACTUATOR_MAPPINGS,
+  HUB_IDS,
+  cloneMotorsByLeg,
+  getActuatorAngle,
+  getHubMappings,
+  setActuatorAngle,
+  type ActuatorMapping,
+  type ActuatorRole,
+  type HubId,
+} from "./mapping";
+export {
+  DEFAULT_ANGLE_TOLERANCE_DEG,
+  DEFAULT_MAX_MOTOR_SPEED_DEG_PER_SEC,
+  DEFAULT_MIN_MOTOR_SPEED_DEG_PER_SEC,
+  DEFAULT_MIN_MOVE_DURATION_SEC,
+  maxMotorAngleErrorDeg,
+  planCoordinatedMotorMoves,
+  type CoordinatedMoveOptions,
+  type CoordinatedMovePlan,
+  type PlannedMotorMove,
+} from "./motion";
+export { useDualHub, type UseDualHubResult } from "./use-dual-hub";
