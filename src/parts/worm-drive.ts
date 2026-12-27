@@ -8,7 +8,8 @@ import {
   createPinHolePath,
 } from "./primitives";
 
-const WORM_LENGTH_STUDS = 6;
+export const WORM_LENGTH_STUDS = 6;
+export const WORM_SLIDER_THICKNESS_STUDS = 1;
 const WORM_OUTER_RADIUS_STUDS = 1.0;
 const WORM_ROOT_RADIUS_STUDS = 0.64;
 const WORM_THREAD_STARTS = 4;
@@ -339,11 +340,11 @@ export function createWormGearSliderGroup(): THREE.Group {
   );
 
   const bodyGeom = new THREE.ExtrudeGeometry(bodyShape, {
-    depth: 1,
+    depth: WORM_SLIDER_THICKNESS_STUDS,
     bevelEnabled: false,
     curveSegments: 32,
   });
-  bodyGeom.translate(0, 0, -0.5);
+  bodyGeom.translate(0, 0, -WORM_SLIDER_THICKNESS_STUDS / 2);
 
   const bodyMesh = new THREE.Mesh(bodyGeom, mat);
   bodyMesh.add(

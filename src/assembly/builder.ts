@@ -1,5 +1,6 @@
 import * as THREE from "three";
 
+import { computeStandingHeightRange } from "@/robot/body-pose";
 import {
   LEG_IDS,
   type LegId,
@@ -13,11 +14,7 @@ import {
   type SubmodelDefinition,
 } from "@/submodels";
 
-import type {
-  ChassisSubmodelPlacement,
-  RobotAssembly,
-  Vec3Tuple,
-} from "./types";
+import type { RobotAssembly, Vec3Tuple } from "./types";
 
 const DEG_TO_RAD = Math.PI / 180;
 
@@ -68,72 +65,6 @@ function distanceBetweenTuples(a: Vec3Tuple, b: Vec3Tuple): number {
   return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 }
 
-function computeChassisBounds(chassis: readonly ChassisSubmodelPlacement[]): {
-  length: number;
-  width: number;
-  height: number;
-} {
-  if (chassis.length === 0) {
-    return { length: 0, width: 0, height: 0 };
-  }
-
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minY = Infinity;
-  let maxY = -Infinity;
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-
-  const euler = new THREE.Euler();
-  const quat = new THREE.Quaternion();
-  const corner = new THREE.Vector3();
-
-  for (const placement of chassis) {
-    const submodel = requireSubmodel(
-      placement.submodelId,
-      `chassis placement "${placement.id}"`
-    );
-    const hx = submodel.dimensions.x / 2;
-    const hy = submodel.dimensions.y / 2;
-    const hz = submodel.dimensions.z / 2;
-
-    if (placement.rotationDeg) {
-      euler.set(
-        placement.rotationDeg[0] * DEG_TO_RAD,
-        placement.rotationDeg[1] * DEG_TO_RAD,
-        placement.rotationDeg[2] * DEG_TO_RAD
-      );
-      quat.setFromEuler(euler);
-    } else {
-      quat.identity();
-    }
-
-    for (const sx of [-1, 1]) {
-      for (const sy of [-1, 1]) {
-        for (const sz of [-1, 1]) {
-          corner.set(sx * hx, sy * hy, sz * hz).applyQuaternion(quat);
-          const wx = placement.position[0] + corner.x;
-          const wy = placement.position[1] + corner.y;
-          const wz = placement.position[2] + corner.z;
-          if (wx < minX) minX = wx;
-          if (wx > maxX) maxX = wx;
-          if (wy < minY) minY = wy;
-          if (wy > maxY) maxY = wy;
-          if (wz < minZ) minZ = wz;
-          if (wz > maxZ) maxZ = wz;
-        }
-      }
-    }
-  }
-
-  // Three.js X = length, Z = width, Y = height
-  return {
-    length: Math.round((maxX - minX) * 1000) / 1000,
-    width: Math.round((maxZ - minZ) * 1000) / 1000,
-    height: Math.round((maxY - minY) * 1000) / 1000,
-  };
-}
-
 /**
  * Builds a Three.js group containing all rigidly attached chassis submodels
  * in the robot body frame (Three.js Y-up, studs).
@@ -165,13 +96,6 @@ export function buildChassisAssemblyGroup(
       );
     }
 
-    const showFrame = placement.showFrame ?? false;
-    instance.traverse((obj) => {
-      if (obj.userData.isFrame) {
-        obj.visible = showFrame;
-      }
-    });
-
     group.add(instance);
   }
 
@@ -179,13 +103,11 @@ export function buildChassisAssemblyGroup(
 }
 
 /**
- * Builds a single submodel instance for a leg rigid body (e.g. hip or worm slider),
- * hiding the translucent bounding frame by default.
+ * Builds a single submodel instance for a leg rigid body (e.g. hip or worm slider).
  */
 export function buildAssemblySubmodelInstance(
   submodelId: string,
-  instanceName: string,
-  showFrame = false
+  instanceName: string
 ): THREE.Group {
   const submodel = requireSubmodel(
     submodelId,
@@ -193,11 +115,6 @@ export function buildAssemblySubmodelInstance(
   );
   const group = submodel.buildMesh();
   group.name = instanceName;
-  group.traverse((obj) => {
-    if (obj.userData.isFrame) {
-      obj.visible = showFrame;
-    }
-  });
   return group;
 }
 
@@ -206,16 +123,51 @@ export function buildAssemblySubmodelInstance(
  * submodels' anchors so physical placement and kinematics share one source of truth.
  */
 export function deriveRobotConfig(assembly: RobotAssembly): RobotConfig {
-  const bounds = computeChassisBounds(assembly.chassis);
+  for (const placement of assembly.chassis) {
+    requireSubmodel(
+      placement.submodelId,
+      `chassis placement "${placement.id}"`
+    );
+  }
   const hipSubmodel = requireSubmodel(
     assembly.leg.hipSubmodelId,
     `assembly "${assembly.id}" leg hip`
   );
-  // Validate that the slider submodel exists as well.
+  // Validate that all referenced leg submodels and anchors exist.
   requireSubmodel(
     assembly.leg.sliderSubmodelId,
     `assembly "${assembly.id}" leg slider`
   );
+  if (assembly.leg.sliderGuideSubmodelId) {
+    const guideSubmodel = requireSubmodel(
+      assembly.leg.sliderGuideSubmodelId,
+      `assembly "${assembly.id}" leg slider guide`
+    );
+    if (assembly.leg.sliderGuidePivotAnchor) {
+      getSubmodelAnchor(guideSubmodel, assembly.leg.sliderGuidePivotAnchor);
+    }
+  }
+  if (assembly.leg.rearLinkSubmodelId) {
+    requireSubmodel(
+      assembly.leg.rearLinkSubmodelId,
+      `assembly "${assembly.id}" leg rear link`
+    );
+  }
+  if (assembly.leg.frontLinkSubmodelId) {
+    requireSubmodel(
+      assembly.leg.frontLinkSubmodelId,
+      `assembly "${assembly.id}" leg front link`
+    );
+  }
+  if (assembly.leg.footSubmodelId) {
+    const footSubmodel = requireSubmodel(
+      assembly.leg.footSubmodelId,
+      `assembly "${assembly.id}" leg foot`
+    );
+    if (assembly.leg.footCouplerAnchor) {
+      getSubmodelAnchor(footSubmodel, assembly.leg.footCouplerAnchor);
+    }
+  }
 
   const turntableRear = getSubmodelAnchor(
     hipSubmodel,
@@ -229,10 +181,34 @@ export function deriveRobotConfig(assembly: RobotAssembly): RobotConfig {
     hipSubmodel,
     assembly.leg.hipAnchors.centerPivot
   );
+  const rearWormCenter = getSubmodelAnchor(
+    hipSubmodel,
+    assembly.leg.hipAnchors.rearWormCenter
+  );
+  const frontWormCenter = getSubmodelAnchor(
+    hipSubmodel,
+    assembly.leg.hipAnchors.frontWormCenter
+  );
 
   const railLength = distanceBetweenTuples(
     turntableRear.position,
     turntableFront.position
+  );
+  const halfSliderTravel = Math.max(
+    0,
+    (assembly.leg.wormLength - assembly.leg.sliderThickness) / 2
+  );
+  const rearSliderRange: readonly [number, number] = [
+    rearWormCenter.position[0] - halfSliderTravel,
+    rearWormCenter.position[0] + halfSliderTravel,
+  ];
+  const frontSliderRange: readonly [number, number] = [
+    frontWormCenter.position[0] - halfSliderTravel,
+    frontWormCenter.position[0] + halfSliderTravel,
+  ];
+  const minSliderSeparation = Math.max(
+    0,
+    frontSliderRange[0] - rearSliderRange[1]
   );
 
   const mounts = {} as Record<LegId, LegMountConfig>;
@@ -249,12 +225,9 @@ export function deriveRobotConfig(assembly: RobotAssembly): RobotConfig {
     };
   }
 
-  return {
+  const config: RobotConfig = {
     body: {
-      length: bounds.length,
-      width: bounds.width,
-      height: bounds.height,
-      nominalHeight: assembly.stance.nominalHeight,
+      nominalHeight: assembly.stance.nominalHeight ?? 0,
       nominalStanceOutward: assembly.stance.nominalStanceOutward,
       nominalStanceForeAft: assembly.stance.nominalStanceForeAft,
     },
@@ -269,12 +242,19 @@ export function deriveRobotConfig(assembly: RobotAssembly): RobotConfig {
       tireRadius: assembly.leg.tireRadius,
       tireWidth: assembly.leg.tireWidth,
       turntableRadius: assembly.leg.turntableRadius,
-      rearSliderRange: assembly.leg.rearSliderRange,
-      frontSliderRange: assembly.leg.frontSliderRange,
-      minSliderSeparation: assembly.leg.minSliderSeparation,
+      rearSliderRange,
+      frontSliderRange,
+      minSliderSeparation,
       hipRollRangeDeg: assembly.leg.hipRollRangeDeg,
     },
     drive: assembly.drive,
     mounts,
   };
+
+  if (assembly.stance.nominalHeight === undefined) {
+    const { min, max } = computeStandingHeightRange(config);
+    config.body.nominalHeight = (min + max) / 2;
+  }
+
+  return config;
 }

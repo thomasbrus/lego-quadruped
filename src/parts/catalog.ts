@@ -6,7 +6,16 @@ import {
   createLargeAngularMotorGroup,
   createMediumAngularMotorGroup,
 } from "./angular-motors";
-import { createAxle3LGroup, createAxle4LGroup } from "./axles";
+import {
+  createAxle3LGroup,
+  createAxle4LGroup,
+  createAxle8LWithStopGroup,
+} from "./axles";
+import {
+  createAxlePinConnectorHub2AxlesGroup,
+  createConnectorBlock3x3Group,
+  createConnectorBlockRound3x3Group,
+} from "./connectors";
 import {
   createFrame3x19Group,
   createFrame5x11Group,
@@ -14,14 +23,31 @@ import {
 } from "./frames";
 import { createGear12TGroup, createGear20TGroup } from "./gears";
 import { createRobotInventorHubGroup, createSpikePrimeHubGroup } from "./hubs";
+import { createLiftarm1x9Group, createLiftarmThin1x5Group } from "./liftarms";
+import {
+  createAxlePinGroup,
+  createPin2LFrictionGroup,
+  createPin3LCenterHoleGroup,
+} from "./pins";
 import {
   createTurntable60TBaseGroup,
   createTurntable60TTopGroup,
 } from "./turntables";
+import { createTire43x28Group, createWheel43x28Group } from "./wheels";
 import { createWormGear6LGroup, createWormGearSliderGroup } from "./worm-drive";
 
 export type PartCategory =
-  "axle" | "frame" | "gear" | "motor" | "hub" | "turntable" | "connector";
+  | "axle"
+  | "pin"
+  | "liftarm"
+  | "frame"
+  | "gear"
+  | "motor"
+  | "hub"
+  | "turntable"
+  | "connector"
+  | "wheel"
+  | "tire";
 
 export interface PartSpec {
   id: string;
@@ -347,5 +373,216 @@ export const PARTS_CATALOG: readonly PartDefinition[] = [
       },
     ],
     buildMesh: createFrame3x19Group,
+  },
+  {
+    id: "3749",
+    partNumber: "3749",
+    getName: () => m.parts_item_3749_name(),
+    category: "pin",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=3749&C=9#T=C&C=9",
+    specs: [
+      {
+        id: "length",
+        getLabel: () => m.parts_spec_length(),
+        value: "2 studs (16 mm)",
+      },
+    ],
+    buildMesh: createAxlePinGroup,
+  },
+  {
+    id: "2780",
+    partNumber: "2780",
+    getName: () => m.parts_item_2780_name(),
+    category: "pin",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=2780&C=11#T=C&C=11",
+    specs: [
+      {
+        id: "length",
+        getLabel: () => m.parts_spec_length(),
+        value: "2 studs (16 mm)",
+      },
+    ],
+    buildMesh: createPin2LFrictionGroup,
+  },
+  {
+    id: "39793",
+    partNumber: "39793",
+    getName: () => m.parts_item_39793_name(),
+    category: "connector",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=39793&C=85#T=C&C=85",
+    specs: [
+      {
+        id: "dimensions",
+        getLabel: () => m.parts_spec_dimensions(),
+        value: "3 × 3 × 1 studs",
+      },
+      {
+        id: "pin-holes",
+        getLabel: () => m.parts_spec_pin_holes(),
+        value: "9",
+      },
+    ],
+    buildMesh: createConnectorBlock3x3Group,
+  },
+  {
+    id: "40490",
+    partNumber: "40490",
+    getName: () => m.parts_item_40490_name(),
+    category: "liftarm",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=40490&C=85#T=C&C=85",
+    specs: [
+      {
+        id: "dimensions",
+        getLabel: () => m.parts_spec_dimensions(),
+        value: "9 × 1 × 1 studs",
+      },
+      {
+        id: "length",
+        getLabel: () => m.parts_spec_length(),
+        value: "9 studs (72 mm)",
+      },
+    ],
+    buildMesh: createLiftarm1x9Group,
+  },
+  {
+    id: "6579",
+    partNumber: "6579",
+    getName: () => m.parts_item_6579_name(),
+    category: "tire",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=6579&C=11#T=C&C=11",
+    specs: [
+      {
+        id: "outer",
+        getLabel: () => m.parts_spec_outer_diameter(),
+        value: "5.4 studs (43.2 mm)",
+      },
+      {
+        id: "width",
+        getLabel: () => m.parts_spec_width(),
+        value: "3.5 studs (28 mm)",
+      },
+    ],
+    buildMesh: createTire43x28Group,
+  },
+  {
+    id: "6580",
+    partNumber: "6580",
+    getName: () => m.parts_item_6580_name(),
+    category: "wheel",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=6580&C=3#T=C&C=3",
+    specs: [
+      {
+        id: "outer",
+        getLabel: () => m.parts_spec_outer_diameter(),
+        value: "3.8 studs (30.4 mm)",
+      },
+      {
+        id: "width",
+        getLabel: () => m.parts_spec_width(),
+        value: "3.5 studs (28 mm)",
+      },
+    ],
+    buildMesh: createWheel43x28Group,
+  },
+  {
+    id: "98585",
+    partNumber: "98585",
+    getName: () => m.parts_item_98585_name(),
+    category: "connector",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=98585&C=11#T=C&C=11",
+    specs: [
+      {
+        id: "outer",
+        getLabel: () => m.parts_spec_outer_diameter(),
+        value: "3 studs (24 mm)",
+      },
+      {
+        id: "height",
+        getLabel: () => m.parts_spec_height(),
+        value: "1 stud (8 mm)",
+      },
+    ],
+    buildMesh: createConnectorBlockRound3x3Group,
+  },
+  {
+    id: "55013",
+    partNumber: "55013",
+    getName: () => m.parts_item_55013_name(),
+    category: "axle",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=55013&C=85#T=C&C=85",
+    specs: [
+      {
+        id: "length",
+        getLabel: () => m.parts_spec_length(),
+        value: "8 studs (64 mm)",
+      },
+    ],
+    buildMesh: createAxle8LWithStopGroup,
+  },
+  {
+    id: "87082",
+    partNumber: "87082",
+    getName: () => m.parts_item_87082_name(),
+    category: "pin",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=87082&C=5#T=C&C=5",
+    specs: [
+      {
+        id: "length",
+        getLabel: () => m.parts_spec_length(),
+        value: "3 studs (24 mm)",
+      },
+    ],
+    buildMesh: createPin3LCenterHoleGroup,
+  },
+  {
+    id: "27940",
+    partNumber: "27940",
+    getName: () => m.parts_item_27940_name(),
+    category: "connector",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=27940&C=85#T=C&C=85",
+    specs: [
+      {
+        id: "dimensions",
+        getLabel: () => m.parts_spec_dimensions(),
+        value: "3 × 1 × 1 studs",
+      },
+      {
+        id: "length",
+        getLabel: () => m.parts_spec_length(),
+        value: "3 studs (24 mm)",
+      },
+    ],
+    buildMesh: createAxlePinConnectorHub2AxlesGroup,
+  },
+  {
+    id: "11478",
+    partNumber: "11478",
+    getName: () => m.parts_item_11478_name(),
+    category: "liftarm",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=11478&C=11#T=C&C=11",
+    specs: [
+      {
+        id: "dimensions",
+        getLabel: () => m.parts_spec_dimensions(),
+        value: "5 × 1 × 0.5 studs",
+      },
+      {
+        id: "length",
+        getLabel: () => m.parts_spec_length(),
+        value: "5 studs (40 mm)",
+      },
+    ],
+    buildMesh: createLiftarmThin1x5Group,
   },
 ] as const;

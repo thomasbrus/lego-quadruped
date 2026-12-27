@@ -1,10 +1,11 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
+import { SpacePanController } from "@/components/viewport/space-pan-controller";
 import { isVec3Tuple, type Vec3Tuple } from "@/lib/hmr-camera-state";
 import { SCHEMATIC_COLORS } from "@/parts";
 
-import { createAxisArrowsGroup } from "./axis-arrows";
+import { createAxisArrowsGroup, getAxisArrowMetrics } from "./axis-arrows";
 import {
   getSharedPreviewRenderer,
   type PreviewRenderTarget,
@@ -87,9 +88,9 @@ export function getGridAxisOffsets(mode: PreviewGridMode): GridAxisOffsets {
 
 export interface PartPreviewSceneOptions {
   showAxes?: boolean;
-  showFrame?: boolean;
   gridMode?: PreviewGridMode;
   enableZoom?: boolean;
+  enablePan?: boolean;
   initialCameraState?: PreviewCameraState;
   onCameraChange?: (state: PreviewCameraState) => void;
 }
@@ -99,6 +100,31 @@ export interface StudGridOffset {
   z: number;
 }
 
+const ISO_CAMERA_OFFSET = new THREE.Vector3(0.78, 0.52, -0.82);
+const ISO_CAMERA_DIRECTION = ISO_CAMERA_OFFSET.clone().normalize();
+const MAX_VERTICAL_AXIS_NDC = 0.85;
+
+/**
+ * Computes the default isometric camera distance from the part center so both
+ * the part's bounding sphere and the vertical Z-axis tip label fit comfortably in view.
+ */
+export function computePreviewCameraDistance(
+  size: THREE.Vector3,
+  radius: number,
+  fovDeg: number
+): number {
+  const baseDistance = radius * 2.85 * ISO_CAMERA_OFFSET.length();
+  const { overhang, labelOffset, labelScale } = getAxisArrowMetrics(radius);
+  const zLabelTop = size.y / 2 + overhang + labelOffset + labelScale / 2;
+
+  const sinElev = ISO_CAMERA_DIRECTION.y;
+  const cosElev = Math.hypot(ISO_CAMERA_DIRECTION.x, ISO_CAMERA_DIRECTION.z);
+  const tanHalfFov = Math.tan(THREE.MathUtils.degToRad(fovDeg / 2));
+  const minDistanceForZLabel =
+    zLabelTop * (sinElev + cosElev / (MAX_VERTICAL_AXIS_NDC * tanHalfFov));
+
+  return Math.max(baseDistance, minDistanceForZLabel);
+}
 /**
  * Computes a horizontal translation that centers a model near 0 while keeping
  * its Technic hole grid (`gridOffset + Z`) aligned to integer grid lines.
@@ -124,6 +150,7 @@ export class PartPreviewScene implements PreviewRenderTarget {
   private currentView: PreviewCameraView = "iso";
   private gridMode: PreviewGridMode;
   private readonly controls: OrbitControls;
+  private readonly spacePanController: SpacePanController | null;
   private readonly partGroup: THREE.Group;
   private readonly framedBounds: THREE.Box3;
   private readonly gridGroup: THREE.Group;
@@ -192,7 +219,7 @@ export class PartPreviewScene implements PreviewRenderTarget {
     this.controls = new OrbitControls(this.activeCamera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.enablePan = false;
+    this.controls.enablePan = options.enablePan ?? false;
     this.controls.enableZoom = options.enableZoom ?? false;
     this.controls.minZoom = this.minZoom;
     this.controls.maxZoom = this.maxZoom;
@@ -200,6 +227,11 @@ export class PartPreviewScene implements PreviewRenderTarget {
     this.controls.addEventListener("start", this.handleControlsStart);
     this.controls.addEventListener("change", this.handleControlsChange);
     this.controls.addEventListener("end", this.handleControlsEnd);
+    this.spacePanController = this.controls.enablePan
+      ? new SpacePanController(this.controls, this.canvas, {
+          requireHover: true,
+        })
+      : null;
 
     this.addLights();
 
@@ -217,15 +249,18 @@ export class PartPreviewScene implements PreviewRenderTarget {
       -box.min.y,
       computeGridAlignedOffset(center.z, gridOffset?.z ?? 0)
     );
-    this.setFrameVisible(options.showFrame ?? true);
     this.scene.add(this.partGroup);
 
-    // Auto-frame camera to bounding sphere
+    // Auto-frame camera to bounding sphere and axis tip labels
     const framedBox = new THREE.Box3().setFromObject(this.partGroup);
     this.framedBounds = framedBox.clone();
     const sphere = framedBox.getBoundingSphere(new THREE.Sphere());
     const radius = Math.max(sphere.radius, 1);
-    const distance = radius * 2.85;
+    const defaultDistance = computePreviewCameraDistance(
+      size,
+      radius,
+      PartPreviewScene.PERSPECTIVE_FOV
+    );
 
     // 1-stud reference grid aligned to the active viewing plane
     this.gridCenterY = Math.round(size.y / 2);
@@ -241,13 +276,11 @@ export class PartPreviewScene implements PreviewRenderTarget {
     this.scene.add(this.axesGroup);
 
     this.defaultTarget = sphere.center.clone();
-    this.defaultCameraPos = new THREE.Vector3(
-      this.defaultTarget.x + distance * 0.78,
-      this.defaultTarget.y + distance * 0.52,
-      this.defaultTarget.z + distance * 0.82
-    );
+    this.defaultCameraPos = this.defaultTarget
+      .clone()
+      .addScaledVector(ISO_CAMERA_DIRECTION, defaultDistance);
 
-    this.defaultDistance = this.defaultCameraPos.distanceTo(this.defaultTarget);
+    this.defaultDistance = defaultDistance;
     this.orthoHalfHeight =
       this.defaultDistance *
       Math.tan(THREE.MathUtils.degToRad(PartPreviewScene.PERSPECTIVE_FOV / 2));
@@ -459,15 +492,6 @@ export class PartPreviewScene implements PreviewRenderTarget {
     this.needsRender = true;
   }
 
-  public setFrameVisible(visible: boolean) {
-    this.partGroup.traverse((obj) => {
-      if (obj.userData.isFrame) {
-        obj.visible = visible;
-      }
-    });
-    this.needsRender = true;
-  }
-
   public setProjectionMode(mode: PreviewProjectionMode) {
     if (this.projectionMode === mode) return;
 
@@ -648,6 +672,7 @@ export class PartPreviewScene implements PreviewRenderTarget {
     this.controls.removeEventListener("start", this.handleControlsStart);
     this.controls.removeEventListener("change", this.handleControlsChange);
     this.controls.removeEventListener("end", this.handleControlsEnd);
+    this.spacePanController?.dispose();
     this.controls.dispose();
 
     this.scene.traverse((obj) => {

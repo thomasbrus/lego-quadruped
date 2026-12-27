@@ -21,29 +21,34 @@ describe("assembly coordinate conversion", () => {
 });
 
 describe("QUADRUPED_ASSEMBLY", () => {
-  it("derives RobotConfig body bounds, leg rail length, and mounts from submodels and anchors", () => {
+  it("derives RobotConfig leg rail length and mounts from submodels and anchors", () => {
     const config = deriveRobotConfig(QUADRUPED_ASSEMBLY);
 
     expect(config).toEqual(DEFAULT_ROBOT_CONFIG);
 
-    // Three motor blocks span X in [-28.5, 28.5] (57 studs) and Z in [-12.5, 12.5] (25 studs)
-    expect(config.body.length).toBeCloseTo(57, 3);
-    expect(config.body.width).toBeCloseTo(25, 3);
-    // Motor blocks bottom at Y = -2.5, medium motors top at Y = 8.5 -> 11 studs
-    expect(config.body.height).toBeCloseTo(11, 3);
-
     // Derived from hip turntableRear (-8.5) to turntableFront (+8.5)
     expect(config.leg.railLength).toBeCloseTo(17, 5);
     expect(config.leg.centerPivotVerticalOffset).toBeCloseTo(0, 5);
+    // Derived from 6L worm screws centered at ±4.5 and 1-stud slider thickness
+    expect(config.leg.rearSliderRange).toEqual([-7, -2]);
+    expect(config.leg.frontSliderRange).toEqual([2, 7]);
+    expect(config.leg.minSliderSeparation).toBeCloseTo(4, 5);
+    expect(config.leg.linkLength).toBeCloseTo(8, 5);
+    expect(config.leg.tireOffset).toBeCloseTo(3.25, 5);
+    expect(config.leg.tireRadius).toBeCloseTo(1.75, 5);
+    expect(QUADRUPED_ASSEMBLY.leg.sliderGuideSubmodelId).toBe("slider-guide");
+    expect(QUADRUPED_ASSEMBLY.leg.rearLinkSubmodelId).toBe("leg");
+    expect(QUADRUPED_ASSEMBLY.leg.frontLinkSubmodelId).toBe("leg");
+    expect(QUADRUPED_ASSEMBLY.leg.footSubmodelId).toBe("foot");
 
     // Mounts converted from Three.js Y-up to robot Z-up
-    expect(config.mounts.FL.position).toEqual({ x: 14, y: 10, z: 0 });
-    expect(config.mounts.FR.position).toEqual({ x: 14, y: -10, z: 0 });
-    expect(config.mounts.RL.position).toEqual({ x: -14, y: 10, z: 0 });
-    expect(config.mounts.RR.position).toEqual({ x: -14, y: -10, z: 0 });
+    expect(config.mounts.FL.position).toEqual({ x: 14, y: 11, z: 0 });
+    expect(config.mounts.FR.position).toEqual({ x: 14, y: -11, z: 0 });
+    expect(config.mounts.RL.position).toEqual({ x: -14, y: 11, z: 0 });
+    expect(config.mounts.RR.position).toEqual({ x: -14, y: -11, z: 0 });
   });
 
-  it("builds a chassis Three.js group with all placed submodels and hides bounding frames by default", () => {
+  it("builds a chassis Three.js group with all placed submodels", () => {
     const group = buildChassisAssemblyGroup(QUADRUPED_ASSEMBLY);
 
     expect(group.name).toBe("lego-quadruped-chassis");
@@ -56,15 +61,6 @@ describe("QUADRUPED_ASSEMBLY", () => {
     const frontEnd = group.getObjectByName("large-motors-front");
     expect(frontEnd).toBeDefined();
     expect(frontEnd?.position.x).toBeCloseTo(26, 5);
-
-    let frameCount = 0;
-    group.traverse((obj) => {
-      if (obj.userData.isFrame) {
-        frameCount += 1;
-        expect(obj.visible).toBe(false);
-      }
-    });
-    expect(frameCount).toBe(QUADRUPED_ASSEMBLY.chassis.length);
 
     const bounds = new THREE.Box3().setFromObject(group);
     expect(bounds.max.x - bounds.min.x).toBeGreaterThan(50);

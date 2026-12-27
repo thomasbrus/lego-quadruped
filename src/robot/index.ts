@@ -1,11 +1,26 @@
 export { DEFAULT_ROBOT_CONFIG } from "./config";
 export {
   computeNominalWorldFeet,
+  computeStandingHeightRange,
   createNeutralBodyPose,
   getLegWorldTransform,
   solveRobotBodyPose,
   transformPointsLocalToWorld,
 } from "./body-pose";
+export type { StandingHeightRange } from "./body-pose";
+export {
+  BODY_POSE_PRESETS,
+  BODY_POSE_PRESET_GROUPS,
+  isBodyPoseMatchingPreset,
+  resolveBodyPosePreset,
+} from "./pose-presets";
+export type {
+  BodyPoseOffset,
+  BodyPosePreset,
+  BodyPosePresetGroup,
+  BodyPosePresetGroupId,
+  BodyPosePresetId,
+} from "./pose-presets";
 export {
   jointsToMotorAngles,
   motorAnglesToJoints,

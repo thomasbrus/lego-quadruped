@@ -28,6 +28,9 @@ export const SCHEMATIC_COLORS = {
   amber400: 0xfbbf24,
   amber300: 0xfcd34d,
 
+  red500: 0xef4444,
+  red300: 0xfca5a5,
+
   emerald400: 0x34d399,
   teal400: 0x2dd4bf,
 
@@ -60,10 +63,20 @@ export const LEGO_COLORS = {
     fill: SCHEMATIC_COLORS.amber400,
     edge: SCHEMATIC_COLORS.amber300,
   },
+  red: {
+    bricklinkId: 5,
+    fill: SCHEMATIC_COLORS.red500,
+    edge: SCHEMATIC_COLORS.red300,
+  },
   blue: {
     bricklinkId: 7,
     fill: SCHEMATIC_COLORS.indigo500,
     edge: SCHEMATIC_COLORS.indigo300,
+  },
+  lightGray: {
+    bricklinkId: 9,
+    fill: SCHEMATIC_COLORS.slate300,
+    edge: SCHEMATIC_COLORS.slate500,
   },
   black: {
     bricklinkId: 11,

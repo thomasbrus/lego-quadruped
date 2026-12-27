@@ -26,34 +26,26 @@ interface SubmodelSpecsProps {
 }
 
 export function SubmodelSpecs({ submodel }: SubmodelSpecsProps) {
-  const { x, y, z } = submodel.dimensions;
   const partSummaries = summarizeSubmodelParts(submodel);
+
+  if (partSummaries.length === 0) {
+    return null;
+  }
 
   return (
     <dl className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         <Text as="dt" variant="body" tone="muted">
-          {m.submodels_spec_dimensions()}
+          {m.submodels_spec_parts()}
         </Text>
-        <Text as="dd" variant="mono" tone="default">
-          {`${x} × ${z} × ${y} ${m.common_studs()}`}
-        </Text>
+        <dd className="flex flex-col items-end gap-0.5 text-right">
+          {partSummaries.map((item) => (
+            <Text key={item.partId} variant="body" tone="default">
+              {item.label}
+            </Text>
+          ))}
+        </dd>
       </div>
-
-      {partSummaries.length > 0 && (
-        <div className="flex items-start justify-between gap-2">
-          <Text as="dt" variant="body" tone="muted">
-            {m.submodels_spec_parts()}
-          </Text>
-          <dd className="flex flex-col items-end gap-0.5 text-right">
-            {partSummaries.map((item) => (
-              <Text key={item.partId} variant="body" tone="default">
-                {item.label}
-              </Text>
-            ))}
-          </dd>
-        </div>
-      )}
     </dl>
   );
 }

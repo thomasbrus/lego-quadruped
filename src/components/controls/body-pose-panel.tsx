@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { RotateCcwIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -6,14 +7,121 @@ import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { m } from "@/paraglide/messages";
 import {
+  BODY_POSE_PRESET_GROUPS,
   LEG_IDS,
+  computeStandingHeightRange,
+  isBodyPoseMatchingPreset,
+  resolveBodyPosePreset,
   type BodyPose,
-  type LegId,
+  type BodyPosePreset,
+  type BodyPosePresetGroupId,
+  type BodyPosePresetId,
   type RobotConfig,
   type RobotPoseSolution,
 } from "@/robot";
 
 import { AxisSlider } from "./axis-slider";
+
+function getPresetGroupLabel(groupId: BodyPosePresetGroupId): string {
+  switch (groupId) {
+    case "stance":
+      return m.pose_group_stance();
+    case "shift":
+      return m.pose_group_shift();
+    case "rotate":
+      return m.pose_group_rotate();
+    case "lean-look":
+      return m.pose_group_lean_look();
+  }
+}
+
+function getPresetLabel(presetId: BodyPosePresetId): string {
+  switch (presetId) {
+    case "neutral":
+      return m.pose_preset_neutral();
+    case "up":
+      return m.pose_preset_up();
+    case "down":
+      return m.pose_preset_down();
+    case "forward":
+      return m.pose_preset_forward();
+    case "back":
+      return m.pose_preset_back();
+    case "left":
+      return m.pose_preset_left();
+    case "right":
+      return m.pose_preset_right();
+    case "tilt-up":
+      return m.pose_preset_tilt_up();
+    case "tilt-down":
+      return m.pose_preset_tilt_down();
+    case "roll-left":
+      return m.pose_preset_roll_left();
+    case "roll-right":
+      return m.pose_preset_roll_right();
+    case "turn-left":
+      return m.pose_preset_turn_left();
+    case "turn-right":
+      return m.pose_preset_turn_right();
+    case "lean-forward":
+      return m.pose_preset_lean_forward();
+    case "lean-back":
+      return m.pose_preset_lean_back();
+    case "lean-left":
+      return m.pose_preset_lean_left();
+    case "lean-right":
+      return m.pose_preset_lean_right();
+    case "look-left":
+      return m.pose_preset_look_left();
+    case "look-right":
+      return m.pose_preset_look_right();
+  }
+}
+
+interface PosePresetGroupsProps {
+  config: RobotConfig;
+  pose: BodyPose;
+  onSelectPreset: (preset: BodyPosePreset) => void;
+}
+
+function PosePresetGroups({
+  config,
+  pose,
+  onSelectPreset,
+}: PosePresetGroupsProps) {
+  return (
+    <div className="flex flex-col gap-3">
+      {BODY_POSE_PRESET_GROUPS.map((group) => (
+        <div key={group.id} className="flex flex-col gap-1.5">
+          <Text variant="label" tone="muted">
+            {getPresetGroupLabel(group.id)}
+          </Text>
+          <div
+            className={cn(
+              "grid gap-1.5",
+              group.presets.length === 3 ? "grid-cols-3" : "grid-cols-2"
+            )}
+          >
+            {group.presets.map((preset) => {
+              const isActive = isBodyPoseMatchingPreset(config, pose, preset);
+              return (
+                <Button
+                  key={preset.id}
+                  variant={isActive ? "secondary" : "outline"}
+                  size="sm"
+                  aria-pressed={isActive}
+                  onClick={() => onSelectPreset(preset)}
+                >
+                  {getPresetLabel(preset.id)}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 interface BodyPosePanelProps {
   config: RobotConfig;
@@ -21,7 +129,6 @@ interface BodyPosePanelProps {
   solution: RobotPoseSolution;
   onChangePose: (pose: BodyPose) => void;
   onResetPose: () => void;
-  onSelectLeg: (leg: LegId) => void;
 }
 
 export function BodyPosePanel({
@@ -30,9 +137,9 @@ export function BodyPosePanel({
   solution,
   onChangePose,
   onResetPose,
-  onSelectLeg,
 }: BodyPosePanelProps) {
   const nominalZ = config.body.nominalHeight;
+  const standingHeightRange = computeStandingHeightRange(config);
 
   const updatePosition = (axis: "x" | "y" | "z", value: number) => {
     onChangePose({
@@ -48,18 +155,8 @@ export function BodyPosePanel({
     });
   };
 
-  const applyPreset = (
-    dx: number,
-    dy: number,
-    dz: number,
-    roll: number,
-    pitch: number,
-    yaw: number
-  ) => {
-    onChangePose({
-      position: { x: dx, y: dy, z: nominalZ + dz },
-      orientation: { roll, pitch, yaw },
-    });
+  const handleSelectPreset = (preset: BodyPosePreset) => {
+    onChangePose(resolveBodyPosePreset(config, preset));
   };
 
   return (
@@ -68,36 +165,11 @@ export function BodyPosePanel({
         <Text variant="eyebrow" tone="default">
           {m.pose_presets_heading()}
         </Text>
-        <div className="grid grid-cols-4 gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => applyPreset(0, 0, 0, 0, 0, 0)}
-          >
-            {m.pose_preset_neutral()}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => applyPreset(0, 0, -1.2, 0, 0, 0)}
-          >
-            {m.pose_preset_crouch()}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => applyPreset(0, 0, 0.9, 0, 0, 0)}
-          >
-            {m.pose_preset_tall()}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => applyPreset(1.2, 0, -0.2, 0, 3, 0)}
-          >
-            {m.pose_preset_lean()}
-          </Button>
-        </div>
+        <PosePresetGroups
+          config={config}
+          pose={pose}
+          onSelectPreset={handleSelectPreset}
+        />
       </section>
 
       <Separator />
@@ -129,9 +201,9 @@ export function BodyPosePanel({
         <AxisSlider
           label={m.pose_axis_z()}
           value={pose.position.z}
-          min={nominalZ - 3}
-          max={nominalZ + 2}
-          step={0.1}
+          min={standingHeightRange.min}
+          max={standingHeightRange.max}
+          step={0.01}
           unit={m.common_studs()}
           defaultValue={nominalZ}
           onChange={(v) => updatePosition("z", v)}
@@ -194,15 +266,13 @@ export function BodyPosePanel({
           {LEG_IDS.map((id) => {
             const leg = solution.legs[id];
             return (
-              <button
+              <div
                 key={id}
-                type="button"
-                onClick={() => onSelectLeg(id)}
-                className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/40 p-2.5 text-left transition-colors hover:bg-muted/70"
+                className="flex flex-col gap-1.5 rounded-lg border border-border bg-muted/40 p-2.5"
               >
                 <div className="flex items-center justify-between gap-2">
                   <Text variant="heading">{id}</Text>
-                  <Badge variant={leg.reachable ? "secondary" : "destructive"}>
+                  <Badge variant={leg.reachable ? "success" : "destructive"}>
                     {leg.reachable ? m.leg_status_ok() : m.leg_status_clamped()}
                   </Badge>
                 </div>
@@ -215,7 +285,7 @@ export function BodyPosePanel({
                     {leg.joints.hipRollDeg.toFixed(1)}°
                   </Text>
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>

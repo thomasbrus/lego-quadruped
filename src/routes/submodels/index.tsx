@@ -1,11 +1,11 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Axis3dIcon, BoxIcon, ChevronRightIcon } from "lucide-react";
+import { Axis3dIcon, ChevronRightIcon } from "lucide-react";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { PartPreviewCanvas } from "@/components/parts/part-preview-canvas";
 import {
-  validateSubmodelDisplaySearch,
-  type SubmodelDisplaySearch,
+  validatePreviewDisplaySearch,
+  type PreviewDisplaySearch,
 } from "@/components/parts/preview-search";
 import { SubmodelSpecs } from "@/components/submodels/submodel-specs";
 import { Button } from "@/components/ui/button";
@@ -15,18 +15,16 @@ import { m } from "@/paraglide/messages";
 import { SUBMODELS_CATALOG, type SubmodelDefinition } from "@/submodels";
 
 export const Route = createFileRoute("/submodels/")({
-  validateSearch: validateSubmodelDisplaySearch,
+  validateSearch: validatePreviewDisplaySearch,
   component: SubmodelsPage,
 });
 
 function SubmodelCard({
   submodel,
   showAxes,
-  showFrame,
 }: {
   submodel: SubmodelDefinition;
   showAxes: boolean;
-  showFrame: boolean;
 }) {
   const name = submodel.getName();
 
@@ -37,7 +35,6 @@ function SubmodelCard({
         partName={name}
         buildMesh={submodel.buildMesh}
         showAxes={showAxes}
-        showFrame={showFrame}
         gridMode="stud-edges"
       />
 
@@ -70,9 +67,8 @@ function SubmodelsPage() {
   const navigate = Route.useNavigate();
 
   const showAxes = search.axes ?? true;
-  const showFrame = search.frame ?? true;
 
-  const updateSearch = (patch: Partial<SubmodelDisplaySearch>) => {
+  const updateSearch = (patch: Partial<PreviewDisplaySearch>) => {
     void navigate({
       search: (prev) => ({ ...prev, ...patch }),
       replace: true,
@@ -90,17 +86,6 @@ function SubmodelsPage() {
           </Text>
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant={showFrame ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={showFrame}
-              onClick={() =>
-                updateSearch({ frame: showFrame ? false : undefined })
-              }
-            >
-              <BoxIcon className="size-3.5" />
-              {m.submodels_toggle_frame()}
-            </Button>
             <Button
               variant={showAxes ? "secondary" : "outline"}
               size="sm"
@@ -131,7 +116,6 @@ function SubmodelsPage() {
                 key={submodel.id}
                 submodel={submodel}
                 showAxes={showAxes}
-                showFrame={showFrame}
               />
             ))}
           </section>

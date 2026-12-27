@@ -21,6 +21,67 @@ import {
   type Vec3,
 } from "./types";
 
+export interface StandingHeightRange {
+  min: number;
+  max: number;
+}
+
+/**
+ * Computes the reachable standing body Z range `[min, max]` (studs) at neutral
+ * horizontal stance (`x = 0, y = 0, roll = pitch = yaw = 0`), bounded by the
+ * worm-gear sliders' outer (`min`) and inner (`max`) mechanical travel limits.
+ */
+export function computeStandingHeightRange(
+  config: RobotConfig
+): StandingHeightRange {
+  const { leg, body } = config;
+  const [rMin, rMax] = leg.rearSliderRange;
+  const [fMin, fMax] = leg.frontSliderRange;
+
+  let rIn = rMax;
+  let fIn = fMin;
+  if (fIn - rIn < leg.minSliderSeparation) {
+    const mid = (rIn + fIn) / 2;
+    const halfSep = leg.minSliderSeparation / 2;
+    rIn = Math.max(rMin, mid - halfSep);
+    fIn = Math.min(fMax, mid + halfSep);
+  }
+
+  const innerFk = solveLegFk(
+    { hipRollDeg: 0, rearSlider: rIn, frontSlider: fIn },
+    leg
+  );
+  const outerFk = solveLegFk(
+    { hipRollDeg: 0, rearSlider: rMin, frontSlider: fMax },
+    leg
+  );
+
+  const innerRadial = Math.hypot(leg.railLateralOffset, innerFk.tireCenter.z);
+  const outerRadial = Math.hypot(leg.railLateralOffset, outerFk.tireCenter.z);
+
+  let min = -Infinity;
+  let max = Infinity;
+
+  for (const id of LEG_IDS) {
+    const mount = config.mounts[id];
+    const yLocal = mount.side * body.nominalStanceOutward;
+    const innerDrop = Math.sqrt(
+      Math.max(0, innerRadial * innerRadial - yLocal * yLocal)
+    );
+    const outerDrop = Math.sqrt(
+      Math.max(0, outerRadial * outerRadial - yLocal * yLocal)
+    );
+
+    const legMinZ = leg.tireRadius - mount.position.z + outerDrop;
+    const legMaxZ = leg.tireRadius - mount.position.z + innerDrop;
+
+    min = Math.max(min, legMinZ);
+    max = Math.min(max, legMaxZ);
+  }
+
+  return { min, max };
+}
+
 export function createNeutralBodyPose(config: RobotConfig): BodyPose {
   return {
     position: { x: 0, y: 0, z: config.body.nominalHeight },
@@ -115,7 +176,7 @@ export function solveRobotBodyPose(
   jointOverrides?: Partial<Record<LegId, LegJointState>>
 ): RobotPoseSolution {
   const legs = {} as Record<LegId, SolvedLegState>;
-  let allReachable = true;
+  let feasible = true;
 
   for (const id of LEG_IDS) {
     const mount = config.mounts[id];
@@ -155,7 +216,7 @@ export function solveRobotBodyPose(
     );
 
     if (!ik.reachable) {
-      allReachable = false;
+      feasible = false;
     }
 
     legs[id] = {
@@ -172,7 +233,7 @@ export function solveRobotBodyPose(
 
   return {
     bodyPose,
-    allReachable,
+    feasible,
     legs,
   };
 }

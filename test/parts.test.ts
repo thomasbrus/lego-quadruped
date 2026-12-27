@@ -1,30 +1,44 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
+import { getAxisArrowMetrics } from "@/components/parts/axis-arrows";
+import { computePreviewCameraDistance } from "@/components/parts/part-preview-scene";
 import {
   AXLE_SPAN_STUDS,
   LEGO_COLORS,
   PARTS_CATALOG,
   createAxle3LGroup,
   createAxle4LGroup,
+  createAxle8LWithStopGroup,
   createAxleGroup,
+  createAxlePinConnectorHub2AxlesGroup,
+  createAxlePinGroup,
+  createConnectorBlock3x3Group,
+  createConnectorBlockRound3x3Group,
   createFrame3x19Group,
   createFrame5x11Group,
   createFrame7x11Group,
   createGear12TGroup,
   createGear20TGroup,
   createLargeAngularMotorGroup,
+  createLiftarm1x9Group,
+  createLiftarmGroup,
+  createLiftarmThin1x5Group,
   createMediumAngularMotorGroup,
+  createPin2LFrictionGroup,
+  createPin3LCenterHoleGroup,
   createRobotInventorHubGroup,
   createSpikePrimeHubGroup,
+  createTire43x28Group,
   createTurntable60TBaseGroup,
   createTurntable60TTopGroup,
+  createWheel43x28Group,
   createWormGear6LGroup,
   createWormGearSliderGroup,
 } from "@/parts";
 
 describe("parts schematic models", () => {
-  it("lists all fifteen parts in the catalog", () => {
+  it("lists all twenty-six parts in the catalog", () => {
     expect(PARTS_CATALOG.map((p) => p.partNumber)).toEqual([
       "69779",
       "69778",
@@ -41,11 +55,24 @@ describe("parts schematic models", () => {
       "64178",
       "39794",
       "67491",
+      "3749",
+      "2780",
+      "39793",
+      "40490",
+      "6579",
+      "6580",
+      "98585",
+      "55013",
+      "87082",
+      "27940",
+      "11478",
     ]);
   });
 
   it("maps LEGO colors to Tailwind schematic equivalents", () => {
     expect(LEGO_COLORS.white.bricklinkId).toBe(1);
+    expect(LEGO_COLORS.red.bricklinkId).toBe(5);
+    expect(LEGO_COLORS.lightGray.bricklinkId).toBe(9);
     expect(LEGO_COLORS.lightBluishGray.bricklinkId).toBe(86);
     expect(LEGO_COLORS.darkBluishGray.bricklinkId).toBe(85);
   });
@@ -234,5 +261,224 @@ describe("parts schematic models", () => {
     expect(frame3x19Material.color.getHex()).toBe(
       LEGO_COLORS.darkBluishGray.fill
     );
+  });
+
+  it("models the light gray axle pin (3749) and black 2L friction pin (2780) to 2-stud lengths", () => {
+    const axlePin = createAxlePinGroup();
+    const axlePinSize = new THREE.Box3()
+      .setFromObject(axlePin)
+      .getSize(new THREE.Vector3());
+    expect(axlePinSize.x).toBeCloseTo(2.0, 2);
+    expect(axlePinSize.y).toBeCloseTo(0.74, 2);
+    expect(axlePinSize.z).toBeCloseTo(0.74, 2);
+    expect(axlePin.userData.gridOffset).toEqual({ x: 0.5, z: 0 });
+    const axlePinMesh = axlePin.children[0] as THREE.Mesh;
+    const axlePinMaterial = axlePinMesh.material as THREE.MeshStandardMaterial;
+    expect(axlePinMaterial.color.getHex()).toBe(LEGO_COLORS.lightGray.fill);
+
+    const frictionPin = createPin2LFrictionGroup();
+    const frictionPinSize = new THREE.Box3()
+      .setFromObject(frictionPin)
+      .getSize(new THREE.Vector3());
+    expect(frictionPinSize.x).toBeCloseTo(2.0, 2);
+    expect(frictionPinSize.y).toBeCloseTo(0.74, 2);
+    expect(frictionPinSize.z).toBeCloseTo(0.74, 2);
+    expect(frictionPin.userData.gridOffset).toEqual({ x: 0.5, z: 0 });
+    const frictionPinMesh = frictionPin.children[0] as THREE.Mesh;
+    const frictionPinMaterial =
+      frictionPinMesh.material as THREE.MeshStandardMaterial;
+    expect(frictionPinMaterial.color.getHex()).toBe(LEGO_COLORS.black.fill);
+  });
+
+  it("models the dark bluish gray 1 x 3 x 3 pin connector block (39793) to a 3 x 1 x 3 stud envelope", () => {
+    const block = createConnectorBlock3x3Group();
+    const size = new THREE.Box3()
+      .setFromObject(block)
+      .getSize(new THREE.Vector3());
+
+    expect(size.x).toBeCloseTo(3.0, 2);
+    expect(size.y).toBeCloseTo(1.0, 2);
+    expect(size.z).toBeCloseTo(3.0, 2);
+    expect(block.children).toHaveLength(5);
+
+    const mesh = block.children[0] as THREE.Mesh;
+    const material = mesh.material as THREE.MeshStandardMaterial;
+    expect(material.color.getHex()).toBe(LEGO_COLORS.darkBluishGray.fill);
+  });
+
+  it("models the dark bluish gray 1 x 9 thick liftarm (40490) and supports arbitrary lengths via the base liftarm builder", () => {
+    const liftarm1x9 = createLiftarm1x9Group();
+    const size = new THREE.Box3()
+      .setFromObject(liftarm1x9)
+      .getSize(new THREE.Vector3());
+
+    expect(size.x).toBeCloseTo(9.0, 2);
+    expect(size.y).toBeCloseTo(1.0, 2);
+    expect(size.z).toBeCloseTo(1.0, 2);
+    expect(liftarm1x9.userData.gridOffset).toEqual({ x: 0, z: 0 });
+
+    const mesh = liftarm1x9.children[0] as THREE.Mesh;
+    const material = mesh.material as THREE.MeshStandardMaterial;
+    expect(material.color.getHex()).toBe(LEGO_COLORS.darkBluishGray.fill);
+
+    const liftarm1x6 = createLiftarmGroup({ length: 6 });
+    const size6 = new THREE.Box3()
+      .setFromObject(liftarm1x6)
+      .getSize(new THREE.Vector3());
+    expect(size6.x).toBeCloseTo(6.0, 2);
+    expect(liftarm1x6.userData.gridOffset).toEqual({ x: 0.5, z: 0 });
+  });
+
+  it("models the black 43.2 x 28 balloon tire (6579) and matching yellow wheel rim (6580)", () => {
+    const tire = createTire43x28Group();
+    const tireSize = new THREE.Box3()
+      .setFromObject(tire)
+      .getSize(new THREE.Vector3());
+
+    expect(tireSize.x).toBeCloseTo(5.4, 2);
+    expect(tireSize.y).toBeCloseTo(5.4, 2);
+    expect(tireSize.z).toBeCloseTo(3.5, 2);
+
+    const tireMat = (tire.children[0] as THREE.Mesh)
+      .material as THREE.MeshStandardMaterial;
+    expect(tireMat.color.getHex()).toBe(LEGO_COLORS.black.fill);
+
+    const wheel = createWheel43x28Group();
+    const wheelSize = new THREE.Box3()
+      .setFromObject(wheel)
+      .getSize(new THREE.Vector3());
+
+    expect(wheelSize.x).toBeCloseTo(3.8, 2);
+    expect(wheelSize.y).toBeCloseTo(3.8, 2);
+    expect(wheelSize.z).toBeCloseTo(3.5, 2);
+    expect(wheelSize.x).toBeLessThan(tireSize.x);
+
+    const wheelMat = (wheel.children[0] as THREE.Mesh)
+      .material as THREE.MeshStandardMaterial;
+    expect(wheelMat.color.getHex()).toBe(LEGO_COLORS.yellow.fill);
+  });
+
+  it("models the black 3 x 3 round pin/axle connector block (98585) to a 3 x 1 x 3 stud envelope", () => {
+    const block = createConnectorBlockRound3x3Group();
+    const size = new THREE.Box3()
+      .setFromObject(block)
+      .getSize(new THREE.Vector3());
+
+    expect(size.x).toBeCloseTo(3.0, 2);
+    expect(size.y).toBeCloseTo(1.0, 2);
+    expect(size.z).toBeCloseTo(3.0, 2);
+
+    const mesh = block.children[0] as THREE.Mesh;
+    const material = mesh.material as THREE.MeshStandardMaterial;
+    expect(material.color.getHex()).toBe(LEGO_COLORS.black.fill);
+  });
+
+  it("models the dark bluish gray 8L axle with stop (55013) to an 8-stud length with a stop cap at -X", () => {
+    const axle = createAxle8LWithStopGroup();
+    const box = new THREE.Box3().setFromObject(axle);
+    const size = box.getSize(new THREE.Vector3());
+
+    expect(size.x).toBeCloseTo(8.0, 2);
+    expect(size.y).toBeCloseTo(0.72, 2);
+    expect(size.z).toBeCloseTo(0.72, 2);
+    expect(box.min.x).toBeCloseTo(-4.0, 2);
+    expect(box.max.x).toBeCloseTo(4.0, 2);
+    expect(axle.userData.gridOffset).toEqual({ x: 0.5, z: 0 });
+
+    const material = (axle.children[0] as THREE.Mesh)
+      .material as THREE.MeshStandardMaterial;
+    expect(material.color.getHex()).toBe(LEGO_COLORS.darkBluishGray.fill);
+  });
+
+  it("models the red 3L friction pin with center pin hole (87082) to a 3 x 1 x 1 stud envelope", () => {
+    const pin = createPin3LCenterHoleGroup();
+    const size = new THREE.Box3()
+      .setFromObject(pin)
+      .getSize(new THREE.Vector3());
+
+    expect(size.x).toBeCloseTo(3.0, 2);
+    expect(size.y).toBeCloseTo(1.0, 2);
+    expect(size.z).toBeCloseTo(1.0, 2);
+    expect(pin.userData.gridOffset).toEqual({ x: 0, z: 0 });
+
+    const material = (pin.children[0] as THREE.Mesh)
+      .material as THREE.MeshStandardMaterial;
+    expect(material.color.getHex()).toBe(LEGO_COLORS.red.fill);
+  });
+
+  it("models the dark bluish gray 2-axle pin connector hub (27940) to a 3 x 1 x 1 stud envelope", () => {
+    const hub = createAxlePinConnectorHub2AxlesGroup();
+    const size = new THREE.Box3()
+      .setFromObject(hub)
+      .getSize(new THREE.Vector3());
+
+    expect(size.x).toBeCloseTo(3.0, 2);
+    expect(size.y).toBeCloseTo(1.0, 2);
+    expect(size.z).toBeCloseTo(1.0, 2);
+    expect(hub.userData.gridOffset).toEqual({ x: 0, z: 0 });
+
+    const material = (hub.children[0] as THREE.Mesh)
+      .material as THREE.MeshStandardMaterial;
+    expect(material.color.getHex()).toBe(LEGO_COLORS.darkBluishGray.fill);
+  });
+
+  it("models the black thin 1 x 5 liftarm with end axle holes (11478) to a 5 x 0.5 x 1 stud envelope", () => {
+    const liftarm = createLiftarmThin1x5Group();
+    const size = new THREE.Box3()
+      .setFromObject(liftarm)
+      .getSize(new THREE.Vector3());
+
+    expect(size.x).toBeCloseTo(5.0, 2);
+    expect(size.y).toBeCloseTo(0.5, 2);
+    expect(size.z).toBeCloseTo(1.0, 2);
+    expect(liftarm.userData.gridOffset).toEqual({ x: 0, z: 0 });
+
+    const material = (liftarm.children[0] as THREE.Mesh)
+      .material as THREE.MeshStandardMaterial;
+    expect(material.color.getHex()).toBe(LEGO_COLORS.black.fill);
+  });
+
+  it("frames every catalog part so its X, Y, and Z axis labels fit inside the default preview viewport", () => {
+    const fov = 38;
+    const cameraDirection = new THREE.Vector3(0.78, 0.52, 0.82).normalize();
+    const camera = new THREE.PerspectiveCamera(fov, 350 / 256, 0.1, 200);
+
+    for (const part of PARTS_CATALOG) {
+      const group = part.buildMesh();
+      const box = new THREE.Box3().setFromObject(group);
+      const size = box.getSize(new THREE.Vector3());
+      const sphere = box.getBoundingSphere(new THREE.Sphere());
+      const radius = Math.max(sphere.radius, 1);
+      const distance = computePreviewCameraDistance(size, radius, fov);
+
+      camera.position
+        .copy(sphere.center)
+        .addScaledVector(cameraDirection, distance);
+      camera.lookAt(sphere.center);
+      camera.updateMatrixWorld();
+      camera.updateProjectionMatrix();
+
+      const { overhang, labelOffset, labelScale } = getAxisArrowMetrics(radius);
+      const extra = overhang + labelOffset + labelScale / 2;
+
+      const xTip = sphere.center
+        .clone()
+        .add(new THREE.Vector3(size.x / 2 + extra, 0, 0))
+        .project(camera);
+      const yTip = sphere.center
+        .clone()
+        .add(new THREE.Vector3(0, size.y / 2 + extra, 0))
+        .project(camera);
+      const zTip = sphere.center
+        .clone()
+        .add(new THREE.Vector3(0, 0, size.z / 2 + extra))
+        .project(camera);
+
+      expect(Math.abs(xTip.x), `${part.id} X label x`).toBeLessThanOrEqual(0.9);
+      expect(Math.abs(yTip.y), `${part.id} Y label y`).toBeLessThanOrEqual(
+        0.86
+      );
+      expect(Math.abs(zTip.x), `${part.id} Z label x`).toBeLessThanOrEqual(0.9);
+    }
   });
 });

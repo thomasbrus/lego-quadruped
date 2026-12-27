@@ -15,8 +15,6 @@ export interface ChassisSubmodelPlacement {
   position: Vec3Tuple;
   /** Optional Euler rotation in degrees [rx, ry, rz] (XYZ order). */
   rotationDeg?: Vec3Tuple;
-  /** Whether to show the translucent submodel frame in the robot assembly view. */
-  showFrame?: boolean;
 }
 
 /**
@@ -26,22 +24,33 @@ export interface ChassisSubmodelPlacement {
 export interface ParallelLegAssemblySpec {
   /** Submodel ID for the hip frame (rotates around the hip roll axis). */
   hipSubmodelId: string;
-  /** Anchor names on `hipSubmodelId` defining the turntable roll endpoints and center pivot. */
+  /** Anchor names on `hipSubmodelId` defining the turntable roll endpoints, center pivot, and worm centers. */
   hipAnchors: {
     turntableRear: string;
     turntableFront: string;
     centerPivot: string;
+    rearWormCenter: string;
+    frontWormCenter: string;
   };
   /** Submodel ID for each moving worm-gear slider carriage. */
   sliderSubmodelId: string;
   /** Optional local rotation (degrees) applied to the rear/front slider submodel on the hip rail. */
   rearSliderRotationDeg?: Vec3Tuple;
   frontSliderRotationDeg?: Vec3Tuple;
-  /** Optional submodel IDs for future parallel-leg rigid bodies (falls back to schematic when omitted). */
+  /** Optional submodel ID for the center pivoting slider guide mounted in the hip. */
+  sliderGuideSubmodelId?: string;
+  /** Optional local rotation (degrees) applied to the slider guide submodel around its pivot. */
+  sliderGuideRotationDeg?: Vec3Tuple;
+  /** Anchor name on `sliderGuideSubmodelId` that aligns with the hip center pivot. */
+  sliderGuidePivotAnchor?: string;
+  /** Optional submodel IDs for the parallel-leg rigid bodies (falls back to schematic when omitted). */
   rearLinkSubmodelId?: string;
   frontLinkSubmodelId?: string;
-  couplerSubmodelId?: string;
-  slidingBeamSubmodelId?: string;
+  footSubmodelId?: string;
+  /** Optional local rotation (degrees) applied to the foot submodel around its coupler anchor. */
+  footRotationDeg?: Vec3Tuple;
+  /** Anchor name on `footSubmodelId` that aligns with the bottom coupler center. */
+  footCouplerAnchor?: string;
   /** Vertical offset of the slider rail from the turntable roll axis (studs). */
   railVerticalOffset: number;
   /** Lateral offset of the planar mechanism from the turntable roll axis (studs). */
@@ -58,12 +67,10 @@ export interface ParallelLegAssemblySpec {
   tireWidth: number;
   /** Radius of the hip roll turntables (studs). */
   turntableRadius: number;
-  /** Minimum / maximum rear slider position along the rail (studs, negative side). */
-  rearSliderRange: readonly [min: number, max: number];
-  /** Minimum / maximum front slider position along the rail (studs, positive side). */
-  frontSliderRange: readonly [min: number, max: number];
-  /** Minimum allowed distance between the two sliders so they clear the center pivot (studs). */
-  minSliderSeparation: number;
+  /** Length of each worm screw along the rail (studs). */
+  wormLength: number;
+  /** Width of each worm slider carriage along the worm screw axis (studs). */
+  sliderThickness: number;
   /** Minimum / maximum hip roll angle (degrees). */
   hipRollRangeDeg: readonly [min: number, max: number];
 }
@@ -86,8 +93,8 @@ export interface LegAssemblyMount {
 }
 
 export interface StanceConfig {
-  /** Default standing height of body center above ground z = 0 (studs). */
-  nominalHeight: number;
+  /** Optional standing height override (studs). Defaults to the midpoint of the reachable standing height range. */
+  nominalHeight?: number;
   /** Default lateral foot stance offset relative to each hip mount (studs, outward from body). */
   nominalStanceOutward: number;
   /** Default fore-aft foot stance offset relative to each hip mount (studs). */

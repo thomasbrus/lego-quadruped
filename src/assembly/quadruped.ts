@@ -1,3 +1,5 @@
+import { WORM_LENGTH_STUDS, WORM_SLIDER_THICKNESS_STUDS } from "@/parts";
+
 import type { RobotAssembly } from "./types";
 
 /**
@@ -5,12 +7,12 @@ import type { RobotAssembly } from "./types";
  * coordinates (studs: +X forward, +Y up, -Z left, +Z right).
  *
  * Chassis placement:
- * - `large-motors-middle` sits at the center (X in [-4.5, 4.5], Z in [-12.5, 12.5]),
- *   with 4 motor outputs at X = ±4, Z = ±10 driving the inner worm screws of all 4 legs.
+ * - `large-motors-middle` sits at the center (X in [-4.5, 4.5], Z in [-13.5, 13.5]),
+ *   with 4 motor outputs at X = ±4, Z = ±11 driving the inner worm screws of all 4 legs.
  * - `large-motors-front` and `large-motors-rear` sit at X = ±26 (inward faces at X = ±23.5),
- *   with outputs at X = ±24, Z = ±10 driving the outer worm screws.
+ *   with outputs at X = ±24, Z = ±11 driving the outer worm screws.
  * - The 4 `hip` submodels (19 studs long) span the 19-stud bays between X = ±4.5 and X = ±23.5,
- *   centered at X = ±14, Z = ±10.
+ *   centered at X = ±14, Z = ±11.
  * - `front-hub` and `rear-hub` sit in the 13-stud center bays between the left and right hips.
  * - Four `medium-motor` submodels sit above the chassis to drive the 60T hip turntables.
  */
@@ -48,28 +50,28 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
       rotationDeg: [0, 90, 0],
     },
     {
-      id: "medium-motor-fl",
+      id: "medium-motor-1",
       submodelId: "medium-motor",
-      position: [20, 6, -7],
-      rotationDeg: [0, 0, 0],
+      position: [21, 0, 0],
+      rotationDeg: [0, 90, 0],
     },
     {
-      id: "medium-motor-fr",
+      id: "medium-motor-2",
       submodelId: "medium-motor",
-      position: [14, 6, 7],
-      rotationDeg: [0, 180, 0],
+      position: [7, 0, 0],
+      rotationDeg: [0, -90, 0],
     },
     {
-      id: "medium-motor-rl",
+      id: "medium-motor-3",
       submodelId: "medium-motor",
-      position: [-14, 6, -7],
-      rotationDeg: [0, 0, 0],
+      position: [-7, 0, 0],
+      rotationDeg: [0, 90, 0],
     },
     {
-      id: "medium-motor-rr",
+      id: "medium-motor-4",
       submodelId: "medium-motor",
-      position: [-14, 6, 7],
-      rotationDeg: [0, 180, 0],
+      position: [-21, 0, 0],
+      rotationDeg: [0, -90, 0],
     },
   ],
   leg: {
@@ -78,27 +80,36 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
       turntableRear: "turntableRear",
       turntableFront: "turntableFront",
       centerPivot: "centerPivot",
+      rearWormCenter: "rearWormCenter",
+      frontWormCenter: "frontWormCenter",
     },
     sliderSubmodelId: "worm-slider",
     rearSliderRotationDeg: [0, 180, 0],
     frontSliderRotationDeg: [0, 0, 0],
-    railVerticalOffset: 0,
+    sliderGuideSubmodelId: "slider-guide",
+    sliderGuideRotationDeg: [0, 90, 0],
+    sliderGuidePivotAnchor: "topPivot",
+    rearLinkSubmodelId: "leg",
+    frontLinkSubmodelId: "leg",
+    footSubmodelId: "foot",
+    footRotationDeg: [0, 90, 0],
+    footCouplerAnchor: "topCenter",
+    railVerticalOffset: -1,
     railLateralOffset: 0,
-    linkLength: 11,
+    linkLength: 8,
     couplerWidth: 2,
-    tireOffset: 2.5,
-    tireRadius: 2.25,
-    tireWidth: 1.75,
+    tireOffset: 3.25,
+    tireRadius: 1.75,
+    tireWidth: 3.5,
     turntableRadius: 3.75,
-    rearSliderRange: [-8.5, -1.25],
-    frontSliderRange: [1.25, 8.5],
-    minSliderSeparation: 2.5,
+    wormLength: WORM_LENGTH_STUDS,
+    sliderThickness: WORM_SLIDER_THICKNESS_STUDS,
     hipRollRangeDeg: [-35, 35],
   },
   mounts: {
     FL: {
       id: "FL",
-      position: [14, 0, -10],
+      position: [14, 0, -11],
       side: 1,
       invertHip: false,
       invertRearSlider: false,
@@ -106,7 +117,7 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
     },
     FR: {
       id: "FR",
-      position: [14, 0, 10],
+      position: [14, 0, 11],
       side: -1,
       invertHip: true,
       invertRearSlider: false,
@@ -114,7 +125,7 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
     },
     RL: {
       id: "RL",
-      position: [-14, 0, -10],
+      position: [-14, 0, -11],
       side: 1,
       invertHip: false,
       invertRearSlider: false,
@@ -122,7 +133,7 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
     },
     RR: {
       id: "RR",
-      position: [-14, 0, 10],
+      position: [-14, 0, 11],
       side: -1,
       invertHip: true,
       invertRearSlider: false,
@@ -130,7 +141,6 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
     },
   },
   stance: {
-    nominalHeight: 14.5,
     nominalStanceOutward: 0,
     nominalStanceForeAft: 0,
   },

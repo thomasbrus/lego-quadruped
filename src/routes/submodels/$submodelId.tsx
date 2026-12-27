@@ -1,11 +1,11 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowLeftIcon, Axis3dIcon, BoxIcon } from "lucide-react";
+import { ArrowLeftIcon, Axis3dIcon } from "lucide-react";
 
 import { AppHeader } from "@/components/layout/app-header";
 import { PartPreviewCanvas } from "@/components/parts/part-preview-canvas";
 import {
-  validateSubmodelDisplaySearch,
-  type SubmodelDisplaySearch,
+  validatePreviewDisplaySearch,
+  type PreviewDisplaySearch,
 } from "@/components/parts/preview-search";
 import { SubmodelSpecs } from "@/components/submodels/submodel-specs";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,7 +14,7 @@ import { m } from "@/paraglide/messages";
 import { getSubmodelById } from "@/submodels";
 
 export const Route = createFileRoute("/submodels/$submodelId")({
-  validateSearch: validateSubmodelDisplaySearch,
+  validateSearch: validatePreviewDisplaySearch,
   component: SubmodelDetailPage,
 });
 
@@ -25,9 +25,8 @@ function SubmodelDetailPage() {
   const submodel = getSubmodelById(submodelId);
 
   const showAxes = search.axes ?? true;
-  const showFrame = search.frame ?? true;
 
-  const updateSearch = (patch: Partial<SubmodelDisplaySearch>) => {
+  const updateSearch = (patch: Partial<PreviewDisplaySearch>) => {
     void navigate({
       search: (prev) => ({ ...prev, ...patch }),
       replace: true,
@@ -82,17 +81,6 @@ function SubmodelDetailPage() {
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
-              variant={showFrame ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={showFrame}
-              onClick={() =>
-                updateSearch({ frame: showFrame ? false : undefined })
-              }
-            >
-              <BoxIcon className="size-3.5" />
-              {m.submodels_toggle_frame()}
-            </Button>
-            <Button
               variant={showAxes ? "secondary" : "outline"}
               size="sm"
               aria-pressed={showAxes}
@@ -112,10 +100,10 @@ function SubmodelDetailPage() {
             partName={name}
             buildMesh={submodel.buildMesh}
             showAxes={showAxes}
-            showFrame={showFrame}
             gridMode="stud-edges"
             showViewControls
             enableZoom
+            enablePan
             className="h-[60vh] max-h-[760px] min-h-96"
           />
 

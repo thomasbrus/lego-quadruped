@@ -50,9 +50,25 @@ function createAxisLabelSprite(
   return sprite;
 }
 
+export interface AxisArrowMetrics {
+  overhang: number;
+  unit: number;
+  labelScale: number;
+  labelOffset: number;
+}
+
+export function getAxisArrowMetrics(boundingRadius: number): AxisArrowMetrics {
+  const overhang = Math.max(0.25, Math.min(5.0, boundingRadius * 0.25));
+  const unit = Math.max(0.011, Math.min(0.18, boundingRadius * 0.011));
+  const labelScale = Math.max(0.1, Math.min(3.2, boundingRadius * 0.1));
+  const labelOffset = labelScale * 0.65;
+  return { overhang, unit, labelScale, labelOffset };
+}
+
 /**
- * Builds X (red), Y (green), and Z (blue) 3D arrows with floating tip labels,
- * sized proportionally to the target object's bounding dimensions.
+ * Builds Z-up X (red, forward), Y (green, left), and Z (blue, up) 3D arrows
+ * with floating tip labels, sized proportionally to the target object's
+ * Three.js bounding dimensions.
  */
 export function createAxisArrowsGroup(
   size: THREE.Vector3,
@@ -61,13 +77,11 @@ export function createAxisArrowsGroup(
   const group = new THREE.Group();
   group.name = "axis-arrows";
 
-  const overhang = Math.max(0.8, Math.min(3.0, boundingRadius * 0.34));
-  const unit = Math.max(0.035, Math.min(0.08, boundingRadius * 0.011));
+  const { overhang, unit, labelScale, labelOffset } =
+    getAxisArrowMetrics(boundingRadius);
   const shaftRadius = unit;
   const headRadius = unit * 2.8;
   const headLength = unit * 6.5;
-  const labelScale = Math.max(0.35, Math.min(0.95, boundingRadius * 0.11));
-  const labelOffset = labelScale * 0.65;
 
   const axes: AxisConfig[] = [
     {
@@ -81,18 +95,18 @@ export function createAxisArrowsGroup(
     {
       name: "axis-y",
       label: "Y",
-      direction: new THREE.Vector3(0, 1, 0),
+      direction: new THREE.Vector3(0, 0, -1),
       color: 0x4ade80,
       cssColor: "#4ade80",
-      halfExtent: size.y / 2,
+      halfExtent: size.z / 2,
     },
     {
       name: "axis-z",
       label: "Z",
-      direction: new THREE.Vector3(0, 0, 1),
+      direction: new THREE.Vector3(0, 1, 0),
       color: 0x60a5fa,
       cssColor: "#60a5fa",
-      halfExtent: size.z / 2,
+      halfExtent: size.y / 2,
     },
   ];
 

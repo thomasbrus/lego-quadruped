@@ -1,7 +1,8 @@
-import { CompassIcon, RotateCcwIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Axis3dIcon, MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import {
   Tooltip,
@@ -15,30 +16,89 @@ import {
   writeHmrCameraState,
 } from "@/lib/hmr-camera-state";
 import { m } from "@/paraglide/messages";
-import type { LegId, RobotConfig, RobotPoseSolution } from "@/robot";
+import type { RobotConfig, RobotPoseSolution } from "@/robot";
 
+import { CameraProjectionControl } from "./camera-projection-control";
+import {
+  CameraViewPopover,
+  type DirectionalCameraView,
+} from "./camera-view-popover";
 import {
   RobotScene,
   parseRobotCameraState,
-  type CameraPreset,
+  type RobotProjectionMode,
 } from "./robot-scene";
 
 const ROBOT_CAMERA_STORAGE_KEY = "robot-viewport";
 
+interface ViewportActionButtonProps {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}
+
+function ViewportActionButton({
+  label,
+  onClick,
+  children,
+}: ViewportActionButtonProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            aria-label={label}
+            onClick={onClick}
+          />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="end">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 interface RobotViewportProps {
   config: RobotConfig;
   solution: RobotPoseSolution;
-  selectedLeg: LegId | null;
+  showAxes: boolean;
+  onToggleAxes: () => void;
+  endControls?: ReactNode;
 }
 
 export function RobotViewport({
   config,
   solution,
-  selectedLeg,
+  showAxes,
+  onToggleAxes,
+  endControls,
 }: RobotViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<RobotScene | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
+  const [projectionMode, setProjectionMode] =
+    useState<RobotProjectionMode>("perspective");
+
+  const handleSelectView = (view: DirectionalCameraView) => {
+    sceneRef.current?.setCameraView(view);
+    setProjectionMode("orthographic");
+  };
+
+  const handleChangeProjection = (next: RobotProjectionMode) => {
+    sceneRef.current?.setProjectionMode(next);
+    setProjectionMode(next);
+  };
+
+  const handleResetCamera = () => {
+    sceneRef.current?.resetCamera();
+    setProjectionMode("perspective");
+    clearHmrCameraState(ROBOT_CAMERA_STORAGE_KEY);
+  };
 
   useEffect(() => {
     const el = containerRef.current;
@@ -51,12 +111,14 @@ export function RobotViewport({
 
     try {
       const scene = new RobotScene(el, config, {
+        showAxes,
         initialCameraState: savedCameraState ?? undefined,
         onCameraChange: (state) =>
           writeHmrCameraState(ROBOT_CAMERA_STORAGE_KEY, state),
       });
       sceneRef.current = scene;
-      scene.update(solution, selectedLeg);
+      setProjectionMode(savedCameraState?.projectionMode ?? "perspective");
+      scene.update(solution);
 
       const persistCurrentState = () => {
         if (scene.hasCustomCameraState()) {
@@ -75,19 +137,16 @@ export function RobotViewport({
       setWebglUnavailable(true);
       return undefined;
     }
-    // Mount scene once per config; solution updates run imperatively below.
+    // Mount scene once per config; solution and display updates run imperatively below.
   }, [config]);
 
   useEffect(() => {
-    sceneRef.current?.update(solution, selectedLeg);
-  }, [solution, selectedLeg]);
+    sceneRef.current?.update(solution);
+  }, [solution]);
 
-  const setPreset = (preset: CameraPreset) => {
-    sceneRef.current?.setCameraPreset(preset);
-    if (preset === "iso") {
-      clearHmrCameraState(ROBOT_CAMERA_STORAGE_KEY);
-    }
-  };
+  useEffect(() => {
+    sceneRef.current?.setAxesVisible(showAxes);
+  }, [showAxes]);
 
   return (
     <div className="relative flex h-full min-h-0 w-full flex-1 overflow-hidden bg-[#141518]">
@@ -103,43 +162,53 @@ export function RobotViewport({
         </div>
       )}
 
-      <div className="absolute top-3 left-3 flex items-center gap-1 rounded-lg border border-border bg-card/90 p-1">
-        <Button variant="ghost" size="sm" onClick={() => setPreset("iso")}>
-          {m.viewport_camera_iso()}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => setPreset("front")}>
-          {m.viewport_camera_front()}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => setPreset("side")}>
-          {m.viewport_camera_side()}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={() => setPreset("top")}>
-          {m.viewport_camera_top()}
-        </Button>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={m.viewport_camera_reset()}
-                onClick={() => setPreset("iso")}
-              />
-            }
+      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap items-start justify-between gap-2">
+        <div className="pointer-events-auto flex items-center gap-1 rounded-lg border border-border bg-card/90 p-1">
+          <CameraViewPopover onSelectView={handleSelectView} />
+          <Separator
+            orientation="vertical"
+            className="mx-0.5 h-4 data-vertical:self-center"
+          />
+          <CameraProjectionControl
+            value={projectionMode}
+            onChange={handleChangeProjection}
+          />
+          <Separator
+            orientation="vertical"
+            className="mx-0.5 h-4 data-vertical:self-center"
+          />
+          <Button
+            variant={showAxes ? "secondary" : "ghost"}
+            size="sm"
+            aria-pressed={showAxes}
+            onClick={onToggleAxes}
+          >
+            <Axis3dIcon className="size-3.5" />
+            {m.parts_toggle_axes()}
+          </Button>
+        </div>
+
+        <div className="pointer-events-auto ml-auto flex items-center gap-1">
+          <ViewportActionButton
+            label={m.viewport_camera_zoom_out()}
+            onClick={() => sceneRef.current?.zoomOut()}
+          >
+            <MinusIcon className="size-3.5" />
+          </ViewportActionButton>
+          <ViewportActionButton
+            label={m.viewport_camera_zoom_in()}
+            onClick={() => sceneRef.current?.zoomIn()}
+          >
+            <PlusIcon className="size-3.5" />
+          </ViewportActionButton>
+          <ViewportActionButton
+            label={m.viewport_camera_reset()}
+            onClick={handleResetCamera}
           >
             <RotateCcwIcon className="size-3.5" />
-          </TooltipTrigger>
-          <TooltipContent side="bottom" align="end">
-            {m.viewport_camera_reset()}
-          </TooltipContent>
-        </Tooltip>
-      </div>
-
-      <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-lg border border-border bg-card/90 px-2.5 py-1.5">
-        <CompassIcon className="size-3.5 text-primary" />
-        <Text variant="caption" tone="default">
-          {m.viewport_hint()}
-        </Text>
+          </ViewportActionButton>
+          {endControls}
+        </div>
       </div>
     </div>
   );

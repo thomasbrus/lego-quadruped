@@ -5,9 +5,16 @@ import {
   QUADRUPED_ASSEMBLY,
   buildAssemblySubmodelInstance,
   buildChassisAssemblyGroup,
+  getSubmodelAnchor,
   type RobotAssembly,
 } from "@/assembly";
-import { isVec3Tuple, type Vec3Tuple } from "@/lib/hmr-camera-state";
+import { createAxisArrowsGroup } from "@/components/parts/axis-arrows";
+import {
+  parsePreviewCameraState,
+  type PreviewCameraState,
+  type PreviewCameraView,
+  type PreviewProjectionMode,
+} from "@/components/parts/part-preview-scene";
 import {
   LEG_IDS,
   eulerDegToMat3,
@@ -18,32 +25,21 @@ import {
   type SolvedLegState,
   type Vec3,
 } from "@/robot";
+import { getSubmodelById } from "@/submodels";
 
-export type CameraPreset = "iso" | "front" | "side" | "top";
+import { SpacePanController } from "./space-pan-controller";
 
-export interface RobotCameraState {
-  position: Vec3Tuple;
-  target: Vec3Tuple;
-}
+export type RobotCameraView = PreviewCameraView;
+export type RobotProjectionMode = PreviewProjectionMode;
+export type RobotCameraState = PreviewCameraState;
+
+export const parseRobotCameraState = parsePreviewCameraState;
 
 export interface RobotSceneOptions {
   assembly?: RobotAssembly;
+  showAxes?: boolean;
   initialCameraState?: RobotCameraState;
   onCameraChange?: (state: RobotCameraState) => void;
-}
-
-export function parseRobotCameraState(value: unknown): RobotCameraState | null {
-  if (!value || typeof value !== "object") return null;
-
-  const candidate = value as Record<string, unknown>;
-  if (!isVec3Tuple(candidate.position) || !isVec3Tuple(candidate.target)) {
-    return null;
-  }
-
-  return {
-    position: candidate.position,
-    target: candidate.target,
-  };
 }
 
 const UP_Y = new THREE.Vector3(0, 1, 0);
@@ -101,32 +97,53 @@ interface LegVisuals {
   hipRollGroup: THREE.Group;
   rearSliderGroup: THREE.Group;
   frontSliderGroup: THREE.Group;
-  /** World-space parallel linkage meshes (pending LEGO leg submodels). */
+  sliderGuideGroup?: THREE.Group;
+  rearLinkGroup?: THREE.Group;
+  frontLinkGroup?: THREE.Group;
+  footGroup?: THREE.Group;
+  /** World-space contact marker, target ghost, and optional schematic fallbacks. */
   linkageGroup: THREE.Group;
-  centerPivot: THREE.Mesh;
-  rearLink: THREE.Mesh;
-  frontLink: THREE.Mesh;
-  coupler: THREE.Mesh;
-  slidingBeam: THREE.Mesh;
-  pinRear: THREE.Mesh;
-  pinFront: THREE.Mesh;
-  pinCouplerRear: THREE.Mesh;
-  pinCouplerFront: THREE.Mesh;
-  tire: THREE.Mesh;
+  centerPivot?: THREE.Mesh;
+  rearLink?: THREE.Mesh;
+  frontLink?: THREE.Mesh;
+  coupler?: THREE.Mesh;
+  slidingBeam?: THREE.Mesh;
+  pinRear?: THREE.Mesh;
+  pinFront?: THREE.Mesh;
+  pinCouplerRear?: THREE.Mesh;
+  pinCouplerFront?: THREE.Mesh;
+  tire?: THREE.Mesh;
   contactRing: THREE.Mesh;
   targetGhost: THREE.Mesh;
-  linkMaterial: THREE.MeshStandardMaterial;
-  couplerMaterial: THREE.MeshStandardMaterial;
+  linkMaterial?: THREE.MeshStandardMaterial;
+  couplerMaterial?: THREE.MeshStandardMaterial;
 }
 
 export class RobotScene {
+  private static readonly PERSPECTIVE_FOV = 42;
+  private static readonly ZOOM_FACTOR = 1.25;
   private readonly container: HTMLElement;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
-  private readonly camera: THREE.PerspectiveCamera;
+  private readonly perspectiveCamera: THREE.PerspectiveCamera;
+  private readonly orthoCamera: THREE.OrthographicCamera;
+  private activeCamera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
+  private projectionMode: RobotProjectionMode = "perspective";
+  private currentView: RobotCameraView = "iso";
   private readonly controls: OrbitControls;
+  private readonly spacePanController: SpacePanController;
+  private readonly defaultTarget = new THREE.Vector3(0, 11, 0);
+  private readonly defaultCameraPos = new THREE.Vector3(68, 42, -66);
+  private readonly defaultDistance: number;
+  private readonly orthoHalfHeight: number;
+  private readonly minDistance = 16;
+  private readonly maxDistance = 180;
+  private readonly minZoom = 0.4;
+  private readonly maxZoom = 4;
   private readonly assembly: RobotAssembly;
+  private readonly centerPivotVerticalOffset: number;
   private readonly bodyGroup: THREE.Group;
+  private readonly axesGroup: THREE.Group;
   private readonly legVisuals: Record<LegId, LegVisuals>;
   private readonly supportPolyLine: THREE.LineLoop;
   private readonly resizeObserver: ResizeObserver;
@@ -142,6 +159,7 @@ export class RobotScene {
   ) {
     this.container = container;
     this.assembly = options.assembly ?? QUADRUPED_ASSEMBLY;
+    this.centerPivotVerticalOffset = config.leg.centerPivotVerticalOffset;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x141518);
@@ -149,34 +167,53 @@ export class RobotScene {
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
 
-    this.camera = new THREE.PerspectiveCamera(42, width / height, 0.5, 500);
-    this.camera.position.set(68, 42, 66);
+    this.defaultDistance = this.defaultCameraPos.distanceTo(this.defaultTarget);
+    this.orthoHalfHeight =
+      this.defaultDistance *
+      Math.tan(THREE.MathUtils.degToRad(RobotScene.PERSPECTIVE_FOV / 2));
+
+    this.perspectiveCamera = new THREE.PerspectiveCamera(
+      RobotScene.PERSPECTIVE_FOV,
+      width / height,
+      0.5,
+      500
+    );
+    this.orthoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, -500, 500);
+    this.activeCamera = this.perspectiveCamera;
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
       powerPreference: "high-performance",
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(width, height);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.1;
     container.appendChild(this.renderer.domElement);
 
-    this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+    this.controls = new OrbitControls(
+      this.activeCamera,
+      this.renderer.domElement
+    );
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.target.set(0, 11, 0);
-    this.controls.minDistance = 16;
-    this.controls.maxDistance = 180;
-    this.controls.maxPolarAngle = Math.PI * 0.495;
+    this.controls.minDistance = this.minDistance;
+    this.controls.maxDistance = this.maxDistance;
+    this.controls.minZoom = this.minZoom;
+    this.controls.maxZoom = this.maxZoom;
     this.onCameraChange = options.onCameraChange;
     this.controls.addEventListener("start", this.handleControlsStart);
     this.controls.addEventListener("end", this.handleControlsEnd);
+    this.spacePanController = new SpacePanController(
+      this.controls,
+      this.renderer.domElement
+    );
+
+    this.syncViewportSize();
     if (options.initialCameraState) {
       this.applyCameraState(options.initialCameraState);
       this.cameraCustomized = true;
     } else {
-      this.controls.update();
+      this.resetCamera();
     }
 
     this.addLights();
@@ -187,6 +224,21 @@ export class RobotScene {
     this.bodyGroup.name = "robot-body";
     this.bodyGroup.add(buildChassisAssemblyGroup(this.assembly));
     this.scene.add(this.bodyGroup);
+
+    // 3D X/Y/Z axis arrows with floating labels matching the part/submodel views
+    const bodySize = new THREE.Box3()
+      .setFromObject(this.bodyGroup)
+      .getSize(new THREE.Vector3());
+    const axesSize = new THREE.Vector3(
+      bodySize.x,
+      config.body.nominalHeight + bodySize.y / 2,
+      bodySize.z
+    );
+    const axesRadius = Math.max(axesSize.length() / 2, 1);
+    this.axesGroup = createAxisArrowsGroup(axesSize, axesRadius);
+    this.axesGroup.position.set(0, axesSize.y / 2, 0);
+    this.axesGroup.visible = options.showAxes ?? true;
+    this.scene.add(this.axesGroup);
 
     // Support polygon on the ground
     const polyGeom = new THREE.BufferGeometry();
@@ -256,21 +308,6 @@ export class RobotScene {
     const majorGrid = new THREE.GridHelper(100, 20, 0x3d4352, 0x323745);
     majorGrid.position.y = 0.01;
     this.scene.add(majorGrid);
-
-    // Small world origin axes triad (X = red forward, Y_robot = green left, Z_robot = blue up)
-    const axisLen = 4;
-    const makeAxis = (to: THREE.Vector3, color: number) => {
-      const geom = new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(0, 0.05, 0),
-        to.clone().add(new THREE.Vector3(0, 0.05, 0)),
-      ]);
-      this.scene.add(
-        new THREE.Line(geom, new THREE.LineBasicMaterial({ color }))
-      );
-    };
-    makeAxis(new THREE.Vector3(axisLen, 0, 0), 0xef4444); // +X forward
-    makeAxis(new THREE.Vector3(0, 0, -axisLen), 0x22c55e); // +Y left
-    makeAxis(new THREE.Vector3(0, axisLen, 0), 0x3b82f6); // +Z up
   }
 
   private createLegVisuals(id: LegId, config: RobotConfig): LegVisuals {
@@ -321,81 +358,183 @@ export class RobotScene {
     }
     hipRollGroup.add(frontSliderGroup);
 
-    // 3. Parallel linkage meshes below the sliders (replaced as leg submodels are added)
+    // 2b. Optional articulated LEGO submodels mounted in hipRollGroup
+    let sliderGuideGroup: THREE.Group | undefined;
+    if (legSpec.sliderGuideSubmodelId) {
+      sliderGuideGroup = new THREE.Group();
+      sliderGuideGroup.name = `slider-guide-pivot-${id}`;
+      const guideMesh = buildAssemblySubmodelInstance(
+        legSpec.sliderGuideSubmodelId,
+        `slider-guide-${id}`
+      );
+      if (legSpec.sliderGuideRotationDeg) {
+        guideMesh.rotation.set(
+          legSpec.sliderGuideRotationDeg[0] * DEG_TO_RAD,
+          legSpec.sliderGuideRotationDeg[1] * DEG_TO_RAD,
+          legSpec.sliderGuideRotationDeg[2] * DEG_TO_RAD
+        );
+      }
+      if (legSpec.sliderGuidePivotAnchor) {
+        const guideDef = getSubmodelById(legSpec.sliderGuideSubmodelId);
+        if (guideDef) {
+          const anchor = getSubmodelAnchor(
+            guideDef,
+            legSpec.sliderGuidePivotAnchor
+          );
+          const anchorOffset = new THREE.Vector3(
+            anchor.position[0],
+            anchor.position[1],
+            anchor.position[2]
+          ).applyEuler(guideMesh.rotation);
+          guideMesh.position.copy(anchorOffset.negate());
+        }
+      }
+      sliderGuideGroup.add(guideMesh);
+      hipRollGroup.add(sliderGuideGroup);
+    }
+
+    let rearLinkGroup: THREE.Group | undefined;
+    if (legSpec.rearLinkSubmodelId) {
+      rearLinkGroup = buildAssemblySubmodelInstance(
+        legSpec.rearLinkSubmodelId,
+        `rear-link-${id}`
+      );
+      hipRollGroup.add(rearLinkGroup);
+    }
+
+    let frontLinkGroup: THREE.Group | undefined;
+    if (legSpec.frontLinkSubmodelId) {
+      frontLinkGroup = buildAssemblySubmodelInstance(
+        legSpec.frontLinkSubmodelId,
+        `front-link-${id}`
+      );
+      hipRollGroup.add(frontLinkGroup);
+    }
+
+    let footGroup: THREE.Group | undefined;
+    if (legSpec.footSubmodelId) {
+      footGroup = new THREE.Group();
+      footGroup.name = `foot-pivot-${id}`;
+      const footMesh = buildAssemblySubmodelInstance(
+        legSpec.footSubmodelId,
+        `foot-${id}`
+      );
+      if (legSpec.footRotationDeg) {
+        footMesh.rotation.set(
+          legSpec.footRotationDeg[0] * DEG_TO_RAD,
+          legSpec.footRotationDeg[1] * DEG_TO_RAD,
+          legSpec.footRotationDeg[2] * DEG_TO_RAD
+        );
+      }
+      if (legSpec.footCouplerAnchor) {
+        const footDef = getSubmodelById(legSpec.footSubmodelId);
+        if (footDef) {
+          const anchor = getSubmodelAnchor(footDef, legSpec.footCouplerAnchor);
+          const anchorOffset = new THREE.Vector3(
+            anchor.position[0],
+            anchor.position[1],
+            anchor.position[2]
+          ).applyEuler(footMesh.rotation);
+          footMesh.position.copy(anchorOffset.negate());
+        }
+      }
+      footGroup.add(footMesh);
+      hipRollGroup.add(footGroup);
+    }
+
+    // 3. World-space markers and fallback schematic meshes (only when submodels are omitted)
     const linkageGroup = new THREE.Group();
     linkageGroup.name = `leg-linkage-${id}`;
     const { leg } = config;
 
-    const pivotMat = new THREE.MeshStandardMaterial({
-      color: 0x4b5563,
-      roughness: 0.45,
-      metalness: 0.5,
-    });
-    const linkMaterial = new THREE.MeshStandardMaterial({
-      color: 0xe5e7eb,
-      roughness: 0.4,
-      metalness: 0.25,
-    });
-    const couplerMaterial = new THREE.MeshStandardMaterial({
-      color: 0xd1d5db,
-      roughness: 0.4,
-      metalness: 0.3,
-    });
-    const beamMat = new THREE.MeshStandardMaterial({
-      color: 0x64748b,
-      roughness: 0.35,
-      metalness: 0.6,
-    });
-    const pinMat = new THREE.MeshStandardMaterial({
-      color: 0x111827,
-      roughness: 0.6,
-      metalness: 0.2,
-    });
-    const tireMat = new THREE.MeshStandardMaterial({
-      color: 0x1f232a,
-      roughness: 0.85,
-      metalness: 0.05,
-    });
+    let centerPivot: THREE.Mesh | undefined;
+    if (!sliderGuideGroup) {
+      centerPivot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.65, 0.65, 1.3, 14),
+        new THREE.MeshStandardMaterial({
+          color: 0x4b5563,
+          roughness: 0.45,
+          metalness: 0.5,
+        })
+      );
+      linkageGroup.add(centerPivot);
+    }
 
-    const centerPivot = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.65, 0.65, 1.3, 14),
-      pivotMat
-    );
-    linkageGroup.add(centerPivot);
+    let rearLink: THREE.Mesh | undefined;
+    let frontLink: THREE.Mesh | undefined;
+    let linkMaterial: THREE.MeshStandardMaterial | undefined;
+    if (!rearLinkGroup || !frontLinkGroup) {
+      linkMaterial = new THREE.MeshStandardMaterial({
+        color: 0xe5e7eb,
+        roughness: 0.4,
+        metalness: 0.25,
+      });
+      const linkGeom = new THREE.BoxGeometry(0.65, 1, 0.55);
+      if (!rearLinkGroup) {
+        rearLink = new THREE.Mesh(linkGeom, linkMaterial);
+        linkageGroup.add(rearLink);
+      }
+      if (!frontLinkGroup) {
+        frontLink = new THREE.Mesh(linkGeom, linkMaterial);
+        linkageGroup.add(frontLink);
+      }
+    }
 
-    const linkGeom = new THREE.BoxGeometry(0.65, 1, 0.55);
-    const rearLink = new THREE.Mesh(linkGeom, linkMaterial);
-    const frontLink = new THREE.Mesh(linkGeom, linkMaterial);
-    linkageGroup.add(rearLink, frontLink);
+    let coupler: THREE.Mesh | undefined;
+    let slidingBeam: THREE.Mesh | undefined;
+    let tire: THREE.Mesh | undefined;
+    let couplerMaterial: THREE.MeshStandardMaterial | undefined;
+    if (!footGroup) {
+      couplerMaterial = new THREE.MeshStandardMaterial({
+        color: 0xd1d5db,
+        roughness: 0.4,
+        metalness: 0.3,
+      });
+      coupler = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 1, 0.85),
+        couplerMaterial
+      );
+      slidingBeam = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.28, 1, 10),
+        new THREE.MeshStandardMaterial({
+          color: 0x64748b,
+          roughness: 0.35,
+          metalness: 0.6,
+        })
+      );
+      tire = new THREE.Mesh(
+        new THREE.CylinderGeometry(
+          leg.tireRadius,
+          leg.tireRadius,
+          leg.tireWidth,
+          24
+        ),
+        new THREE.MeshStandardMaterial({
+          color: 0x1f232a,
+          roughness: 0.85,
+          metalness: 0.05,
+        })
+      );
+      linkageGroup.add(coupler, slidingBeam, tire);
+    }
 
-    const coupler = new THREE.Mesh(
-      new THREE.BoxGeometry(0.75, 1, 0.85),
-      couplerMaterial
-    );
-    linkageGroup.add(coupler);
-
-    const slidingBeam = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.28, 0.28, 1, 10),
-      beamMat
-    );
-    linkageGroup.add(slidingBeam);
-
-    const pinGeom = new THREE.SphereGeometry(0.42, 12, 12);
-    const pinRear = new THREE.Mesh(pinGeom, pinMat);
-    const pinFront = new THREE.Mesh(pinGeom, pinMat);
-    const pinCouplerRear = new THREE.Mesh(pinGeom, pinMat);
-    const pinCouplerFront = new THREE.Mesh(pinGeom, pinMat);
-    linkageGroup.add(pinRear, pinFront, pinCouplerRear, pinCouplerFront);
-
-    // Sideways balloon tire (thick rounded cylinder)
-    const tireGeom = new THREE.CylinderGeometry(
-      leg.tireRadius,
-      leg.tireRadius,
-      leg.tireWidth,
-      24
-    );
-    const tire = new THREE.Mesh(tireGeom, tireMat);
-    linkageGroup.add(tire);
+    let pinRear: THREE.Mesh | undefined;
+    let pinFront: THREE.Mesh | undefined;
+    let pinCouplerRear: THREE.Mesh | undefined;
+    let pinCouplerFront: THREE.Mesh | undefined;
+    if (!rearLinkGroup || !frontLinkGroup || !footGroup) {
+      const pinMat = new THREE.MeshStandardMaterial({
+        color: 0x111827,
+        roughness: 0.6,
+        metalness: 0.2,
+      });
+      const pinGeom = new THREE.SphereGeometry(0.42, 12, 12);
+      pinRear = new THREE.Mesh(pinGeom, pinMat);
+      pinFront = new THREE.Mesh(pinGeom, pinMat);
+      pinCouplerRear = new THREE.Mesh(pinGeom, pinMat);
+      pinCouplerFront = new THREE.Mesh(pinGeom, pinMat);
+      linkageGroup.add(pinRear, pinFront, pinCouplerRear, pinCouplerFront);
+    }
 
     // Ground contact ring
     const contactRing = new THREE.Mesh(
@@ -425,6 +564,10 @@ export class RobotScene {
       hipRollGroup,
       rearSliderGroup,
       frontSliderGroup,
+      sliderGuideGroup,
+      rearLinkGroup,
+      frontLinkGroup,
+      footGroup,
       linkageGroup,
       centerPivot,
       rearLink,
@@ -443,18 +586,14 @@ export class RobotScene {
     };
   }
 
-  public update(solution: RobotPoseSolution, selectedLeg: LegId | null = null) {
+  public update(solution: RobotPoseSolution) {
     // 1. Update body chassis transform
     toThreeVec3(solution.bodyPose.position, this.bodyGroup.position);
     toThreeQuaternion(solution.bodyPose.orientation, this.bodyGroup.quaternion);
 
     // 2. Update each leg's articulated submodels and parallel linkage
     for (const id of LEG_IDS) {
-      this.updateLeg(
-        this.legVisuals[id],
-        solution.legs[id],
-        selectedLeg === id
-      );
+      this.updateLeg(this.legVisuals[id], solution.legs[id]);
     }
 
     // 3. Update support polygon on the ground (order: FL -> FR -> RR -> RL)
@@ -469,82 +608,142 @@ export class RobotScene {
     attr.needsUpdate = true;
   }
 
-  private updateLeg(
-    visuals: LegVisuals,
-    leg: SolvedLegState,
-    isSelected: boolean
-  ) {
+  private updateLeg(visuals: LegVisuals, leg: SolvedLegState) {
     const legSpec = this.assembly.leg;
+    const p = leg.pointsWorld;
 
-    // 1. Drive hip roll and worm-slider submodels from solved joint coordinates
+    // 1. Drive hip roll and worm-slider submodels (seated on the worm screw at y = 0)
     visuals.hipRollGroup.rotation.x = leg.joints.hipRollDeg * DEG_TO_RAD;
     visuals.rearSliderGroup.position.set(
       leg.joints.rearSlider,
-      legSpec.railVerticalOffset,
+      0,
       -legSpec.railLateralOffset
     );
     visuals.frontSliderGroup.position.set(
       leg.joints.frontSlider,
-      legSpec.railVerticalOffset,
+      0,
       -legSpec.railLateralOffset
     );
 
-    // 2. Update parallel linkage from solved world points
-    const p = leg.pointsWorld;
+    // 2. Drive articulated leg submodels in hipRollGroup's planar (u, v) frame
+    const phi = p.beamTiltDeg * DEG_TO_RAD;
+    const sinP = Math.sin(phi);
+    const cosP = Math.cos(phi);
+    const vRail = legSpec.railVerticalOffset;
+    const vPivot = this.centerPivotVerticalOffset;
+    const zPlane = -legSpec.railLateralOffset;
+    const rCoupler = Math.hypot(
+      p.couplerCenter.x - p.centerPivot.x,
+      p.couplerCenter.y - p.centerPivot.y,
+      p.couplerCenter.z - p.centerPivot.z
+    );
+    const cu = rCoupler * sinP;
+    const cv = vPivot - rCoupler * cosP;
+    const halfCoupler = legSpec.couplerWidth / 2;
+    const au = cu - halfCoupler * cosP;
+    const av = cv - halfCoupler * sinP;
+    const bu = cu + halfCoupler * cosP;
+    const bv = cv + halfCoupler * sinP;
 
-    const railRear = toThreeVec3(p.railRearEnd);
-    const railFront = toThreeVec3(p.railFrontEnd);
-    const pivot = toThreeVec3(p.centerPivot);
-    const rearS = toThreeVec3(p.rearSlider);
-    const frontS = toThreeVec3(p.frontSlider);
-    const cRear = toThreeVec3(p.couplerRearPin);
-    const cFront = toThreeVec3(p.couplerFrontPin);
-    const beamTop = toThreeVec3(p.beamTop);
-    const tirePos = toThreeVec3(p.tireCenter);
+    if (visuals.sliderGuideGroup) {
+      visuals.sliderGuideGroup.position.set(0, vPivot, zPlane);
+      visuals.sliderGuideGroup.rotation.z = phi;
+    }
 
-    const railDir = new THREE.Vector3()
-      .subVectors(railFront, railRear)
-      .normalize();
-    const beamDir = new THREE.Vector3().subVectors(tirePos, pivot).normalize();
-    const lateralAxis = new THREE.Vector3()
-      .crossVectors(railDir, beamDir)
-      .normalize();
-    const lateralQuat =
-      lateralAxis.lengthSq() > 1e-6
-        ? new THREE.Quaternion().setFromUnitVectors(UP_Y, lateralAxis)
-        : new THREE.Quaternion();
+    if (visuals.rearLinkGroup) {
+      visuals.rearLinkGroup.position.set(
+        (au + leg.joints.rearSlider) / 2,
+        (av + vRail) / 2,
+        zPlane
+      );
+      visuals.rearLinkGroup.rotation.z = Math.atan2(
+        vRail - av,
+        leg.joints.rearSlider - au
+      );
+    }
 
-    visuals.centerPivot.position.copy(pivot);
-    visuals.centerPivot.quaternion.copy(lateralQuat);
+    if (visuals.frontLinkGroup) {
+      visuals.frontLinkGroup.position.set(
+        (bu + leg.joints.frontSlider) / 2,
+        (bv + vRail) / 2,
+        zPlane
+      );
+      visuals.frontLinkGroup.rotation.z = Math.atan2(
+        vRail - bv,
+        leg.joints.frontSlider - bu
+      );
+    }
 
-    placeSegment(visuals.rearLink, rearS, cRear);
-    placeSegment(visuals.frontLink, frontS, cFront);
-    placeSegment(visuals.coupler, cRear, cFront);
-    placeSegment(visuals.slidingBeam, beamTop, tirePos);
+    if (visuals.footGroup) {
+      visuals.footGroup.position.set(cu, cv, zPlane);
+      visuals.footGroup.rotation.z = phi;
+    }
 
-    visuals.pinRear.position.copy(rearS);
-    visuals.pinFront.position.copy(frontS);
-    visuals.pinCouplerRear.position.copy(cRear);
-    visuals.pinCouplerFront.position.copy(cFront);
+    // 3. Update any fallback schematic meshes when submodels are omitted
+    if (
+      visuals.centerPivot ||
+      visuals.rearLink ||
+      visuals.frontLink ||
+      visuals.coupler ||
+      visuals.slidingBeam ||
+      visuals.tire ||
+      visuals.pinRear
+    ) {
+      const railRear = toThreeVec3(p.railRearEnd);
+      const railFront = toThreeVec3(p.railFrontEnd);
+      const pivot = toThreeVec3(p.centerPivot);
+      const rearS = toThreeVec3(p.rearSlider);
+      const frontS = toThreeVec3(p.frontSlider);
+      const cRear = toThreeVec3(p.couplerRearPin);
+      const cFront = toThreeVec3(p.couplerFrontPin);
+      const beamTop = toThreeVec3(p.beamTop);
+      const tirePos = toThreeVec3(p.tireCenter);
 
-    visuals.tire.position.copy(tirePos);
-    visuals.tire.quaternion.copy(lateralQuat);
+      const railDir = new THREE.Vector3()
+        .subVectors(railFront, railRear)
+        .normalize();
+      const beamDir = new THREE.Vector3()
+        .subVectors(tirePos, pivot)
+        .normalize();
+      const lateralAxis = new THREE.Vector3()
+        .crossVectors(railDir, beamDir)
+        .normalize();
+      const lateralQuat =
+        lateralAxis.lengthSq() > 1e-6
+          ? new THREE.Quaternion().setFromUnitVectors(UP_Y, lateralAxis)
+          : new THREE.Quaternion();
+
+      if (visuals.centerPivot) {
+        visuals.centerPivot.position.copy(pivot);
+        visuals.centerPivot.quaternion.copy(lateralQuat);
+      }
+      if (visuals.rearLink) placeSegment(visuals.rearLink, rearS, cRear);
+      if (visuals.frontLink) placeSegment(visuals.frontLink, frontS, cFront);
+      if (visuals.coupler) placeSegment(visuals.coupler, cRear, cFront);
+      if (visuals.slidingBeam)
+        placeSegment(visuals.slidingBeam, beamTop, tirePos);
+      if (visuals.pinRear) visuals.pinRear.position.copy(rearS);
+      if (visuals.pinFront) visuals.pinFront.position.copy(frontS);
+      if (visuals.pinCouplerRear) visuals.pinCouplerRear.position.copy(cRear);
+      if (visuals.pinCouplerFront)
+        visuals.pinCouplerFront.position.copy(cFront);
+      if (visuals.tire) {
+        visuals.tire.position.copy(tirePos);
+        visuals.tire.quaternion.copy(lateralQuat);
+      }
+    }
 
     const contact = toThreeVec3(p.contactPoint);
     visuals.contactRing.position.set(contact.x, 0.04, contact.z);
 
     if (!leg.reachable) {
-      visuals.linkMaterial.color.setHex(0xf87171);
-      visuals.couplerMaterial.color.setHex(0xef4444);
+      visuals.linkMaterial?.color.setHex(0xf87171);
+      visuals.couplerMaterial?.color.setHex(0xef4444);
       visuals.targetGhost.visible = true;
       toThreeVec3(leg.targetFootWorld, visuals.targetGhost.position);
-    } else if (isSelected) {
-      visuals.linkMaterial.color.setHex(0xfacc15);
-      visuals.couplerMaterial.color.setHex(0xfde047);
-      visuals.targetGhost.visible = false;
     } else {
-      visuals.linkMaterial.color.setHex(0xe5e7eb);
-      visuals.couplerMaterial.color.setHex(0xd1d5db);
+      visuals.linkMaterial?.color.setHex(0xe5e7eb);
+      visuals.couplerMaterial?.color.setHex(0xd1d5db);
       visuals.targetGhost.visible = false;
     }
   }
@@ -558,21 +757,41 @@ export class RobotScene {
     this.onCameraChange?.(this.getCameraState());
   };
 
+  public setAxesVisible(visible: boolean) {
+    this.axesGroup.visible = visible;
+  }
+
   public hasCustomCameraState(): boolean {
     return this.cameraCustomized;
   }
 
   public getCameraState(): RobotCameraState {
-    const pos = this.camera.position;
+    const pos = this.activeCamera.position;
     const target = this.controls.target;
     return {
+      projectionMode: this.projectionMode,
+      view: this.currentView,
       position: [pos.x, pos.y, pos.z],
       target: [target.x, target.y, target.z],
+      orthoZoom: this.orthoCamera.zoom,
     };
   }
 
   public applyCameraState(state: RobotCameraState) {
-    this.camera.position.set(
+    this.projectionMode = state.projectionMode;
+    this.currentView = state.view;
+    this.activeCamera =
+      state.projectionMode === "orthographic"
+        ? this.orthoCamera
+        : this.perspectiveCamera;
+    this.controls.object = this.activeCamera;
+    this.orthoCamera.zoom = THREE.MathUtils.clamp(
+      state.orthoZoom,
+      this.minZoom,
+      this.maxZoom
+    );
+    this.orthoCamera.updateProjectionMatrix();
+    this.activeCamera.position.set(
       state.position[0],
       state.position[1],
       state.position[2]
@@ -581,44 +800,167 @@ export class RobotScene {
     this.controls.update();
   }
 
-  public setCameraPreset(preset: CameraPreset) {
-    const target = new THREE.Vector3(0, 11, 0);
-    switch (preset) {
-      case "iso":
-        this.camera.position.set(68, 42, 66);
-        break;
+  public setProjectionMode(mode: RobotProjectionMode) {
+    if (this.projectionMode === mode) return;
+
+    const target = this.controls.target;
+    if (mode === "orthographic") {
+      const offset = this.perspectiveCamera.position.clone().sub(target);
+      const currentDistance = offset.length() || this.defaultDistance;
+      this.orthoCamera.position.copy(this.perspectiveCamera.position);
+      this.orthoCamera.zoom = THREE.MathUtils.clamp(
+        this.defaultDistance / currentDistance,
+        this.minZoom,
+        this.maxZoom
+      );
+      this.orthoCamera.updateProjectionMatrix();
+      this.activeCamera = this.orthoCamera;
+    } else {
+      const offset = this.orthoCamera.position.clone().sub(target);
+      const nextDistance = THREE.MathUtils.clamp(
+        this.defaultDistance / this.orthoCamera.zoom,
+        this.minDistance,
+        this.maxDistance
+      );
+      if (offset.lengthSq() > 0) {
+        offset.setLength(nextDistance);
+      } else {
+        offset.copy(this.defaultCameraPos).sub(this.defaultTarget);
+      }
+      this.perspectiveCamera.position.copy(target).add(offset);
+      this.activeCamera = this.perspectiveCamera;
+    }
+
+    this.projectionMode = mode;
+    this.controls.object = this.activeCamera;
+    this.controls.update();
+    this.cameraCustomized = true;
+    this.onCameraChange?.(this.getCameraState());
+  }
+
+  public resetCamera() {
+    this.projectionMode = "perspective";
+    this.currentView = "iso";
+    this.activeCamera = this.perspectiveCamera;
+    this.controls.object = this.perspectiveCamera;
+    this.orthoCamera.zoom = 1;
+    this.orthoCamera.updateProjectionMatrix();
+    this.perspectiveCamera.position.copy(this.defaultCameraPos);
+    this.controls.target.copy(this.defaultTarget);
+    this.controls.update();
+    this.cameraCustomized = false;
+  }
+
+  public setCameraView(view: RobotCameraView) {
+    if (view === "iso") {
+      this.resetCamera();
+      return;
+    }
+
+    this.projectionMode = "orthographic";
+    this.currentView = view;
+    this.activeCamera = this.orthoCamera;
+    this.controls.object = this.orthoCamera;
+    this.orthoCamera.zoom = 1;
+    this.orthoCamera.updateProjectionMatrix();
+
+    const d = this.defaultDistance;
+    const t = this.defaultTarget;
+    switch (view) {
       case "front":
-        this.camera.position.set(82, 16, 0);
+        this.orthoCamera.position.set(t.x + d, t.y, t.z);
         break;
-      case "side":
-        this.camera.position.set(0, 16, 82);
+      case "back":
+        this.orthoCamera.position.set(t.x - d, t.y, t.z);
+        break;
+      case "left":
+        this.orthoCamera.position.set(t.x, t.y, t.z - d);
+        break;
+      case "right":
+        this.orthoCamera.position.set(t.x, t.y, t.z + d);
         break;
       case "top":
-        this.camera.position.set(0.01, 92, 0.01);
+        this.orthoCamera.position.set(t.x, t.y + d, t.z + 0.001);
+        break;
+      case "bottom":
+        this.orthoCamera.position.set(t.x, t.y - d, t.z + 0.001);
         break;
     }
-    this.controls.target.copy(target);
+
+    this.controls.target.copy(t);
     this.controls.update();
-    this.cameraCustomized = preset !== "iso";
-    if (this.cameraCustomized) {
+    this.cameraCustomized = true;
+    this.onCameraChange?.(this.getCameraState());
+  }
+
+  public zoomIn() {
+    this.zoomBy(1 / RobotScene.ZOOM_FACTOR);
+  }
+
+  public zoomOut() {
+    this.zoomBy(RobotScene.ZOOM_FACTOR);
+  }
+
+  private zoomBy(factor: number) {
+    if (this.projectionMode === "orthographic") {
+      this.orthoCamera.zoom = THREE.MathUtils.clamp(
+        this.orthoCamera.zoom / factor,
+        this.minZoom,
+        this.maxZoom
+      );
+      this.orthoCamera.updateProjectionMatrix();
+      this.controls.update();
+      this.cameraCustomized = true;
       this.onCameraChange?.(this.getCameraState());
+      return;
     }
+
+    const offset = this.perspectiveCamera.position
+      .clone()
+      .sub(this.controls.target);
+    const currentDistance = offset.length();
+    if (currentDistance === 0) return;
+
+    const nextDistance = THREE.MathUtils.clamp(
+      currentDistance * factor,
+      this.minDistance,
+      this.maxDistance
+    );
+    offset.setLength(nextDistance);
+    this.perspectiveCamera.position.copy(this.controls.target).add(offset);
+    this.controls.update();
+    this.cameraCustomized = true;
+    this.onCameraChange?.(this.getCameraState());
+  }
+
+  private syncViewportSize() {
+    const width = Math.max(this.container.clientWidth, 1);
+    const height = Math.max(this.container.clientHeight, 1);
+    const aspect = width / height;
+
+    this.perspectiveCamera.aspect = aspect;
+    this.perspectiveCamera.updateProjectionMatrix();
+
+    const halfWidth = this.orthoHalfHeight * aspect;
+    this.orthoCamera.left = -halfWidth;
+    this.orthoCamera.right = halfWidth;
+    this.orthoCamera.top = this.orthoHalfHeight;
+    this.orthoCamera.bottom = -this.orthoHalfHeight;
+    this.orthoCamera.updateProjectionMatrix();
+
+    this.renderer.setSize(width, height);
   }
 
   private handleResize() {
     if (this.disposed) return;
-    const width = Math.max(this.container.clientWidth, 1);
-    const height = Math.max(this.container.clientHeight, 1);
-    this.camera.aspect = width / height;
-    this.camera.updateProjectionMatrix();
-    this.renderer.setSize(width, height);
+    this.syncViewportSize();
   }
 
   private animate = () => {
     if (this.disposed) return;
     this.animationFrameId = requestAnimationFrame(this.animate);
     this.controls.update();
-    this.renderer.render(this.scene, this.camera);
+    this.renderer.render(this.scene, this.activeCamera);
   };
 
   public dispose() {
@@ -627,7 +969,23 @@ export class RobotScene {
     this.resizeObserver.disconnect();
     this.controls.removeEventListener("start", this.handleControlsStart);
     this.controls.removeEventListener("end", this.handleControlsEnd);
+    this.spacePanController.dispose();
     this.controls.dispose();
+
+    this.scene.traverse((obj) => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+        obj.geometry.dispose();
+        if (Array.isArray(obj.material)) {
+          obj.material.forEach((mat) => mat.dispose());
+        } else {
+          obj.material.dispose();
+        }
+      } else if (obj instanceof THREE.Sprite) {
+        obj.material.map?.dispose();
+        obj.material.dispose();
+      }
+    });
+
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {
       this.container.removeChild(this.renderer.domElement);

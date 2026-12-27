@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  BODY_POSE_PRESETS,
   DEFAULT_ROBOT_CONFIG,
   LEG_IDS,
   computeNominalWorldFeet,
+  computeStandingHeightRange,
   createNeutralBodyPose,
   distVec3,
   jointsToMotorAngles,
   motorAnglesToJoints,
+  resolveBodyPosePreset,
   solveLegFk,
   solveLegIk,
   solveRobotBodyPose,
@@ -55,9 +58,9 @@ describe("leg kinematics (FK / IK)", () => {
   });
 
   it("round-trips IK -> FK accurately across the reachable workspace", () => {
-    const xs = [-1.5, -0.75, 0, 0.75, 1.5];
-    const ys = [-2.5, -1.25, 0, 1.25, 2.5];
-    const zs = [-12, -12.5, -13];
+    const xs = [-1.0, -0.5, 0, 0.5, 1.0];
+    const ys = [-2.0, -1.0, 0, 1.0, 2.0];
+    const zs = [-10.6, -11.0, -11.4];
 
     for (const x of xs) {
       for (const y of ys) {
@@ -85,9 +88,9 @@ describe("leg kinematics (FK / IK)", () => {
     };
 
     const targets = [
-      { x: 0, y: 1.5, z: -12 },
-      { x: 1.5, y: 3.0, z: -12 },
-      { x: -1.5, y: -1.0, z: -12.5 },
+      { x: 0, y: 1.5, z: -10.2 },
+      { x: 1.5, y: 2.5, z: -10.2 },
+      { x: -1.5, y: -1.0, z: -10.5 },
     ];
 
     for (const target of targets) {
@@ -109,6 +112,20 @@ describe("leg kinematics (FK / IK)", () => {
     const tooFarForward = solveLegIk({ x: 8, y: 0, z: -11 }, leg, drive);
     expect(tooFarForward.reachable).toBe(false);
     expect(tooFarForward.reasons).toContain("front_slider_limit");
+    expect(tooFarForward.joints.frontSlider).toBeLessThanOrEqual(
+      leg.frontSliderRange[1]
+    );
+
+    const tooHigh = solveLegIk({ x: 0, y: 0, z: -12.24 }, leg, drive);
+    expect(tooHigh.reachable).toBe(false);
+    expect(tooHigh.reasons).toContain("rear_slider_limit");
+    expect(tooHigh.reasons).toContain("front_slider_limit");
+    expect(tooHigh.joints.rearSlider).toBeLessThanOrEqual(
+      leg.rearSliderRange[1]
+    );
+    expect(tooHigh.joints.frontSlider).toBeGreaterThanOrEqual(
+      leg.frontSliderRange[0]
+    );
 
     const offsetGeom: LegGeometryConfig = { ...leg, railLateralOffset: 3 };
     const insideCylinder = solveLegIk({ x: 0, y: 1, z: -1 }, offsetGeom, drive);
@@ -137,7 +154,7 @@ describe("6-DOF body pose solver", () => {
     const pose = createNeutralBodyPose(config);
     const solution = solveRobotBodyPose(config, pose, nominalFeet);
 
-    expect(solution.allReachable).toBe(true);
+    expect(solution.feasible).toBe(true);
     for (const id of LEG_IDS) {
       const solved = solution.legs[id];
       expect(solved.reachable).toBe(true);
@@ -149,26 +166,27 @@ describe("6-DOF body pose solver", () => {
   });
 
   it("keeps all 4 world feet fixed while translating and rotating the body", () => {
+    const z = config.body.nominalHeight;
     const poses = [
       {
-        position: { x: 1.2, y: -1.0, z: 14.5 },
+        position: { x: 1.2, y: -1.0, z },
         orientation: { roll: 0, pitch: 0, yaw: 0 },
       },
       {
-        position: { x: 0, y: 0, z: 14.5 },
+        position: { x: 0, y: 0, z },
         orientation: { roll: 5, pitch: 0, yaw: 0 },
       },
       {
-        position: { x: 0, y: 0, z: 14.5 },
-        orientation: { roll: 0, pitch: -4, yaw: 0 },
+        position: { x: 0, y: 0, z },
+        orientation: { roll: 0, pitch: -3, yaw: 0 },
       },
       {
-        position: { x: 0, y: 0, z: 14.5 },
+        position: { x: 0, y: 0, z },
         orientation: { roll: 0, pitch: 0, yaw: 5 },
       },
       {
-        position: { x: -0.6, y: 0.6, z: 14.5 },
-        orientation: { roll: -2.5, pitch: 2, yaw: -3 },
+        position: { x: -0.6, y: 0.6, z },
+        orientation: { roll: -1.5, pitch: 1.5, yaw: -3 },
       },
     ];
 
@@ -180,7 +198,7 @@ describe("6-DOF body pose solver", () => {
           distVec3(solution.legs[id].achievedFootWorld, nominalFeet[id])
         ).toBeLessThan(1e-6);
       }
-      expect(solution.allReachable).toBe(true);
+      expect(solution.feasible).toBe(true);
     }
   });
 
@@ -190,9 +208,119 @@ describe("6-DOF body pose solver", () => {
       orientation: { roll: 0, pitch: 0, yaw: 0 },
     };
     const solution = solveRobotBodyPose(config, impossiblePose, nominalFeet);
-    expect(solution.allReachable).toBe(false);
+    expect(solution.feasible).toBe(false);
     for (const id of LEG_IDS) {
       expect(solution.legs[id].reachable).toBe(false);
+    }
+  });
+
+  it("derives standing height range directly from worm slider travel limits", () => {
+    const range = computeStandingHeightRange(config);
+    expect(config.body.nominalHeight).toBeCloseTo(
+      (range.min + range.max) / 2,
+      8
+    );
+
+    const minSolution = solveRobotBodyPose(
+      config,
+      {
+        position: { x: 0, y: 0, z: range.min },
+        orientation: { roll: 0, pitch: 0, yaw: 0 },
+      },
+      nominalFeet
+    );
+    expect(minSolution.feasible).toBe(true);
+    for (const id of LEG_IDS) {
+      const solved = minSolution.legs[id];
+      expect(solved.joints.rearSlider).toBeCloseTo(
+        config.leg.rearSliderRange[0],
+        6
+      );
+      expect(solved.joints.frontSlider).toBeCloseTo(
+        config.leg.frontSliderRange[1],
+        6
+      );
+      expect(solved.pointsWorld.contactPoint.z).toBeCloseTo(0, 6);
+    }
+
+    const maxSolution = solveRobotBodyPose(
+      config,
+      {
+        position: { x: 0, y: 0, z: range.max },
+        orientation: { roll: 0, pitch: 0, yaw: 0 },
+      },
+      nominalFeet
+    );
+    expect(maxSolution.feasible).toBe(true);
+    for (const id of LEG_IDS) {
+      const solved = maxSolution.legs[id];
+      expect(solved.joints.rearSlider).toBeCloseTo(
+        config.leg.rearSliderRange[1],
+        6
+      );
+      expect(solved.joints.frontSlider).toBeCloseTo(
+        config.leg.frontSliderRange[0],
+        6
+      );
+      expect(solved.pointsWorld.contactPoint.z).toBeCloseTo(0, 6);
+    }
+  });
+
+  it("aligns stance, shift, rotate, and lean presets with neutral and limit heights", () => {
+    const range = computeStandingHeightRange(config);
+    const byId = new Map(BODY_POSE_PRESETS.map((p) => [p.id, p]));
+
+    expect(
+      resolveBodyPosePreset(config, byId.get("neutral")!).position.z
+    ).toBeCloseTo((range.min + range.max) / 2, 8);
+    expect(
+      resolveBodyPosePreset(config, byId.get("down")!).position.z
+    ).toBeCloseTo(range.min, 8);
+    expect(
+      resolveBodyPosePreset(config, byId.get("up")!).position.z
+    ).toBeCloseTo(range.max, 8);
+
+    for (const preset of BODY_POSE_PRESETS) {
+      if (preset.group === "shift" || preset.group === "rotate") {
+        expect(
+          resolveBodyPosePreset(config, preset).position.z,
+          preset.id
+        ).toBeCloseTo(config.body.nominalHeight, 8);
+      }
+    }
+
+    const leanForward = solveRobotBodyPose(
+      config,
+      resolveBodyPosePreset(config, byId.get("lean-forward")!),
+      nominalFeet
+    );
+    expect(leanForward.feasible).toBe(true);
+    for (const frontId of ["FL", "FR"] as const) {
+      expect(leanForward.legs[frontId].joints.rearSlider).toBeCloseTo(
+        config.leg.rearSliderRange[0],
+        1
+      );
+      expect(leanForward.legs[frontId].joints.frontSlider).toBeCloseTo(
+        config.leg.frontSliderRange[1],
+        1
+      );
+    }
+    for (const rearId of ["RL", "RR"] as const) {
+      expect(leanForward.legs[rearId].joints.rearSlider).toBeCloseTo(
+        config.leg.rearSliderRange[1],
+        1
+      );
+    }
+  });
+
+  it("keeps all built-in body pose presets reachable", () => {
+    for (const preset of BODY_POSE_PRESETS) {
+      const pose = resolveBodyPosePreset(config, preset);
+      const solution = solveRobotBodyPose(config, pose, nominalFeet);
+      expect(solution.feasible, preset.id).toBe(true);
+      for (const id of LEG_IDS) {
+        expect(solution.legs[id].reasons, `${preset.id}:${id}`).toEqual([]);
+      }
     }
   });
 });

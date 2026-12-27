@@ -8,41 +8,16 @@ import {
 import { createSubmodelGroup, SUBMODELS_CATALOG } from "@/submodels";
 
 describe("submodel builder", () => {
-  it("builds a translucent frame matching the declared stud dimensions", () => {
-    const group = createSubmodelGroup(
-      "test-hub-submodel",
-      { x: 13, y: 6, z: 9 },
-      [{ partId: "45601", position: [0, 0, 0] }]
-    );
+  it("positions and rotates child parts relative to the submodel origin", () => {
+    const group = createSubmodelGroup("test-motor-submodel", [
+      {
+        partId: "88017",
+        position: [1, -1, 0.5],
+        rotationDeg: [0, 90, 0],
+      },
+    ]);
 
-    const size = new THREE.Box3()
-      .setFromObject(group)
-      .getSize(new THREE.Vector3());
-
-    expect(size.x).toBeCloseTo(13, 2);
-    expect(size.y).toBeCloseTo(6, 2);
-    expect(size.z).toBeCloseTo(9, 2);
-
-    const frame = group.getObjectByName("submodel-frame");
-    expect(frame).toBeDefined();
-    expect(frame?.userData.isFrame).toBe(true);
-  });
-
-  it("positions and rotates child parts relative to the submodel center", () => {
-    const group = createSubmodelGroup(
-      "test-motor-submodel",
-      { x: 12, y: 8, z: 8 },
-      [
-        {
-          partId: "88017",
-          position: [1, -1, 0.5],
-          rotationDeg: [0, 90, 0],
-        },
-      ]
-    );
-
-    // Child 0 is the frame, child 1 is the placed motor
-    const motor = group.children[1];
+    const motor = group.children[0];
     expect(motor).toBeDefined();
     if (!motor) return;
     expect(motor.position.x).toBeCloseTo(1, 5);
@@ -53,21 +28,10 @@ describe("submodel builder", () => {
 
   it("throws when referencing an unknown part ID", () => {
     expect(() =>
-      createSubmodelGroup("invalid", { x: 4, y: 4, z: 4 }, [
+      createSubmodelGroup("invalid", [
         { partId: "does-not-exist", position: [0, 0, 0] },
       ])
     ).toThrow(/Unknown partId/);
-  });
-
-  it("tags even-dimensioned axes with a 0.5 stud grid offset so hole centers align with grid lines", () => {
-    const oddGroup = createSubmodelGroup("odd", { x: 13, y: 6, z: 11 }, []);
-    expect(oddGroup.userData.gridOffset).toEqual({ x: 0, z: 0 });
-
-    const mixedGroup = createSubmodelGroup("mixed", { x: 12, y: 6, z: 11 }, []);
-    expect(mixedGroup.userData.gridOffset).toEqual({ x: 0.5, z: 0 });
-
-    const evenGroup = createSubmodelGroup("even", { x: 12, y: 6, z: 10 }, []);
-    expect(evenGroup.userData.gridOffset).toEqual({ x: 0.5, z: 0.5 });
   });
 });
 
@@ -91,23 +55,12 @@ describe("getGridAxisOffsets", () => {
 });
 
 describe("SUBMODELS_CATALOG", () => {
-  it("builds Front Hub with a 13 x 6 x 11 frame and top-aligned Robot Inventor Hub", () => {
+  it("builds Front Hub with a top-aligned Robot Inventor Hub and side frames", () => {
     const frontHub = SUBMODELS_CATALOG.find((s) => s.id === "front-hub");
     expect(frontHub).toBeDefined();
     if (!frontHub) return;
 
     const group = frontHub.buildMesh();
-    const frame = group.getObjectByName("submodel-frame");
-    expect(frame).toBeDefined();
-    if (!frame) return;
-
-    const size = new THREE.Box3()
-      .setFromObject(frame)
-      .getSize(new THREE.Vector3());
-
-    expect(size.x).toBeCloseTo(13, 2);
-    expect(size.y).toBeCloseTo(6, 2);
-    expect(size.z).toBeCloseTo(11, 2);
 
     const hub = group.getObjectByName("robot-inventor-hub-51515");
     expect(hub).toBeDefined();
@@ -118,23 +71,12 @@ describe("SUBMODELS_CATALOG", () => {
     expect(group.getObjectByName("frame-5x11-64178")).toBeDefined();
   });
 
-  it("builds Rear Hub with a 13 x 6 x 11 frame and top-aligned SPIKE Prime Hub", () => {
+  it("builds Rear Hub with a top-aligned SPIKE Prime Hub and side frames", () => {
     const rearHub = SUBMODELS_CATALOG.find((s) => s.id === "rear-hub");
     expect(rearHub).toBeDefined();
     if (!rearHub) return;
 
     const group = rearHub.buildMesh();
-    const frame = group.getObjectByName("submodel-frame");
-    expect(frame).toBeDefined();
-    if (!frame) return;
-
-    const size = new THREE.Box3()
-      .setFromObject(frame)
-      .getSize(new THREE.Vector3());
-
-    expect(size.x).toBeCloseTo(13, 2);
-    expect(size.y).toBeCloseTo(6, 2);
-    expect(size.z).toBeCloseTo(11, 2);
 
     const hub = group.getObjectByName("spike-prime-hub-45601");
     expect(hub).toBeDefined();
@@ -145,23 +87,12 @@ describe("SUBMODELS_CATALOG", () => {
     expect(group.getObjectByName("frame-5x11-64178")).toBeDefined();
   });
 
-  it("builds Medium Motor with a 13 x 5 x 7 frame and positioned Medium Angular Motor", () => {
+  it("builds Medium Motor with a positioned Medium Angular Motor, gears, axles, and frames", () => {
     const mediumMotor = SUBMODELS_CATALOG.find((s) => s.id === "medium-motor");
     expect(mediumMotor).toBeDefined();
     if (!mediumMotor) return;
 
     const group = mediumMotor.buildMesh();
-    const frame = group.getObjectByName("submodel-frame");
-    expect(frame).toBeDefined();
-    if (!frame) return;
-
-    const size = new THREE.Box3()
-      .setFromObject(frame)
-      .getSize(new THREE.Vector3());
-
-    expect(size.x).toBeCloseTo(13, 2);
-    expect(size.y).toBeCloseTo(5, 2);
-    expect(size.z).toBeCloseTo(7, 2);
 
     const motor = group.getObjectByName("medium-angular-motor-88018");
     expect(motor).toBeDefined();
@@ -187,7 +118,7 @@ describe("SUBMODELS_CATALOG", () => {
     expect(group.getObjectByName("frame-7x11-39794")).toBeDefined();
   });
 
-  it("builds Large Motors Middle with a 25 x 5 x 9 frame and four opposed, mirrored Large Angular Motors", () => {
+  it("builds Large Motors Middle with four opposed, mirrored Large Angular Motors", () => {
     const submodel = SUBMODELS_CATALOG.find(
       (s) => s.id === "large-motors-middle"
     );
@@ -195,17 +126,6 @@ describe("SUBMODELS_CATALOG", () => {
     if (!submodel) return;
 
     const group = submodel.buildMesh();
-    const frame = group.getObjectByName("submodel-frame");
-    expect(frame).toBeDefined();
-    if (!frame) return;
-
-    const size = new THREE.Box3()
-      .setFromObject(frame)
-      .getSize(new THREE.Vector3());
-
-    expect(size.x).toBeCloseTo(25, 2);
-    expect(size.y).toBeCloseTo(5, 2);
-    expect(size.z).toBeCloseTo(9, 2);
 
     const motors = group.children.filter(
       (child) => child.name === "large-angular-motor-88017"
@@ -218,11 +138,37 @@ describe("SUBMODELS_CATALOG", () => {
       return [Math.round(pos.x), Math.round(pos.y), Math.round(pos.z)] as const;
     });
     expect(hubPositions).toEqual([
-      [10, 0, 4],
-      [-10, 0, 4],
-      [10, 0, -4],
-      [-10, 0, -4],
+      [11, 0, 4],
+      [-11, 0, 4],
+      [11, 0, -4],
+      [-11, 0, -4],
     ]);
+
+    const turntableBases = group.children.filter(
+      (child) => child.name === "turntable-60t-base-18939"
+    );
+    expect(turntableBases).toHaveLength(4);
+    expect(
+      turntableBases.map((base) => [
+        base.position.x,
+        base.position.y,
+        base.position.z,
+      ])
+    ).toEqual([
+      [11, 0, 4.5],
+      [-11, 0, 4.5],
+      [11, 0, -4.5],
+      [-11, 0, -4.5],
+    ]);
+    expect(turntableBases[0]?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
+    expect(turntableBases[1]?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
+    expect(turntableBases[2]?.rotation.x).toBeCloseTo(-Math.PI / 2, 5);
+    expect(turntableBases[3]?.rotation.x).toBeCloseTo(-Math.PI / 2, 5);
+
+    expect(submodel.anchors?.outputFrontLeft?.position).toEqual([11, 0, 4]);
+    expect(submodel.anchors?.outputFrontRight?.position).toEqual([-11, 0, 4]);
+    expect(submodel.anchors?.outputRearLeft?.position).toEqual([11, 0, -4]);
+    expect(submodel.anchors?.outputRearRight?.position).toEqual([-11, 0, -4]);
 
     const centerFrame = group.getObjectByName("frame-3x19-67491");
     expect(centerFrame).toBeDefined();
@@ -231,31 +177,20 @@ describe("SUBMODELS_CATALOG", () => {
     expect(centerFrame?.position.z).toBeCloseTo(0, 5);
 
     const groupBounds = new THREE.Box3().setFromObject(group);
-    expect(groupBounds.min.x).toBeCloseTo(-12.5, 2);
-    expect(groupBounds.max.x).toBeCloseTo(12.5, 2);
-    expect(groupBounds.min.y).toBeCloseTo(-2.5, 2);
-    expect(groupBounds.max.y).toBeCloseTo(2.5, 2);
-    expect(groupBounds.min.z).toBeCloseTo(-4.5, 2);
-    expect(groupBounds.max.z).toBeCloseTo(4.5, 2);
+    expect(groupBounds.min.x).toBeCloseTo(-14.375, 2);
+    expect(groupBounds.max.x).toBeCloseTo(14.375, 2);
+    expect(groupBounds.min.y).toBeCloseTo(-3.375, 2);
+    expect(groupBounds.max.y).toBeCloseTo(3.375, 2);
+    expect(groupBounds.min.z).toBeCloseTo(-4.8, 2);
+    expect(groupBounds.max.z).toBeCloseTo(4.8, 2);
   });
 
-  it("builds Large Motors End with a 25 x 5 x 5 frame and two opposed Large Angular Motors", () => {
+  it("builds Large Motors End with two opposed Large Angular Motors", () => {
     const submodel = SUBMODELS_CATALOG.find((s) => s.id === "large-motors-end");
     expect(submodel).toBeDefined();
     if (!submodel) return;
 
     const group = submodel.buildMesh();
-    const frame = group.getObjectByName("submodel-frame");
-    expect(frame).toBeDefined();
-    if (!frame) return;
-
-    const size = new THREE.Box3()
-      .setFromObject(frame)
-      .getSize(new THREE.Vector3());
-
-    expect(size.x).toBeCloseTo(25, 2);
-    expect(size.y).toBeCloseTo(5, 2);
-    expect(size.z).toBeCloseTo(5, 2);
 
     const motors = group.children.filter(
       (child) => child.name === "large-angular-motor-88017"
@@ -268,9 +203,29 @@ describe("SUBMODELS_CATALOG", () => {
       return [Math.round(pos.x), Math.round(pos.y), Math.round(pos.z)] as const;
     });
     expect(hubPositions).toEqual([
-      [10, 0, 2],
-      [-10, 0, 2],
+      [11, 0, 2],
+      [-11, 0, 2],
     ]);
+
+    const turntableBases = group.children.filter(
+      (child) => child.name === "turntable-60t-base-18939"
+    );
+    expect(turntableBases).toHaveLength(2);
+    expect(
+      turntableBases.map((base) => [
+        base.position.x,
+        base.position.y,
+        base.position.z,
+      ])
+    ).toEqual([
+      [11, 0, 2.5],
+      [-11, 0, 2.5],
+    ]);
+    expect(turntableBases[0]?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
+    expect(turntableBases[1]?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
+
+    expect(submodel.anchors?.outputLeft?.position).toEqual([11, 0, 2]);
+    expect(submodel.anchors?.outputRight?.position).toEqual([-11, 0, 2]);
 
     const rearFrame = group.getObjectByName("frame-3x19-67491");
     expect(rearFrame).toBeDefined();
@@ -279,31 +234,20 @@ describe("SUBMODELS_CATALOG", () => {
     expect(rearFrame?.position.z).toBeCloseTo(-2, 5);
 
     const groupBounds = new THREE.Box3().setFromObject(group);
-    expect(groupBounds.min.x).toBeCloseTo(-12.5, 2);
-    expect(groupBounds.max.x).toBeCloseTo(12.5, 2);
-    expect(groupBounds.min.y).toBeCloseTo(-2.5, 2);
-    expect(groupBounds.max.y).toBeCloseTo(2.5, 2);
+    expect(groupBounds.min.x).toBeCloseTo(-14.375, 2);
+    expect(groupBounds.max.x).toBeCloseTo(14.375, 2);
+    expect(groupBounds.min.y).toBeCloseTo(-3.375, 2);
+    expect(groupBounds.max.y).toBeCloseTo(3.375, 2);
     expect(groupBounds.min.z).toBeCloseTo(-2.5, 2);
-    expect(groupBounds.max.z).toBeCloseTo(2.5, 2);
+    expect(groupBounds.max.z).toBeCloseTo(2.8, 2);
   });
 
-  it("builds Hip with a 19 x 7 x 7 frame, two opposed worm drives, two opposed turntable tops, and anchors", () => {
+  it("builds Hip with two opposed worm drives, two opposed turntable tops, and anchors", () => {
     const submodel = SUBMODELS_CATALOG.find((s) => s.id === "hip");
     expect(submodel).toBeDefined();
     if (!submodel) return;
 
     const group = submodel.buildMesh();
-    const frame = group.getObjectByName("submodel-frame");
-    expect(frame).toBeDefined();
-    if (!frame) return;
-
-    const size = new THREE.Box3()
-      .setFromObject(frame)
-      .getSize(new THREE.Vector3());
-
-    expect(size.x).toBeCloseTo(19, 2);
-    expect(size.y).toBeCloseTo(7, 2);
-    expect(size.z).toBeCloseTo(7, 2);
 
     const worms = group.children.filter(
       (child) => child.name === "worm-gear-6l-73763"
@@ -330,23 +274,44 @@ describe("SUBMODELS_CATALOG", () => {
     expect(groupBounds.max.x).toBeCloseTo(9.5, 2);
   });
 
-  it("builds Worm Slider with a 1 x 3 x 5 frame and centered 7660 slider block", () => {
+  it("builds Slider Guide with four thin 1 x 5 liftarms, a 27940 end hub, and an 87082 center pin", () => {
+    const submodel = SUBMODELS_CATALOG.find((s) => s.id === "slider-guide");
+    expect(submodel).toBeDefined();
+    if (!submodel) return;
+
+    const group = submodel.buildMesh();
+
+    const liftarms = group.children.filter(
+      (child) => child.name === "liftarm-thin-1x5-11478"
+    );
+    expect(liftarms).toHaveLength(4);
+    expect(liftarms.map((l) => l.position.x)).toEqual([
+      -1.25, -0.75, 0.75, 1.25,
+    ]);
+
+    const endHub = group.getObjectByName("axle-pin-connector-hub-27940");
+    expect(endHub).toBeDefined();
+    expect(endHub?.position.x).toBeCloseTo(0, 5);
+    expect(endHub?.position.y).toBeCloseTo(-2, 5);
+    expect(endHub?.position.z).toBeCloseTo(0, 5);
+
+    const centerPin = group.getObjectByName("pin-3l-center-hole-87082");
+    expect(centerPin).toBeDefined();
+    expect(centerPin?.position.x).toBeCloseTo(0, 5);
+    expect(centerPin?.position.y).toBeCloseTo(-1, 5);
+    expect(centerPin?.position.z).toBeCloseTo(0, 5);
+
+    expect(submodel.anchors?.centerHole?.position).toEqual([0, 0, 0]);
+    expect(submodel.anchors?.endLeft?.position).toEqual([0, 0, -2]);
+    expect(submodel.anchors?.endRight?.position).toEqual([0, 0, 2]);
+  });
+
+  it("builds Worm Slider with a centered 7660 slider block", () => {
     const submodel = SUBMODELS_CATALOG.find((s) => s.id === "worm-slider");
     expect(submodel).toBeDefined();
     if (!submodel) return;
 
     const group = submodel.buildMesh();
-    const frame = group.getObjectByName("submodel-frame");
-    expect(frame).toBeDefined();
-    if (!frame) return;
-
-    const size = new THREE.Box3()
-      .setFromObject(frame)
-      .getSize(new THREE.Vector3());
-
-    expect(size.x).toBeCloseTo(1, 2);
-    expect(size.y).toBeCloseTo(3, 2);
-    expect(size.z).toBeCloseTo(5, 2);
 
     const slider = group.getObjectByName("worm-gear-slider-7660");
     expect(slider).toBeDefined();
@@ -356,5 +321,86 @@ describe("SUBMODELS_CATALOG", () => {
     expect(slider?.rotation.y).toBeCloseTo(Math.PI / 2, 5);
 
     expect(submodel.anchors?.boreCenter?.position).toEqual([0, 0, 0]);
+  });
+
+  it("builds Leg with two 1 x 9 liftarms 3 studs apart, friction pins, and 1L axle pins", () => {
+    const submodel = SUBMODELS_CATALOG.find((s) => s.id === "leg");
+    expect(submodel).toBeDefined();
+    if (!submodel) return;
+
+    const group = submodel.buildMesh();
+
+    const liftarms = group.children.filter(
+      (child) => child.name === "liftarm-1x9-40490"
+    );
+    expect(liftarms).toHaveLength(2);
+    expect(liftarms.map((l) => l.position.z)).toEqual([-2, 2]);
+
+    const frictionPins = group.children.filter(
+      (child) => child.name === "pin-2l-friction-2780"
+    );
+    expect(frictionPins).toHaveLength(2);
+    expect(frictionPins.map((p) => [p.position.x, p.position.z])).toEqual([
+      [-4, -1.5],
+      [-4, 1.5],
+    ]);
+
+    const axlePins = group.children.filter(
+      (child) => child.name === "axle-pin-3749"
+    );
+    expect(axlePins).toHaveLength(2);
+    expect(axlePins.map((p) => [p.position.x, p.position.z])).toEqual([
+      [4, -1.5],
+      [4, 1.5],
+    ]);
+
+    expect(submodel.anchors?.frictionPinEnd?.position).toEqual([-4, 0, 0]);
+    expect(submodel.anchors?.axlePinEnd?.position).toEqual([4, 0, 0]);
+  });
+
+  it("builds Foot with horizontal wheel and tire, stacked 98585 and 39793 blocks, 3L axle, two friction pins, and upward 8L slider axle", () => {
+    const submodel = SUBMODELS_CATALOG.find((s) => s.id === "foot");
+    expect(submodel).toBeDefined();
+    if (!submodel) return;
+
+    const group = submodel.buildMesh();
+
+    const tire = group.getObjectByName("tire-43x28-6579");
+    const wheel = group.getObjectByName("wheel-43x28-6580");
+    expect(tire).toBeDefined();
+    expect(wheel).toBeDefined();
+    expect(tire?.position.y).toBeCloseTo(-4.5, 5);
+    expect(tire?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
+    expect(wheel?.position.y).toBeCloseTo(-4.5, 5);
+    expect(wheel?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
+
+    const roundBlock = group.getObjectByName("connector-block-round-3x3-98585");
+    const topBlock = group.getObjectByName("connector-block-3x3-39793");
+    expect(roundBlock?.position.y).toBeCloseTo(-2.25, 5);
+    expect(topBlock?.position.y).toBeCloseTo(-1.25, 5);
+
+    const axle = group.getObjectByName("axle-3l-4519");
+    expect(axle?.position.y).toBeCloseTo(-3.25, 5);
+    expect(axle?.rotation.z).toBeCloseTo(Math.PI / 2, 5);
+
+    const frictionPins = group.children.filter(
+      (child) => child.name === "pin-2l-friction-2780"
+    );
+    expect(frictionPins).toHaveLength(2);
+    expect(
+      frictionPins.map((p) => [p.position.x, p.position.y, p.position.z])
+    ).toEqual([
+      [0, -1.75, -1],
+      [0, -1.75, 1],
+    ]);
+
+    const sliderAxle = group.getObjectByName("axle-8l-stop-55013");
+    expect(sliderAxle).toBeDefined();
+    expect(sliderAxle?.position.y).toBeCloseTo(2.25, 5);
+    expect(sliderAxle?.rotation.z).toBeCloseTo(Math.PI / 2, 5);
+
+    expect(submodel.anchors?.topCenter?.position).toEqual([0, -1.25, 0]);
+    expect(submodel.anchors?.groundContact?.position).toEqual([0, -6.25, 0]);
+    expect(submodel.anchors?.sliderTip?.position).toEqual([0, 6.25, 0]);
   });
 });

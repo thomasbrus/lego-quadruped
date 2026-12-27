@@ -1,45 +1,197 @@
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+
+import { DEFAULT_ROBOT_CONFIG, computeStandingHeightRange } from "@/robot";
 
 import { renderApp } from "./render";
 
 describe("HomePage", () => {
-  it("renders the cockpit header and switches between control tabs", async () => {
+  it("renders the quadruped viewport controls and body pose drawer", async () => {
     const user = userEvent.setup();
     renderApp("/");
 
+    const header = await screen.findByRole("banner");
     expect(
-      await screen.findByRole("heading", { name: "LEGO Quadruped" })
+      within(header).getByRole("heading", { name: "LEGO Quadruped" })
     ).toBeInTheDocument();
-    expect(screen.getByText("All legs reachable")).toBeInTheDocument();
+    expect(within(header).queryByText("Pose feasible")).not.toBeInTheDocument();
+    expect(
+      within(header).queryByRole("button", { name: "Controls" })
+    ).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("tab", { name: "Single Leg" }));
-    expect(screen.getByText("Foot World Target")).toBeInTheDocument();
+    const drawer = screen.getByRole("complementary", { name: "Body Pose" });
+    expect(within(drawer).getByText("Pose feasible")).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole("heading", { name: "Body Pose" })
+    ).toBeInTheDocument();
+    expect(within(drawer).getByText("X (Forward / Back)")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Joint Jog (FK)" }));
-    expect(screen.getByText("Direct Joint Control")).toBeInTheDocument();
+    const zSliderGroup = within(drawer).getByRole("group", {
+      name: "Z (Height)",
+    });
+    const zSlider = within(zSliderGroup).getByRole("slider", { hidden: true });
+    const standingHeightRange =
+      computeStandingHeightRange(DEFAULT_ROBOT_CONFIG);
+    expect(Number(zSlider.getAttribute("min"))).toBeCloseTo(
+      standingHeightRange.min,
+      5
+    );
+    expect(Number(zSlider.getAttribute("max"))).toBeCloseTo(
+      standingHeightRange.max,
+      5
+    );
 
-    await user.click(screen.getByRole("tab", { name: "Geometry" }));
-    expect(screen.getByText("Leg Mechanism")).toBeInTheDocument();
-    expect(screen.getByText("Drive Ratios")).toBeInTheDocument();
+    // Grouped pose presets
+    expect(within(drawer).getByText("Stance")).toBeInTheDocument();
+    expect(within(drawer).getByText("Shift")).toBeInTheDocument();
+    expect(within(drawer).getByText("Rotate")).toBeInTheDocument();
+    expect(within(drawer).getByText("Lean & Look")).toBeInTheDocument();
+
+    const neutralPreset = within(drawer).getByRole("button", {
+      name: "Neutral",
+    });
+    expect(
+      within(drawer).getByRole("button", { name: "Up" })
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole("button", { name: "Down" })
+    ).toBeInTheDocument();
+    const lookLeftPreset = within(drawer).getByRole("button", {
+      name: "Look Left",
+    });
+    expect(neutralPreset).toHaveAttribute("aria-pressed", "true");
+    expect(lookLeftPreset).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(lookLeftPreset);
+    expect(lookLeftPreset).toHaveAttribute("aria-pressed", "true");
+    expect(neutralPreset).toHaveAttribute("aria-pressed", "false");
+    expect(within(drawer).getByText("Pose feasible")).toBeInTheDocument();
+
+    await user.click(neutralPreset);
+    expect(neutralPreset).toHaveAttribute("aria-pressed", "true");
+
+    // Removed tabs, hint, and redundant simulation badge
+    expect(
+      screen.queryByRole("tab", { name: "Single Leg" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("tab", { name: "Geometry" })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Drag to orbit/i)).not.toBeInTheDocument();
+
+    // Camera controls matching the submodel detail viewport
+    const orthoBtn = screen.getByRole("button", { name: "Ortho" });
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+    expect(orthoBtn).toHaveAttribute("aria-keyshortcuts", "0");
+
+    const viewMenuBtn = screen.getByRole("button", { name: "View" });
+    const views = [
+      ["Front", "1"],
+      ["Back", "2"],
+      ["Left", "3"],
+      ["Right", "4"],
+      ["Top", "5"],
+      ["Bottom", "6"],
+    ] as const;
+
+    for (const [view, key] of views) {
+      await user.click(viewMenuBtn);
+      const popover = screen.getByRole("dialog");
+      const btn = within(popover).getByRole("button", { name: view });
+      expect(btn).toBeInTheDocument();
+      expect(btn).toHaveAttribute("aria-keyshortcuts", key);
+      expect(within(btn).getByText(key)).toBeInTheDocument();
+      await user.click(btn);
+      expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
+    }
+
+    await user.click(orthoBtn);
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+
+    // Pressing 0 toggles orthographic projection
+    await user.keyboard("0");
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
+    await user.keyboard("0");
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+
+    // Pressing 1-6 triggers the corresponding camera view
+    for (const [, key] of views) {
+      if (orthoBtn.getAttribute("aria-pressed") === "true") {
+        await user.click(orthoBtn);
+      }
+      expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+      await user.keyboard(key);
+      expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
+    }
+
+    await user.click(orthoBtn);
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+
+    expect(screen.getByRole("button", { name: "Zoom in" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Zoom out" })
+    ).toBeInTheDocument();
+    const resetBtn = screen.getByRole("button", { name: "Reset camera" });
+    await user.click(resetBtn);
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+
+    // Axes toggle
+    const axesBtn = screen.getByRole("button", { name: "Axes" });
+    expect(axesBtn).toHaveAttribute("aria-pressed", "true");
+    await user.click(axesBtn);
+    expect(axesBtn).toHaveAttribute("aria-pressed", "false");
+
+    // Mobile drawer toggle lives on top of the viewport
+    const viewport = screen.getByRole("main");
+    const controlsBtn = within(viewport).getByRole("button", {
+      name: "Controls",
+    });
+    expect(controlsBtn).toHaveAttribute("aria-expanded", "false");
+    await user.click(controlsBtn);
+    expect(controlsBtn).toHaveAttribute("aria-expanded", "true");
+
+    await user.click(within(drawer).getByRole("button", { name: "Close" }));
+    expect(controlsBtn).toHaveAttribute("aria-expanded", "false");
   });
-  it("restores cockpit tab, selected leg, and control mode from URL search params", async () => {
+
+  it("persists axes display toggle in URL search params and restores it on reload", async () => {
     const user = userEvent.setup();
-    const { router } = renderApp("/?tab=leg&leg=RR&mode=fk");
+    const { router } = renderApp("/?axes=false");
 
-    expect(await screen.findByText("Direct Joint Control")).toBeInTheDocument();
-    expect(router.state.location.search).toEqual({
-      tab: "leg",
-      leg: "RR",
-      mode: "fk",
-    });
+    const axesBtn = await screen.findByRole("button", { name: "Axes" });
+    expect(axesBtn).toHaveAttribute("aria-pressed", "false");
 
-    await user.click(screen.getByRole("tab", { name: "Body Pose" }));
-    expect(router.state.location.search).toEqual({
-      leg: "RR",
-      mode: "fk",
+    const nav = screen.getByRole("navigation", { name: "Primary navigation" });
+    expect(
+      within(nav).getByRole("link", { name: "Simulation" })
+    ).toHaveAttribute("aria-current", "page");
+
+    await user.click(axesBtn);
+    expect(axesBtn).toHaveAttribute("aria-pressed", "true");
+    expect(router.state.location.search).toEqual({});
+  });
+
+  it("navigates to the root page when clicking the header branding", async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp("/parts");
+
+    expect(
+      await screen.findByRole("heading", { name: "Parts" })
+    ).toBeInTheDocument();
+
+    const header = screen.getByRole("banner");
+    const brandLink = within(header).getByRole("link", {
+      name: "LEGO Quadruped",
     });
+    expect(brandLink).toHaveAttribute("href", "/");
+
+    await user.click(brandLink);
+
+    expect(router.state.location.pathname).toBe("/");
+    expect(
+      await screen.findByRole("complementary", { name: "Body Pose" })
+    ).toBeInTheDocument();
   });
 });
 
@@ -146,20 +298,15 @@ describe("SubmodelsPage", () => {
     expect(
       screen.getByRole("heading", { name: "Large Motors End" })
     ).toBeInTheDocument();
-    expect(screen.getAllByText("13 × 11 × 6 studs")).toHaveLength(2);
-    expect(screen.getByText("13 × 7 × 5 studs")).toBeInTheDocument();
-    expect(screen.getByText("25 × 9 × 5 studs")).toBeInTheDocument();
-    expect(screen.getByText("25 × 5 × 5 studs")).toBeInTheDocument();
     expect(screen.getByText("Robot Inventor Hub")).toBeInTheDocument();
     expect(screen.getByText("SPIKE Prime Hub")).toBeInTheDocument();
     expect(screen.getByText("Medium Angular Motor")).toBeInTheDocument();
     expect(screen.getByText("4 × Large Angular Motor")).toBeInTheDocument();
     expect(screen.getByText("2 × Large Angular Motor")).toBeInTheDocument();
 
-    const frameBtn = screen.getByRole("button", { name: "Frame" });
-    expect(frameBtn).toHaveAttribute("aria-pressed", "true");
-    await user.click(frameBtn);
-    expect(frameBtn).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.queryByRole("button", { name: "Frame" })
+    ).not.toBeInTheDocument();
 
     const axesBtn = screen.getByRole("button", { name: "Axes" });
     expect(axesBtn).toHaveAttribute("aria-pressed", "true");
@@ -203,7 +350,6 @@ describe("SubmodelsPage", () => {
     expect(
       await screen.findByRole("heading", { name: "Front Hub" })
     ).toBeInTheDocument();
-    expect(screen.getByText("13 × 11 × 6 studs")).toBeInTheDocument();
     expect(screen.getByText("Robot Inventor Hub")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "All submodels" })).toHaveAttribute(
       "href",
@@ -212,16 +358,28 @@ describe("SubmodelsPage", () => {
 
     const orthoBtn = screen.getByRole("button", { name: "Ortho" });
     expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+    expect(orthoBtn).toHaveAttribute("aria-keyshortcuts", "0");
 
     const viewMenuBtn = screen.getByRole("button", { name: "View" });
     expect(
       screen.queryByRole("button", { name: "Front" })
     ).not.toBeInTheDocument();
 
-    for (const view of ["Front", "Back", "Left", "Right", "Top", "Bottom"]) {
+    const submodelViews = [
+      ["Front", "1"],
+      ["Back", "2"],
+      ["Left", "3"],
+      ["Right", "4"],
+      ["Top", "5"],
+      ["Bottom", "6"],
+    ] as const;
+
+    for (const [view, key] of submodelViews) {
       await user.click(viewMenuBtn);
       const btn = screen.getByRole("button", { name: view });
       expect(btn).toBeInTheDocument();
+      expect(btn).toHaveAttribute("aria-keyshortcuts", key);
+      expect(within(btn).getByText(key)).toBeInTheDocument();
       await user.click(btn);
       expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
       expect(
@@ -230,6 +388,10 @@ describe("SubmodelsPage", () => {
     }
 
     await user.click(orthoBtn);
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+    await user.keyboard("3");
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
+    await user.keyboard("0");
     expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
     await user.click(orthoBtn);
     expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
@@ -243,10 +405,9 @@ describe("SubmodelsPage", () => {
     await user.click(resetBtn);
     expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
 
-    const frameBtn = screen.getByRole("button", { name: "Frame" });
-    expect(frameBtn).toHaveAttribute("aria-pressed", "true");
-    await user.click(frameBtn);
-    expect(frameBtn).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.queryByRole("button", { name: "Frame" })
+    ).not.toBeInTheDocument();
 
     const axesBtn = screen.getByRole("button", { name: "Axes" });
     expect(axesBtn).toHaveAttribute("aria-pressed", "true");
@@ -268,9 +429,7 @@ describe("SubmodelsPage", () => {
 
   it("persists display toggles in URL search params and restores them on reload", async () => {
     const user = userEvent.setup();
-    const { router } = renderApp(
-      "/submodels/medium-motor?axes=false&frame=false"
-    );
+    const { router } = renderApp("/submodels/medium-motor?axes=false");
 
     expect(
       await screen.findByRole("heading", { name: "Medium Motor" })
@@ -279,13 +438,8 @@ describe("SubmodelsPage", () => {
       "aria-pressed",
       "false"
     );
-    expect(screen.getByRole("button", { name: "Frame" })).toHaveAttribute(
-      "aria-pressed",
-      "false"
-    );
 
     await user.click(screen.getByRole("button", { name: "Axes" }));
-    await user.click(screen.getByRole("button", { name: "Frame" }));
 
     expect(router.state.location.search).toEqual({});
   });

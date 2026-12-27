@@ -1,19 +1,9 @@
 import { cn } from "cn";
-import {
-  ChevronDownIcon,
-  MinusIcon,
-  PlusIcon,
-  RotateCcwIcon,
-} from "lucide-react";
+import { MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type * as THREE from "three";
 
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import {
@@ -21,6 +11,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { CameraProjectionControl } from "@/components/viewport/camera-projection-control";
+import {
+  CameraViewPopover,
+  type DirectionalCameraView,
+} from "@/components/viewport/camera-view-popover";
 import {
   clearHmrCameraState,
   readHmrCameraState,
@@ -32,22 +27,9 @@ import { m } from "@/paraglide/messages";
 import {
   PartPreviewScene,
   parsePreviewCameraState,
-  type PreviewCameraView,
   type PreviewGridMode,
   type PreviewProjectionMode,
 } from "./part-preview-scene";
-
-const CAMERA_VIEWS: readonly {
-  view: Exclude<PreviewCameraView, "iso">;
-  getLabel: () => string;
-}[] = [
-  { view: "front", getLabel: () => m.viewport_camera_front() },
-  { view: "back", getLabel: () => m.viewport_camera_back() },
-  { view: "left", getLabel: () => m.viewport_camera_left() },
-  { view: "right", getLabel: () => m.viewport_camera_right() },
-  { view: "top", getLabel: () => m.viewport_camera_top() },
-  { view: "bottom", getLabel: () => m.viewport_camera_bottom() },
-];
 
 interface CanvasActionButtonProps {
   label: string;
@@ -86,10 +68,10 @@ interface PartPreviewCanvasProps {
   partName: string;
   buildMesh: () => THREE.Group;
   showAxes: boolean;
-  showFrame?: boolean;
   gridMode?: PreviewGridMode;
   showViewControls?: boolean;
   enableZoom?: boolean;
+  enablePan?: boolean;
   className?: string;
 }
 
@@ -98,10 +80,10 @@ export function PartPreviewCanvas({
   partName,
   buildMesh,
   showAxes,
-  showFrame = true,
   gridMode = "stud-edges",
   showViewControls = false,
   enableZoom = false,
+  enablePan = false,
   className,
 }: PartPreviewCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -109,17 +91,13 @@ export function PartPreviewCanvas({
   const [webglUnavailable, setWebglUnavailable] = useState(false);
   const [projectionMode, setProjectionMode] =
     useState<PreviewProjectionMode>("perspective");
-  const [viewsOpen, setViewsOpen] = useState(false);
 
-  const handleSelectView = (view: Exclude<PreviewCameraView, "iso">) => {
+  const handleSelectView = (view: DirectionalCameraView) => {
     sceneRef.current?.setCameraView(view);
     setProjectionMode("orthographic");
-    setViewsOpen(false);
   };
 
-  const handleToggleOrtho = () => {
-    const next: PreviewProjectionMode =
-      projectionMode === "orthographic" ? "perspective" : "orthographic";
+  const handleChangeProjection = (next: PreviewProjectionMode) => {
     sceneRef.current?.setProjectionMode(next);
     setProjectionMode(next);
   };
@@ -143,9 +121,9 @@ export function PartPreviewCanvas({
     try {
       const scene = new PartPreviewScene(el, buildMesh, {
         showAxes,
-        showFrame,
         gridMode,
         enableZoom,
+        enablePan,
         initialCameraState: savedCameraState ?? undefined,
         onCameraChange: cameraStorageKey
           ? (state) => writeHmrCameraState(cameraStorageKey, state)
@@ -172,15 +150,11 @@ export function PartPreviewCanvas({
       return undefined;
     }
     // Mount scene once per part builder; display toggles update imperatively below.
-  }, [buildMesh, enableZoom, cameraStorageKey]);
+  }, [buildMesh, enableZoom, enablePan, cameraStorageKey]);
 
   useEffect(() => {
     sceneRef.current?.setAxesVisible(showAxes);
   }, [showAxes]);
-
-  useEffect(() => {
-    sceneRef.current?.setFrameVisible(showFrame);
-  }, [showFrame]);
 
   useEffect(() => {
     sceneRef.current?.setGridMode(gridMode);
@@ -207,39 +181,15 @@ export function PartPreviewCanvas({
 
       {showViewControls && (
         <div className="absolute top-2.5 left-2.5 flex items-center gap-1 rounded-lg border border-border bg-card/90 p-1">
-          <Popover open={viewsOpen} onOpenChange={setViewsOpen}>
-            <PopoverTrigger render={<Button variant="ghost" size="sm" />}>
-              {m.viewport_camera_views()}
-              <ChevronDownIcon data-icon="inline-end" className="size-3.5" />
-            </PopoverTrigger>
-            <PopoverContent side="bottom" align="start" className="w-40">
-              <div className="grid grid-cols-2 gap-1">
-                {CAMERA_VIEWS.map(({ view, getLabel }) => (
-                  <Button
-                    key={view}
-                    variant="ghost"
-                    size="sm"
-                    className="justify-start"
-                    onClick={() => handleSelectView(view)}
-                  >
-                    {getLabel()}
-                  </Button>
-                ))}
-              </div>
-            </PopoverContent>
-          </Popover>
+          <CameraViewPopover onSelectView={handleSelectView} />
           <Separator
             orientation="vertical"
             className="mx-0.5 h-4 data-vertical:self-center"
           />
-          <Button
-            variant={projectionMode === "orthographic" ? "secondary" : "ghost"}
-            size="sm"
-            aria-pressed={projectionMode === "orthographic"}
-            onClick={handleToggleOrtho}
-          >
-            {m.viewport_camera_ortho()}
-          </Button>
+          <CameraProjectionControl
+            value={projectionMode}
+            onChange={handleChangeProjection}
+          />
         </div>
       )}
 

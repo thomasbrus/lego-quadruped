@@ -77,10 +77,6 @@ export interface LegMountConfig {
 }
 
 export interface BodyConfig {
-  /** Schematic body chassis dimensions (studs). */
-  length: number;
-  width: number;
-  height: number;
   /** Default standing height of body center above ground z = 0 (studs). */
   nominalHeight: number;
   /** Default lateral foot stance offset relative to each hip mount (studs, outward from body). */
@@ -181,6 +177,6 @@ export interface SolvedLegState {
 
 export interface RobotPoseSolution {
   bodyPose: BodyPose;
-  allReachable: boolean;
+  feasible: boolean;
   legs: Record<LegId, SolvedLegState>;
 }

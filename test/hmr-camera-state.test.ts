@@ -95,8 +95,20 @@ describe("hmr-camera-state storage", () => {
     ).toBeNull();
 
     expect(
-      parseRobotCameraState({ position: [10, 20, 30], target: [0, 9, 0] })
-    ).toEqual({ position: [10, 20, 30], target: [0, 9, 0] });
+      parseRobotCameraState({
+        projectionMode: "orthographic",
+        view: "top",
+        position: [10, 20, 30],
+        target: [0, 9, 0],
+        orthoZoom: 1.2,
+      })
+    ).toEqual({
+      projectionMode: "orthographic",
+      view: "top",
+      position: [10, 20, 30],
+      target: [0, 9, 0],
+      orthoZoom: 1.2,
+    });
     expect(
       parseRobotCameraState({ position: [10, 20], target: [0, 9, 0] })
     ).toBeNull();
