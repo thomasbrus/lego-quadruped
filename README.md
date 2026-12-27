@@ -1,6 +1,6 @@
 # LEGO Quadruped
 
-Web control interface for a LEGO Pybricks quadruped, built with TanStack Start, Tailwind CSS, shadcn (`base-rhea`), Paraglide JS, and [`pybricks-direct`](https://github.com/thomasbrus/pybricks-direct).
+Web control interface for a LEGO Pybricks quadruped, built with TanStack Start and [`pybricks-direct`](https://github.com/thomasbrus/pybricks-direct).
 
 ## Getting Started
 
