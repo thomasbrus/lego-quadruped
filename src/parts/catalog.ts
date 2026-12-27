@@ -2,6 +2,8 @@ import type * as THREE from "three";
 
 import { m } from "@/paraglide/messages";
 
+import { createCachedPartMeshBuilder } from "./mesh-cache";
+
 import {
   createLargeAngularMotorGroup,
   createMediumAngularMotorGroup,
@@ -65,7 +67,7 @@ export interface PartDefinition {
   buildMesh: () => THREE.Group;
 }
 
-export const PARTS_CATALOG: readonly PartDefinition[] = [
+const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
   {
     id: "69779",
     partNumber: "69779",
@@ -586,3 +588,10 @@ export const PARTS_CATALOG: readonly PartDefinition[] = [
     buildMesh: createLiftarmThin1x5Group,
   },
 ] as const;
+
+export const PARTS_CATALOG: readonly PartDefinition[] = RAW_PARTS_CATALOG.map(
+  (part) => ({
+    ...part,
+    buildMesh: createCachedPartMeshBuilder(part.buildMesh),
+  })
+);

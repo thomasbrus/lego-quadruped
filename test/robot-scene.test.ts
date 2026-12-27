@@ -1,8 +1,24 @@
+import * as THREE from "three";
 import type * as ThreeModule from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import {
+  DEFAULT_ROBOT_CONFIG,
+  QUADRUPED_ASSEMBLY,
+  buildChassisAssemblyGroup,
+} from "@/assembly";
+import { HardwareHighlighter } from "@/components/viewport/hardware-highlighter";
 import { RobotScene } from "@/components/viewport/robot-scene";
-import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
+import {
+  createCachedPartMeshBuilder,
+  disposeObject3D,
+  isSharedGeometry,
+} from "@/parts";
+import {
+  computeNominalWorldFeet,
+  createNeutralBodyPose,
+  solveRobotBodyPose,
+} from "@/robot";
 
 const { fakeRendererRef } = vi.hoisted(() => ({
   fakeRendererRef: {
@@ -103,5 +119,122 @@ describe("RobotScene", () => {
       rafSpy.mockRestore();
       cancelSpy.mockRestore();
     }
+  });
+
+  it("lazily constructs the ghost rig only when a staged pose is shown", () => {
+    const originalResizeObserver = window.ResizeObserver;
+    window.ResizeObserver = class MockResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    const rafSpy = vi
+      .spyOn(globalThis, "requestAnimationFrame")
+      .mockImplementation(() => 1);
+    const cancelSpy = vi
+      .spyOn(globalThis, "cancelAnimationFrame")
+      .mockImplementation(() => {});
+
+    const container = document.createElement("div");
+    const scene = new RobotScene(container, DEFAULT_ROBOT_CONFIG);
+
+    try {
+      const internalScene = (scene as unknown as { scene: THREE.Scene }).scene;
+      expect(internalScene.getObjectByName("robot-ghost-body")).toBeUndefined();
+
+      scene.updateGhost(null);
+      expect(internalScene.getObjectByName("robot-ghost-body")).toBeUndefined();
+
+      const nominalFeet = computeNominalWorldFeet(DEFAULT_ROBOT_CONFIG);
+      const neutral = createNeutralBodyPose(DEFAULT_ROBOT_CONFIG);
+      const solution = solveRobotBodyPose(
+        DEFAULT_ROBOT_CONFIG,
+        neutral,
+        nominalFeet
+      );
+      scene.updateGhost(solution);
+
+      const ghostBody = internalScene.getObjectByName("robot-ghost-body");
+      expect(ghostBody).toBeDefined();
+      expect(ghostBody?.visible).toBe(true);
+    } finally {
+      scene.dispose();
+      window.ResizeObserver = originalResizeObserver;
+      rafSpy.mockRestore();
+      cancelSpy.mockRestore();
+    }
+  });
+});
+
+describe("HardwareHighlighter", () => {
+  it("skips no-op null highlights and restores materials cleanly", () => {
+    const bodyGroup = new THREE.Group();
+    bodyGroup.add(buildChassisAssemblyGroup(QUADRUPED_ASSEMBLY));
+
+    const highlighter = new HardwareHighlighter();
+    const materials: THREE.Material[] = [];
+    bodyGroup.traverse((obj) => {
+      if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
+        if (Array.isArray(obj.material)) {
+          materials.push(...obj.material);
+        } else {
+          materials.push(obj.material);
+        }
+      }
+    });
+
+    const initialVersions = materials.map((m) => m.version);
+    const initialTransparentCount = materials.filter(
+      (m) => m.transparent
+    ).length;
+    highlighter.apply(bodyGroup, null);
+    expect(materials.map((m) => m.version)).toEqual(initialVersions);
+
+    highlighter.apply(bodyGroup, { kind: "hub", hubId: "front" });
+    const dimmedCount = materials.filter((m) => m.transparent).length;
+    expect(dimmedCount).toBeGreaterThan(initialTransparentCount);
+
+    highlighter.apply(bodyGroup, null);
+    expect(materials.filter((m) => m.transparent).length).toBe(
+      initialTransparentCount
+    );
+
+    disposeObject3D(bodyGroup);
+  });
+});
+
+describe("part mesh geometry cache", () => {
+  it("shares geometries across instances, clones materials independently, and preserves shared geometries on dispose", () => {
+    const buildRaw = vi.fn(() => {
+      const group = new THREE.Group();
+      const geom = new THREE.BoxGeometry(1, 1, 1);
+      const mat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+      group.add(new THREE.Mesh(geom, mat));
+      return group;
+    });
+
+    const buildCached = createCachedPartMeshBuilder(buildRaw);
+    const first = buildCached();
+    const second = buildCached();
+
+    expect(buildRaw).toHaveBeenCalledTimes(1);
+
+    const firstMesh = first.children[0] as THREE.Mesh;
+    const secondMesh = second.children[0] as THREE.Mesh;
+    expect(firstMesh.geometry).toBe(secondMesh.geometry);
+    expect(isSharedGeometry(firstMesh.geometry)).toBe(true);
+    expect(firstMesh.material).not.toBe(secondMesh.material);
+
+    const geomDisposeSpy = vi.spyOn(firstMesh.geometry, "dispose");
+    const matDisposeSpy = vi.spyOn(
+      firstMesh.material as THREE.Material,
+      "dispose"
+    );
+
+    disposeObject3D(first);
+    expect(geomDisposeSpy).not.toHaveBeenCalled();
+    expect(matDisposeSpy).toHaveBeenCalledTimes(1);
+
+    disposeObject3D(second);
   });
 });

@@ -46,6 +46,11 @@ export {
   type LiftarmOptions,
 } from "./liftarms";
 export {
+  createCachedPartMeshBuilder,
+  disposeObject3D,
+  isSharedGeometry,
+} from "./mesh-cache";
+export {
   LEGO_COLORS,
   SCHEMATIC_COLORS,
   type LegoColorMapping,

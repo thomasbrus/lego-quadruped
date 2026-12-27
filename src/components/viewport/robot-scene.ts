@@ -7,6 +7,7 @@ import {
 } from "@/assembly";
 import { createAxisArrowsGroup } from "@/components/parts/axis-arrows";
 import type { HardwareHighlight } from "@/hubs";
+import { disposeObject3D } from "@/parts";
 import {
   LEG_IDS,
   type LegId,
@@ -48,21 +49,26 @@ export interface RobotSceneOptions {
   onCameraChange?: (state: RobotCameraState) => void;
 }
 
+interface GhostRig {
+  readonly bodyGroup: THREE.Group;
+  readonly legVisuals: Record<LegId, LegVisuals>;
+  readonly fade: GhostFadeController;
+}
+
 export class RobotScene {
   private static readonly PERSPECTIVE_FOV = 42;
   private readonly container: HTMLElement;
+  private readonly config: RobotConfig;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly cameraRig: CameraRig;
   private readonly assembly: RobotAssembly;
   private readonly centerPivotVerticalOffset: number;
   private readonly bodyGroup: THREE.Group;
-  private readonly ghostBodyGroup: THREE.Group;
-  private readonly ghostFade: GhostFadeController;
+  private ghostRig: GhostRig | null = null;
   private readonly highlighter = new HardwareHighlighter();
   private readonly axesGroup: THREE.Group;
   private readonly legVisuals: Record<LegId, LegVisuals>;
-  private readonly ghostLegVisuals: Record<LegId, LegVisuals>;
   private readonly supportPolyLine: THREE.LineLoop;
   private readonly resizeObserver: ResizeObserver;
   private liveSolutionSampler: (() => RobotPoseSolution | null) | null = null;
@@ -76,6 +82,7 @@ export class RobotScene {
     options: RobotSceneOptions = {}
   ) {
     this.container = container;
+    this.config = config;
     this.assembly = options.assembly ?? QUADRUPED_ASSEMBLY;
     this.centerPivotVerticalOffset = config.leg.centerPivotVerticalOffset;
 
@@ -165,29 +172,6 @@ export class RobotScene {
       this.scene.add(leg.linkageGroup);
     }
 
-    this.ghostBodyGroup = new THREE.Group();
-    this.ghostBodyGroup.name = "robot-ghost-body";
-    this.ghostBodyGroup.add(buildChassisAssemblyGroup(this.assembly));
-    this.ghostBodyGroup.visible = false;
-    this.scene.add(this.ghostBodyGroup);
-
-    this.ghostLegVisuals = {} as Record<LegId, LegVisuals>;
-    for (const id of LEG_IDS) {
-      const ghostLeg = createLegVisuals(
-        id,
-        config,
-        this.assembly,
-        this.ghostBodyGroup
-      );
-      ghostLeg.linkageGroup.visible = false;
-      this.ghostLegVisuals[id] = ghostLeg;
-    }
-    this.ghostFade = new GhostFadeController(
-      this.ghostBodyGroup,
-      createGhostDepthMaterial(),
-      createGhostSilhouetteMaterial()
-    );
-
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
 
@@ -267,22 +251,53 @@ export class RobotScene {
     attr.needsUpdate = true;
   }
 
+  private ensureGhostRig(): GhostRig {
+    if (this.ghostRig) return this.ghostRig;
+
+    const bodyGroup = new THREE.Group();
+    bodyGroup.name = "robot-ghost-body";
+    bodyGroup.add(buildChassisAssemblyGroup(this.assembly));
+    bodyGroup.visible = false;
+    this.scene.add(bodyGroup);
+
+    const legVisuals = {} as Record<LegId, LegVisuals>;
+    for (const id of LEG_IDS) {
+      const ghostLeg = createLegVisuals(
+        id,
+        this.config,
+        this.assembly,
+        bodyGroup
+      );
+      ghostLeg.linkageGroup.visible = false;
+      legVisuals[id] = ghostLeg;
+    }
+    const fade = new GhostFadeController(
+      bodyGroup,
+      createGhostDepthMaterial(),
+      createGhostSilhouetteMaterial()
+    );
+
+    this.ghostRig = { bodyGroup, legVisuals, fade };
+    return this.ghostRig;
+  }
+
   public updateGhost(solution: RobotPoseSolution | null) {
     if (!solution) {
-      this.ghostFade.hide();
+      this.ghostRig?.fade.hide();
       return;
     }
 
-    this.ghostFade.show(solution.feasible);
-    toThreeVec3(solution.bodyPose.position, this.ghostBodyGroup.position);
+    const ghost = this.ensureGhostRig();
+    ghost.fade.show(solution.feasible);
+    toThreeVec3(solution.bodyPose.position, ghost.bodyGroup.position);
     toThreeQuaternion(
       solution.bodyPose.orientation,
-      this.ghostBodyGroup.quaternion
+      ghost.bodyGroup.quaternion
     );
 
     for (const id of LEG_IDS) {
       updateLegVisuals(
-        this.ghostLegVisuals[id],
+        ghost.legVisuals[id],
         solution.legs[id],
         this.assembly,
         this.centerPivotVerticalOffset
@@ -350,7 +365,7 @@ export class RobotScene {
     if (liveSolution) {
       this.update(liveSolution);
     }
-    this.ghostFade.step(dtSeconds);
+    this.ghostRig?.fade.step(dtSeconds);
     this.cameraRig.update();
     this.renderer.render(this.scene, this.cameraRig.activeCamera);
   };
@@ -361,19 +376,7 @@ export class RobotScene {
     this.resizeObserver.disconnect();
     this.cameraRig.dispose();
 
-    this.scene.traverse((obj) => {
-      if (obj instanceof THREE.Mesh || obj instanceof THREE.Line) {
-        obj.geometry.dispose();
-        if (Array.isArray(obj.material)) {
-          obj.material.forEach((mat) => mat.dispose());
-        } else {
-          obj.material.dispose();
-        }
-      } else if (obj instanceof THREE.Sprite) {
-        obj.material.map?.dispose();
-        obj.material.dispose();
-      }
-    });
+    disposeObject3D(this.scene);
 
     this.renderer.dispose();
     if (this.renderer.domElement.parentElement === this.container) {

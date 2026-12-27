@@ -5,7 +5,11 @@ import {
   getHubChassisPartTarget,
   resolveChassisPartObject,
 } from "@/assembly";
-import { getHubMappings, type HardwareHighlight } from "@/hubs";
+import {
+  getHubMappings,
+  isSameHardwareHighlight,
+  type HardwareHighlight,
+} from "@/hubs";
 
 const HIGHLIGHT_EMISSIVE_COLOR = 0x38bdf8;
 const HIGHLIGHT_PRIMARY_EMISSIVE_INTENSITY = 0.45;
@@ -43,11 +47,21 @@ export class HardwareHighlighter {
     THREE.Material,
     SavedMaterialState
   >();
+  private currentHighlight: HardwareHighlight | null = null;
 
   public apply(
     bodyGroup: THREE.Object3D,
     highlight: HardwareHighlight | null
   ): void {
+    if (
+      this.currentHighlight === highlight ||
+      (highlight !== null &&
+        isSameHardwareHighlight(this.currentHighlight, highlight))
+    ) {
+      return;
+    }
+    this.currentHighlight = highlight;
+
     const primaryRoots: THREE.Object3D[] = [];
     const secondaryRoots: THREE.Object3D[] = [];
 
@@ -80,13 +94,18 @@ export class HardwareHighlighter {
     collectObjectMaterials(primaryRoots, primaryMaterials);
     collectObjectMaterials(secondaryRoots, secondaryMaterials);
 
+    const visitedMaterials = new Set<THREE.Material>();
     bodyGroup.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh || obj instanceof THREE.Line)) return;
       const materials = Array.isArray(obj.material)
         ? obj.material
         : [obj.material];
       for (const mat of materials) {
+        if (visitedMaterials.has(mat)) continue;
+        visitedMaterials.add(mat);
+
         const saved = this.getOrSaveMaterialState(mat);
+        const prevTransparent = mat.transparent;
         if (!highlight) {
           this.restoreMaterialState(mat, saved);
         } else if (primaryMaterials.has(mat)) {
@@ -107,7 +126,9 @@ export class HardwareHighlighter {
           mat.opacity = Math.min(saved.opacity, HIGHLIGHT_DIMMED_OPACITY);
           mat.depthWrite = false;
         }
-        mat.needsUpdate = true;
+        if (mat.transparent !== prevTransparent) {
+          mat.needsUpdate = true;
+        }
       }
     });
   }
