@@ -330,7 +330,7 @@ export class DualHubController {
       if (!hub) continue;
       void hub
         .motor(entry.port)
-        .stop("coast")
+        .stop("brake")
         .catch(() => {});
     }
     this.emit();
