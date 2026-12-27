@@ -141,6 +141,7 @@ function HomePage() {
   };
 
   const handleApplyPose = () => {
+    if (!stagedSolution.feasible) return;
     executePose(stagedPose);
   };
 
@@ -230,7 +231,9 @@ function HomePage() {
               {m.pose_panel_title()}
             </Text>
             <div className="flex items-center gap-2">
-              {hubSnapshot.isMoving ? (
+              {hasStagedChanges && !stagedSolution.feasible ? (
+                <Badge variant="destructive">{m.pose_status_limited()}</Badge>
+              ) : hubSnapshot.isMoving ? (
                 <Badge variant="secondary">{m.pose_status_moving()}</Badge>
               ) : (
                 <Badge
@@ -286,6 +289,7 @@ function HomePage() {
                 config={config}
                 pose={stagedPose}
                 hasStagedChanges={hasStagedChanges}
+                isStagedFeasible={stagedSolution.feasible}
                 isMoving={hubSnapshot.isMoving}
                 connected={hubSnapshot.connected}
                 onStagePose={setStagedPose}

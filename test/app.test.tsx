@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -170,6 +170,43 @@ describe("HomePage", () => {
 
     await user.click(within(drawer).getByRole("button", { name: "Close" }));
     expect(controlsBtn).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("disables Apply Pose when the staged pose is unreachable and allows cancelling", async () => {
+    const user = userEvent.setup();
+    renderApp("/");
+
+    const drawer = await screen.findByRole("complementary", {
+      name: "Controls",
+    });
+
+    const xSliderGroup = within(drawer).getByRole("group", {
+      name: "X (Forward / Back)",
+    });
+    const xSlider = within(xSliderGroup).getByRole("slider", { hidden: true });
+
+    // Small feasible shift enables Apply Pose once simulated hubs connect
+    fireEvent.change(xSlider, { target: { value: "0.5" } });
+    const applyBtn = within(drawer).getByRole("button", {
+      name: "Apply Pose",
+    });
+    await waitFor(() => expect(applyBtn).toBeEnabled());
+    expect(within(drawer).getByText("Pose feasible")).toBeInTheDocument();
+
+    // Extreme shift reaches kinematic limits and disables Apply Pose
+    fireEvent.change(xSlider, { target: { value: "4" } });
+    expect(within(drawer).getByText("Limit reached")).toBeInTheDocument();
+    expect(applyBtn).toBeDisabled();
+
+    // Cancel remains enabled and restores the feasible commanded pose
+    const cancelBtn = within(drawer).getByRole("button", { name: "Cancel" });
+    expect(cancelBtn).toBeEnabled();
+    await user.click(cancelBtn);
+
+    expect(
+      within(drawer).queryByRole("button", { name: "Apply Pose" })
+    ).not.toBeInTheDocument();
+    expect(within(drawer).getByText("Pose feasible")).toBeInTheDocument();
   });
 
   it("persists axes display toggle in URL search params and restores it on reload", async () => {

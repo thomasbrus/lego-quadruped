@@ -123,6 +123,7 @@ interface BodyPosePanelProps {
   config: RobotConfig;
   pose: BodyPose;
   hasStagedChanges: boolean;
+  isStagedFeasible: boolean;
   isMoving: boolean;
   connected: boolean;
   onStagePose: (pose: BodyPose) => void;
@@ -137,6 +138,7 @@ export function BodyPosePanel({
   config,
   pose,
   hasStagedChanges,
+  isStagedFeasible,
   isMoving,
   connected,
   onStagePose,
@@ -262,7 +264,7 @@ export function BodyPosePanel({
               variant="default"
               size="lg"
               className="flex-1"
-              disabled={!connected}
+              disabled={!connected || !isStagedFeasible}
               onClick={onApplyPose}
             >
               <CheckIcon className="size-4" />
