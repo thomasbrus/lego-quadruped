@@ -118,12 +118,7 @@ function HomePage() {
 
   const hasStagedChanges = !areBodyPosesEqual(stagedPose, commandedPose);
 
-  let ghostSolution: RobotPoseSolution | null = null;
-  if (hasStagedChanges) {
-    ghostSolution = stagedSolution;
-  } else if (hubSnapshot.isMoving || hubSnapshot.targetMotorsByLeg !== null) {
-    ghostSolution = commandedSolution;
-  }
+  const ghostSolution = hasStagedChanges ? stagedSolution : null;
 
   const sampleLiveSolution = hubSnapshot.isMoving
     ? () =>

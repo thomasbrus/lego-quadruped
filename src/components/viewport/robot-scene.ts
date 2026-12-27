@@ -42,21 +42,118 @@ export interface RobotSceneOptions {
   onCameraChange?: (state: RobotCameraState) => void;
 }
 
-function applyGhostMaterial(
+const GHOST_DEPTH_RENDER_ORDER = 10;
+const GHOST_SURFACE_RENDER_ORDER = 11;
+const GHOST_FADE_OUT_SECONDS = 0.28;
+
+const GHOST_FEASIBLE_COLOR = 0x38bdf8;
+const GHOST_FEASIBLE_RIM_COLOR = 0xbae6fd;
+const GHOST_LIMITED_COLOR = 0xf87171;
+const GHOST_LIMITED_RIM_COLOR = 0xfecaca;
+
+const GHOST_VERTEX_SHADER = /* glsl */ `
+varying vec3 vNormalView;
+varying vec3 vViewDir;
+
+void main() {
+  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+  vNormalView = normalize(normalMatrix * normal);
+  vViewDir = projectionMatrix[3][3] > 0.5
+    ? vec3(0.0, 0.0, 1.0)
+    : normalize(-mvPosition.xyz);
+  gl_Position = projectionMatrix * mvPosition;
+}
+`;
+
+const GHOST_FRAGMENT_SHADER = /* glsl */ `
+uniform vec3 uColor;
+uniform vec3 uRimColor;
+uniform float uBaseOpacity;
+uniform float uRimOpacity;
+uniform float uFresnelPower;
+uniform float uOpacityScale;
+
+varying vec3 vNormalView;
+varying vec3 vViewDir;
+
+void main() {
+  vec3 normal = normalize(vNormalView);
+  vec3 viewDir = normalize(vViewDir);
+  float ndotv = abs(dot(normal, viewDir));
+  float fresnel = pow(1.0 - clamp(ndotv, 0.0, 1.0), uFresnelPower);
+  float shade = 0.85 + 0.15 * (0.5 + 0.5 * normal.y);
+  vec3 color = mix(uColor, uRimColor, fresnel) * shade;
+  float alpha = mix(uBaseOpacity, uRimOpacity, fresnel) * uOpacityScale;
+  gl_FragColor = vec4(color, alpha);
+}
+`;
+
+interface GhostSilhouetteUniforms {
+  [uniform: string]: THREE.IUniform<unknown>;
+  uColor: THREE.IUniform<THREE.Color>;
+  uRimColor: THREE.IUniform<THREE.Color>;
+  uBaseOpacity: THREE.IUniform<number>;
+  uRimOpacity: THREE.IUniform<number>;
+  uFresnelPower: THREE.IUniform<number>;
+  uOpacityScale: THREE.IUniform<number>;
+}
+
+function createGhostDepthMaterial(): THREE.MeshBasicMaterial {
+  // Runs in the transparent queue after opaque geometry so the ghost never
+  // occludes the real robot, while priming depth to eliminate internal overlap.
+  return new THREE.MeshBasicMaterial({
+    colorWrite: false,
+    depthWrite: true,
+    depthTest: true,
+    transparent: true,
+  });
+}
+
+function createGhostSilhouetteMaterial(): THREE.ShaderMaterial {
+  const uniforms: GhostSilhouetteUniforms = {
+    uColor: { value: new THREE.Color(GHOST_FEASIBLE_COLOR) },
+    uRimColor: { value: new THREE.Color(GHOST_FEASIBLE_RIM_COLOR) },
+    uBaseOpacity: { value: 0.15 },
+    uRimOpacity: { value: 0.68 },
+    uFresnelPower: { value: 2.0 },
+    uOpacityScale: { value: 0 },
+  };
+  return new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: GHOST_VERTEX_SHADER,
+    fragmentShader: GHOST_FRAGMENT_SHADER,
+    transparent: true,
+    depthWrite: false,
+    depthTest: true,
+    depthFunc: THREE.LessEqualDepth,
+  });
+}
+
+function applyGhostMaterials(
   root: THREE.Object3D,
-  material: THREE.Material
+  depthMaterial: THREE.Material,
+  surfaceMaterial: THREE.Material
 ): void {
+  const meshes: THREE.Mesh[] = [];
   root.traverse((obj) => {
     if (obj instanceof THREE.Mesh) {
-      if (Array.isArray(obj.material)) {
-        obj.material.forEach((m) => m.dispose());
-      } else {
-        obj.material.dispose();
-      }
-      obj.material = material;
-      obj.renderOrder = 2;
+      meshes.push(obj);
     }
   });
+
+  for (const mesh of meshes) {
+    if (Array.isArray(mesh.material)) {
+      mesh.material.forEach((m) => m.dispose());
+    } else {
+      mesh.material.dispose();
+    }
+    mesh.material = surfaceMaterial;
+    mesh.renderOrder = GHOST_SURFACE_RENDER_ORDER;
+
+    const depthMesh = new THREE.Mesh(mesh.geometry, depthMaterial);
+    depthMesh.renderOrder = GHOST_DEPTH_RENDER_ORDER;
+    mesh.add(depthMesh);
+  }
 }
 
 const UP_Y = new THREE.Vector3(0, 1, 0);
@@ -161,7 +258,8 @@ export class RobotScene {
   private readonly centerPivotVerticalOffset: number;
   private readonly bodyGroup: THREE.Group;
   private readonly ghostBodyGroup: THREE.Group;
-  private readonly ghostMaterial: THREE.MeshStandardMaterial;
+  private readonly ghostDepthMaterial: THREE.MeshBasicMaterial;
+  private readonly ghostSurfaceMaterial: THREE.ShaderMaterial;
   private readonly axesGroup: THREE.Group;
   private readonly legVisuals: Record<LegId, LegVisuals>;
   private readonly ghostLegVisuals: Record<LegId, LegVisuals>;
@@ -169,6 +267,9 @@ export class RobotScene {
   private readonly resizeObserver: ResizeObserver;
   private readonly onCameraChange?: (state: RobotCameraState) => void;
   private liveSolutionSampler: (() => RobotPoseSolution | null) | null = null;
+  private ghostOpacity = 0;
+  private ghostTargetOpacity = 0;
+  private lastFrameTime = performance.now();
   private cameraCustomized = false;
   private animationFrameId = 0;
   private disposed = false;
@@ -288,17 +389,9 @@ export class RobotScene {
       this.scene.add(leg.linkageGroup);
     }
 
-    // Translucent target ghost rig (shown when staged or target pose differs from telemetry)
-    this.ghostMaterial = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.25,
-      transparent: true,
-      opacity: 0.26,
-      depthWrite: false,
-      roughness: 0.5,
-      metalness: 0.05,
-    });
+    // Depth-prepass silhouette ghost rig (shown when staged or target pose differs from telemetry)
+    this.ghostDepthMaterial = createGhostDepthMaterial();
+    this.ghostSurfaceMaterial = createGhostSilhouetteMaterial();
     this.ghostBodyGroup = new THREE.Group();
     this.ghostBodyGroup.name = "robot-ghost-body";
     this.ghostBodyGroup.add(buildChassisAssemblyGroup(this.assembly));
@@ -311,7 +404,11 @@ export class RobotScene {
       ghostLeg.linkageGroup.visible = false;
       this.ghostLegVisuals[id] = ghostLeg;
     }
-    applyGhostMaterial(this.ghostBodyGroup, this.ghostMaterial);
+    applyGhostMaterials(
+      this.ghostBodyGroup,
+      this.ghostDepthMaterial,
+      this.ghostSurfaceMaterial
+    );
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
@@ -669,13 +766,25 @@ export class RobotScene {
 
   public updateGhost(solution: RobotPoseSolution | null) {
     if (!solution) {
-      this.ghostBodyGroup.visible = false;
+      this.ghostTargetOpacity = 0;
+      if (this.ghostOpacity <= 0) {
+        this.ghostBodyGroup.visible = false;
+      }
       return;
     }
 
+    this.ghostTargetOpacity = 1;
+    this.ghostOpacity = 1;
     this.ghostBodyGroup.visible = true;
-    this.ghostMaterial.color.setHex(solution.feasible ? 0x38bdf8 : 0xf87171);
-    this.ghostMaterial.emissive.setHex(solution.feasible ? 0x0284c7 : 0xb91c1c);
+    const uniforms = this.ghostSurfaceMaterial
+      .uniforms as GhostSilhouetteUniforms;
+    uniforms.uOpacityScale.value = 1;
+    uniforms.uColor.value.setHex(
+      solution.feasible ? GHOST_FEASIBLE_COLOR : GHOST_LIMITED_COLOR
+    );
+    uniforms.uRimColor.value.setHex(
+      solution.feasible ? GHOST_FEASIBLE_RIM_COLOR : GHOST_LIMITED_RIM_COLOR
+    );
 
     toThreeVec3(solution.bodyPose.position, this.ghostBodyGroup.position);
     toThreeQuaternion(
@@ -1037,13 +1146,32 @@ export class RobotScene {
     this.syncViewportSize();
   }
 
+  private stepGhostFade(dtSeconds: number) {
+    if (this.ghostTargetOpacity !== 0 || this.ghostOpacity <= 0) return;
+    this.ghostOpacity = Math.max(
+      0,
+      this.ghostOpacity - dtSeconds / GHOST_FADE_OUT_SECONDS
+    );
+    const uniforms = this.ghostSurfaceMaterial
+      .uniforms as GhostSilhouetteUniforms;
+    uniforms.uOpacityScale.value = this.ghostOpacity;
+    if (this.ghostOpacity === 0) {
+      this.ghostBodyGroup.visible = false;
+    }
+  }
+
   private animate = () => {
     if (this.disposed) return;
     this.animationFrameId = requestAnimationFrame(this.animate);
+    const now = performance.now();
+    const dtSeconds = Math.min((now - this.lastFrameTime) / 1000, 0.1);
+    this.lastFrameTime = now;
+
     const liveSolution = this.liveSolutionSampler?.();
     if (liveSolution) {
       this.update(liveSolution);
     }
+    this.stepGhostFade(dtSeconds);
     this.controls.update();
     this.renderer.render(this.scene, this.activeCamera);
   };
