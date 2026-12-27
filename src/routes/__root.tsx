@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 import { useLayoutEffect } from "react";
 
+import { TooltipProvider } from "@/components/ui/tooltip";
 import appCss from "@/styles/globals.css?url";
 
 import { THEME_INIT_SCRIPT, applySavedDarkMode } from "../lib/theme";
@@ -48,7 +49,11 @@ export const Route = createRootRoute({
 });
 
 function RootLayout() {
-  return <Outlet />;
+  return (
+    <TooltipProvider>
+      <Outlet />
+    </TooltipProvider>
+  );
 }
 
 function RootDocument({ children }: { children: React.ReactNode }) {
