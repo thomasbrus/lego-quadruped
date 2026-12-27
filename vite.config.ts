@@ -62,6 +62,7 @@ const config = defineConfig({
       project: "./project.inlang",
       outdir: "./src/paraglide",
       outputStructure: "locale-modules",
+      emitTsDeclarations: true,
       strategy: ["cookie", "preferredLanguage", "globalVariable", "baseLocale"],
     }),
     devtools(),
