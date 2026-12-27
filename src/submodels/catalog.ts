@@ -37,6 +37,28 @@ export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
       { partId: "39794", position: [0, -2, 0], rotationDeg: [0, 0, 0] },
     ],
   }),
+  defineSubmodel({
+    id: "large-motors-middle",
+    getName: () => m.submodels_item_large_motors_middle_name(),
+    dimensions: { x: 25, y: 5, z: 9 },
+    parts: [
+      { partId: "88017", position: [8, 0, 2], rotationDeg: [90, 0, 0] },
+      { partId: "88017", position: [-8, 0, 2], rotationDeg: [90, 180, 0] },
+      { partId: "88017", position: [8, 0, -2], rotationDeg: [-90, 0, 0] },
+      { partId: "88017", position: [-8, 0, -2], rotationDeg: [-90, 180, 0] },
+      { partId: "67491", position: [0, 0, 0], rotationDeg: [90, 0, 0] },
+    ],
+  }),
+  defineSubmodel({
+    id: "large-motors-end",
+    getName: () => m.submodels_item_large_motors_end_name(),
+    dimensions: { x: 25, y: 5, z: 5 },
+    parts: [
+      { partId: "88017", position: [8, 0, 0], rotationDeg: [90, 0, 0] },
+      { partId: "88017", position: [-8, 0, 0], rotationDeg: [90, 180, 0] },
+      { partId: "67491", position: [0, 0, -2], rotationDeg: [90, 0, 0] },
+    ],
+  }),
 ];
 
 export function getSubmodelById(id: string): SubmodelDefinition | undefined {

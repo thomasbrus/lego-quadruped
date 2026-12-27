@@ -140,11 +140,21 @@ describe("SubmodelsPage", () => {
     expect(
       screen.getByRole("heading", { name: "Medium Motor" })
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Large Motors Middle" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Large Motors End" })
+    ).toBeInTheDocument();
     expect(screen.getAllByText("13 × 11 × 6 studs")).toHaveLength(2);
     expect(screen.getByText("13 × 7 × 5 studs")).toBeInTheDocument();
+    expect(screen.getByText("25 × 9 × 5 studs")).toBeInTheDocument();
+    expect(screen.getByText("25 × 5 × 5 studs")).toBeInTheDocument();
     expect(screen.getByText("Robot Inventor Hub")).toBeInTheDocument();
     expect(screen.getByText("SPIKE Prime Hub")).toBeInTheDocument();
     expect(screen.getByText("Medium Angular Motor")).toBeInTheDocument();
+    expect(screen.getByText("4 × Large Angular Motor")).toBeInTheDocument();
+    expect(screen.getByText("2 × Large Angular Motor")).toBeInTheDocument();
 
     const frameBtn = screen.getByRole("button", { name: "Frame" });
     expect(frameBtn).toHaveAttribute("aria-pressed", "true");

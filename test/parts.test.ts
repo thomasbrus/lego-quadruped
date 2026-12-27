@@ -8,6 +8,7 @@ import {
   createAxle3LGroup,
   createAxle4LGroup,
   createAxleGroup,
+  createFrame3x19Group,
   createFrame5x11Group,
   createFrame7x11Group,
   createGear12TGroup,
@@ -23,7 +24,7 @@ import {
 } from "@/parts";
 
 describe("parts schematic models", () => {
-  it("lists all fourteen parts in the catalog", () => {
+  it("lists all fifteen parts in the catalog", () => {
     expect(PARTS_CATALOG.map((p) => p.partNumber)).toEqual([
       "69779",
       "69778",
@@ -39,6 +40,7 @@ describe("parts schematic models", () => {
       "4519",
       "64178",
       "39794",
+      "67491",
     ]);
   });
 
@@ -192,7 +194,7 @@ describe("parts schematic models", () => {
     expect(axle6L.userData.gridOffset).toEqual({ x: 0.5, z: 0 });
   });
 
-  it("models the 5 x 11 (64178) and 7 x 11 (39794) open center frames to standard stud sizes", () => {
+  it("models the 5 x 11 (64178), 7 x 11 (39794), and 3 x 19 (67491) open center frames to standard stud sizes", () => {
     const frame5x11 = createFrame5x11Group();
     const frame5x11Size = new THREE.Box3()
       .setFromObject(frame5x11)
@@ -218,5 +220,19 @@ describe("parts schematic models", () => {
     const frame7x11Material =
       frame7x11Mesh.material as THREE.MeshStandardMaterial;
     expect(frame7x11Material.color.getHex()).toBe(LEGO_COLORS.black.fill);
+
+    const frame3x19 = createFrame3x19Group();
+    const frame3x19Size = new THREE.Box3()
+      .setFromObject(frame3x19)
+      .getSize(new THREE.Vector3());
+    expect(frame3x19Size.x).toBeCloseTo(19.0, 2);
+    expect(frame3x19Size.y).toBeCloseTo(1.0, 2);
+    expect(frame3x19Size.z).toBeCloseTo(3.0, 2);
+    const frame3x19Mesh = frame3x19.children[0] as THREE.Mesh;
+    const frame3x19Material =
+      frame3x19Mesh.material as THREE.MeshStandardMaterial;
+    expect(frame3x19Material.color.getHex()).toBe(
+      LEGO_COLORS.darkBluishGray.fill
+    );
   });
 });

@@ -7,7 +7,11 @@ import {
   createMediumAngularMotorGroup,
 } from "./angular-motors";
 import { createAxle3LGroup, createAxle4LGroup } from "./axles";
-import { createFrame5x11Group, createFrame7x11Group } from "./frames";
+import {
+  createFrame3x19Group,
+  createFrame5x11Group,
+  createFrame7x11Group,
+} from "./frames";
 import { createGear12TGroup, createGear20TGroup } from "./gears";
 import { createRobotInventorHubGroup, createSpikePrimeHubGroup } from "./hubs";
 import {
@@ -322,5 +326,26 @@ export const PARTS_CATALOG: readonly PartDefinition[] = [
       },
     ],
     buildMesh: createFrame7x11Group,
+  },
+  {
+    id: "67491",
+    partNumber: "67491",
+    getName: () => m.parts_item_67491_name(),
+    category: "frame",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=67491&C=85#T=C&C=85",
+    specs: [
+      {
+        id: "dimensions",
+        getLabel: () => m.parts_spec_dimensions(),
+        value: "19 × 3 × 1 studs",
+      },
+      {
+        id: "open-center",
+        getLabel: () => m.parts_spec_open_center(),
+        value: "3 × (5 × 1) studs",
+      },
+    ],
+    buildMesh: createFrame3x19Group,
   },
 ] as const;

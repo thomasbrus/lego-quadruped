@@ -16,7 +16,11 @@ export {
   type PartDefinition,
   type PartSpec,
 } from "./catalog";
-export { createFrame5x11Group, createFrame7x11Group } from "./frames";
+export {
+  createFrame3x19Group,
+  createFrame5x11Group,
+  createFrame7x11Group,
+} from "./frames";
 export {
   createGear12TGroup,
   createGear20TGroup,

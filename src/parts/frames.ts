@@ -3,12 +3,17 @@ import * as THREE from "three";
 import { LEGO_COLORS, type LegoColorName } from "./palette";
 import { createPinHolePath } from "./primitives";
 
-function createRectHolePath(halfWidth: number, halfHeight: number): THREE.Path {
+function createRectHolePath(
+  halfWidth: number,
+  halfHeight: number,
+  cx = 0,
+  cy = 0
+): THREE.Path {
   const path = new THREE.Path();
-  path.moveTo(-halfWidth, -halfHeight);
-  path.lineTo(-halfWidth, halfHeight);
-  path.lineTo(halfWidth, halfHeight);
-  path.lineTo(halfWidth, -halfHeight);
+  path.moveTo(cx - halfWidth, cy - halfHeight);
+  path.lineTo(cx - halfWidth, cy + halfHeight);
+  path.lineTo(cx + halfWidth, cy + halfHeight);
+  path.lineTo(cx + halfWidth, cy - halfHeight);
   path.closePath();
   return path;
 }
@@ -116,4 +121,34 @@ export function createFrame7x11Group(): THREE.Group {
   }
 
   return buildExtrudedFrameGroup("frame-7x11-39794", "black", shape);
+}
+
+/**
+ * Part 67491 — Technic, Liftarm, Modified Frame Thick 3 x 19 Open Center (Dark Bluish Gray).
+ * Closed rectangular structural frame: 19 (X) x 1 (Y) x 3 (Z) studs with three 5 x 1
+ * open center bays separated by internal crossbars at x = ±3 and 42 Technic pin holes.
+ */
+export function createFrame3x19Group(): THREE.Group {
+  const r = 0.5;
+  const shape = new THREE.Shape();
+
+  shape.absarc(-9, 1, r, Math.PI / 2, Math.PI, false);
+  shape.absarc(-9, -1, r, Math.PI, (Math.PI * 3) / 2, false);
+  shape.absarc(9, -1, r, (Math.PI * 3) / 2, Math.PI * 2, false);
+  shape.absarc(9, 1, r, 0, Math.PI / 2, false);
+  shape.closePath();
+
+  shape.holes.push(createRectHolePath(2.5, 0.5, -6, 0));
+  shape.holes.push(createRectHolePath(2.5, 0.5, 0, 0));
+  shape.holes.push(createRectHolePath(2.5, 0.5, 6, 0));
+
+  for (let x = -9; x <= 9; x++) {
+    shape.holes.push(createPinHolePath(x, -1));
+    shape.holes.push(createPinHolePath(x, 1));
+  }
+  for (const x of [-9, -3, 3, 9]) {
+    shape.holes.push(createPinHolePath(x, 0));
+  }
+
+  return buildExtrudedFrameGroup("frame-3x19-67491", "darkBluishGray", shape);
 }

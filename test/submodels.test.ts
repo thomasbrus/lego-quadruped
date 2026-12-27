@@ -186,4 +186,104 @@ describe("SUBMODELS_CATALOG", () => {
     expect(group.getObjectByName("axle-3l-4519")).toBeDefined();
     expect(group.getObjectByName("frame-7x11-39794")).toBeDefined();
   });
+
+  it("builds Large Motors Middle with a 25 x 5 x 9 frame and four opposed, mirrored Large Angular Motors", () => {
+    const submodel = SUBMODELS_CATALOG.find(
+      (s) => s.id === "large-motors-middle"
+    );
+    expect(submodel).toBeDefined();
+    if (!submodel) return;
+
+    const group = submodel.buildMesh();
+    const frame = group.getObjectByName("submodel-frame");
+    expect(frame).toBeDefined();
+    if (!frame) return;
+
+    const size = new THREE.Box3()
+      .setFromObject(frame)
+      .getSize(new THREE.Vector3());
+
+    expect(size.x).toBeCloseTo(25, 2);
+    expect(size.y).toBeCloseTo(5, 2);
+    expect(size.z).toBeCloseTo(9, 2);
+
+    const motors = group.children.filter(
+      (child) => child.name === "large-angular-motor-88017"
+    );
+    expect(motors).toHaveLength(4);
+
+    group.updateMatrixWorld(true);
+    const hubPositions = motors.map((motor) => {
+      const pos = new THREE.Vector3(2, 2, 0).applyMatrix4(motor.matrixWorld);
+      return [Math.round(pos.x), Math.round(pos.y), Math.round(pos.z)] as const;
+    });
+    expect(hubPositions).toEqual([
+      [10, 0, 4],
+      [-10, 0, 4],
+      [10, 0, -4],
+      [-10, 0, -4],
+    ]);
+
+    const centerFrame = group.getObjectByName("frame-3x19-67491");
+    expect(centerFrame).toBeDefined();
+    expect(centerFrame?.position.x).toBeCloseTo(0, 5);
+    expect(centerFrame?.position.y).toBeCloseTo(0, 5);
+    expect(centerFrame?.position.z).toBeCloseTo(0, 5);
+
+    const groupBounds = new THREE.Box3().setFromObject(group);
+    expect(groupBounds.min.x).toBeCloseTo(-12.5, 2);
+    expect(groupBounds.max.x).toBeCloseTo(12.5, 2);
+    expect(groupBounds.min.y).toBeCloseTo(-2.5, 2);
+    expect(groupBounds.max.y).toBeCloseTo(2.5, 2);
+    expect(groupBounds.min.z).toBeCloseTo(-4.5, 2);
+    expect(groupBounds.max.z).toBeCloseTo(4.5, 2);
+  });
+
+  it("builds Large Motors End with a 25 x 5 x 5 frame and two opposed Large Angular Motors", () => {
+    const submodel = SUBMODELS_CATALOG.find((s) => s.id === "large-motors-end");
+    expect(submodel).toBeDefined();
+    if (!submodel) return;
+
+    const group = submodel.buildMesh();
+    const frame = group.getObjectByName("submodel-frame");
+    expect(frame).toBeDefined();
+    if (!frame) return;
+
+    const size = new THREE.Box3()
+      .setFromObject(frame)
+      .getSize(new THREE.Vector3());
+
+    expect(size.x).toBeCloseTo(25, 2);
+    expect(size.y).toBeCloseTo(5, 2);
+    expect(size.z).toBeCloseTo(5, 2);
+
+    const motors = group.children.filter(
+      (child) => child.name === "large-angular-motor-88017"
+    );
+    expect(motors).toHaveLength(2);
+
+    group.updateMatrixWorld(true);
+    const hubPositions = motors.map((motor) => {
+      const pos = new THREE.Vector3(2, 2, 0).applyMatrix4(motor.matrixWorld);
+      return [Math.round(pos.x), Math.round(pos.y), Math.round(pos.z)] as const;
+    });
+    expect(hubPositions).toEqual([
+      [10, 0, 2],
+      [-10, 0, 2],
+    ]);
+
+    const rearFrame = group.getObjectByName("frame-3x19-67491");
+    expect(rearFrame).toBeDefined();
+    expect(rearFrame?.position.x).toBeCloseTo(0, 5);
+    expect(rearFrame?.position.y).toBeCloseTo(0, 5);
+    expect(rearFrame?.position.z).toBeCloseTo(-2, 5);
+
+    const groupBounds = new THREE.Box3().setFromObject(group);
+    expect(groupBounds.min.x).toBeCloseTo(-12.5, 2);
+    expect(groupBounds.max.x).toBeCloseTo(12.5, 2);
+    expect(groupBounds.min.y).toBeCloseTo(-2.5, 2);
+    expect(groupBounds.max.y).toBeCloseTo(2.5, 2);
+    expect(groupBounds.min.z).toBeCloseTo(-2.5, 2);
+    expect(groupBounds.max.z).toBeCloseTo(2.5, 2);
+  });
 });
