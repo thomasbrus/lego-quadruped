@@ -85,9 +85,9 @@ describe("parts schematic models", () => {
 
     expect(size.x).toBeGreaterThan(2.6);
     expect(size.x).toBeLessThan(2.85);
-    expect(size.y).toBeGreaterThan(2.6);
-    expect(size.y).toBeLessThan(2.85);
-    expect(size.z).toBeCloseTo(1.0, 2);
+    expect(size.y).toBeCloseTo(1.0, 2);
+    expect(size.z).toBeGreaterThan(2.6);
+    expect(size.z).toBeLessThan(2.85);
   });
 
   it("models the 12-tooth gear (69778) to standard ~1.7 studs outer diameter and 1 stud thickness", () => {
@@ -98,9 +98,9 @@ describe("parts schematic models", () => {
 
     expect(size.x).toBeGreaterThan(1.6);
     expect(size.x).toBeLessThan(1.85);
-    expect(size.y).toBeGreaterThan(1.6);
-    expect(size.y).toBeLessThan(1.85);
-    expect(size.z).toBeCloseTo(1.0, 2);
+    expect(size.y).toBeCloseTo(1.0, 2);
+    expect(size.z).toBeGreaterThan(1.6);
+    expect(size.z).toBeLessThan(1.85);
   });
 
   it("models the Large Angular Motor (88017) as a 9 x 4 x 5 stud envelope with an on-grid output hub", () => {
@@ -187,8 +187,8 @@ describe("parts schematic models", () => {
       .setFromObject(createWormGearSliderGroup())
       .getSize(new THREE.Vector3());
     expect(sliderSize.x).toBeCloseTo(5.0, 1);
-    expect(sliderSize.y).toBeCloseTo(2.5, 1);
-    expect(sliderSize.z).toBeCloseTo(1.0, 2);
+    expect(sliderSize.y).toBeCloseTo(1.0, 2);
+    expect(sliderSize.z).toBeCloseTo(2.5, 1);
   });
 
   it("models the black 4L (3705) and yellow 3L (4519) Technic axles and supports arbitrary lengths via the base axle builder", () => {
@@ -336,8 +336,8 @@ describe("parts schematic models", () => {
       .getSize(new THREE.Vector3());
 
     expect(tireSize.x).toBeCloseTo(5.4, 2);
-    expect(tireSize.y).toBeCloseTo(5.4, 2);
-    expect(tireSize.z).toBeCloseTo(3.5, 2);
+    expect(tireSize.y).toBeCloseTo(3.5, 2);
+    expect(tireSize.z).toBeCloseTo(5.4, 2);
 
     const tireMat = (tire.children[0] as THREE.Mesh)
       .material as THREE.MeshStandardMaterial;
@@ -349,8 +349,8 @@ describe("parts schematic models", () => {
       .getSize(new THREE.Vector3());
 
     expect(wheelSize.x).toBeCloseTo(3.8, 2);
-    expect(wheelSize.y).toBeCloseTo(3.8, 2);
-    expect(wheelSize.z).toBeCloseTo(3.5, 2);
+    expect(wheelSize.y).toBeCloseTo(3.5, 2);
+    expect(wheelSize.z).toBeCloseTo(3.8, 2);
     expect(wheelSize.x).toBeLessThan(tireSize.x);
 
     const wheelMat = (wheel.children[0] as THREE.Mesh)

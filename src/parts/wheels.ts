@@ -42,24 +42,22 @@ function addSchematicMesh(
 }
 
 /**
- * Creates a closed LatheGeometry revolved around the Z axis from a 2D (radius, z)
+ * Creates a closed LatheGeometry revolved around the Y axis from a 2D (radius, y)
  * profile traced counter-clockwise so surface normals face outward.
  */
-function createRevolvedZGeometry(
-  profile: readonly [radius: number, z: number][],
+function createRevolvedYGeometry(
+  profile: readonly [radius: number, y: number][],
   segments = RADIAL_SEGMENTS
 ): THREE.LatheGeometry {
-  const points = profile.map(([r, z]) => new THREE.Vector2(r, z));
-  const geom = new THREE.LatheGeometry(points, segments);
-  geom.rotateX(Math.PI / 2);
-  return geom;
+  const points = profile.map(([r, y]) => new THREE.Vector2(r, y));
+  return new THREE.LatheGeometry(points, segments);
 }
 
 /**
  * Part 6580 — Wheel 43.2 x 28 Balloon Small (Yellow).
  * 3.8 studs outer rim diameter (30.4 mm) by 3.5 studs wide (28 mm), centered at
- * the origin with the axle axis aligned to Z. Features flanged bead lips, a
- * recessed spoked web plate, and a central cross-axle hub.
+ * the origin lying flat in the XZ plane with the axle axis aligned to Y. Features
+ * flanged bead lips, a recessed spoked web plate, and a central cross-axle hub.
  */
 export function createWheel43x28Group(): THREE.Group {
   const group = new THREE.Group();
@@ -83,7 +81,7 @@ export function createWheel43x28Group(): THREE.Group {
   const rBarrel = WHEEL_43X28_BARREL_OUTER_RADIUS_STUDS;
   const rRim = WHEEL_43X28_RIM_RADIUS_STUDS;
 
-  const rimGeom = createRevolvedZGeometry([
+  const rimGeom = createRevolvedYGeometry([
     [rInner, -halfW],
     [rRim, -halfW],
     [rRim, -flangeInnerZ],
@@ -117,6 +115,7 @@ export function createWheel43x28Group(): THREE.Group {
     holes: webHoles,
     curveSegments: 36,
   });
+  webGeom.rotateX(-Math.PI / 2);
   addSchematicMesh(group, webGeom, mat, edgeMat);
 
   const hubGeom = createExtrudedDiscGeometry({
@@ -125,6 +124,7 @@ export function createWheel43x28Group(): THREE.Group {
     holes: [createAxleHolePath()],
     curveSegments: 24,
   });
+  hubGeom.rotateX(-Math.PI / 2);
   addSchematicMesh(group, hubGeom, mat, edgeMat);
 
   return group;
@@ -133,9 +133,9 @@ export function createWheel43x28Group(): THREE.Group {
 /**
  * Part 6579 — Tire 43.2 x 28 S Balloon Small (Black).
  * 5.4 studs outer diameter (43.2 mm) by 3.5 studs wide (28 mm), centered at the
- * origin with the rotation axis aligned to Z. Models a schematic balloon profile
- * with rounded shoulders, a subtle center groove, and an inner seat sized to
- * nest cleanly over part 6580.
+ * origin lying flat in the XZ plane with the rotation axis aligned to Y. Models
+ * a schematic balloon profile with rounded shoulders, a subtle center groove,
+ * and an inner seat sized to nest cleanly over part 6580.
  */
 export function createTire43x28Group(): THREE.Group {
   const group = new THREE.Group();
@@ -160,7 +160,7 @@ export function createTire43x28Group(): THREE.Group {
     WHEEL_43X28_BARREL_OUTER_RADIUS_STUDS + TIRE_RIM_CLEARANCE_STUDS;
   const rOuter = TIRE_43X28_OUTER_RADIUS_STUDS;
 
-  const tireGeom = createRevolvedZGeometry([
+  const tireGeom = createRevolvedYGeometry([
     // Outer balloon profile (bottom sidewall -> tread -> top sidewall)
     [rRimSeat, -halfW],
     [2.32, -halfW],

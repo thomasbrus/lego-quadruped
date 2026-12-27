@@ -297,10 +297,10 @@ export function createWormGear6LGroup(): THREE.Group {
  * Part 7660 — Technic Axle and Pin Connector Perpendicular Double with Hole
  * for Worm Screw 6L (White).
  *
- * Standard LEGO Technic dimensions:
+ * Lies flat in the XZ plane with the central worm bore and outer pin holes along Y:
  * - Length (X): 5 studs (outer pin holes at x = ±2)
- * - Thickness (Z): 1 stud
- * - Height (Y): 2.5 studs (2-stud Ø center collar + two 1-stud perpendicular axle bosses on top)
+ * - Thickness (Y): 1 stud
+ * - Depth (Z): 2.5 studs (2-stud Ø center collar + two 1-stud perpendicular axle bosses on +Z)
  */
 export function createWormGearSliderGroup(): THREE.Group {
   const group = new THREE.Group();
@@ -345,6 +345,7 @@ export function createWormGearSliderGroup(): THREE.Group {
     curveSegments: 32,
   });
   bodyGeom.translate(0, 0, -WORM_SLIDER_THICKNESS_STUDS / 2);
+  bodyGeom.rotateX(-Math.PI / 2);
 
   const bodyMesh = new THREE.Mesh(bodyGeom, mat);
   bodyMesh.add(
@@ -352,7 +353,7 @@ export function createWormGearSliderGroup(): THREE.Group {
   );
   group.add(bodyMesh);
 
-  // 2. Two perpendicular cross-axle bosses on top (axes parallel to X)
+  // 2. Two perpendicular cross-axle bosses on +Z (axes parallel to X)
   const bossGeom = createExtrudedDiscGeometry({
     radius: 0.5,
     depth: 1,
@@ -363,7 +364,7 @@ export function createWormGearSliderGroup(): THREE.Group {
 
   for (const bx of [-1.15, 1.15]) {
     const boss = new THREE.Mesh(bossGeom, mat);
-    boss.position.set(bx, 1.0, 0);
+    boss.position.set(bx, 0, 1.0);
     boss.add(
       new THREE.LineSegments(new THREE.EdgesGeometry(bossGeom, 25), edgeMat)
     );

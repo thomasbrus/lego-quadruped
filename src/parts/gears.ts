@@ -15,7 +15,8 @@ export interface SpurGearOptions {
 
 /**
  * Parameterized base builder for schematic LEGO Technic flat spur gears
- * centered at the origin, with the rotation axis aligned to the Three.js Z axis.
+ * centered at the origin, lying flat in the XZ plane with the rotation axis
+ * aligned to the Three.js Y axis.
  */
 export function createSpurGearGroup({
   teeth,
@@ -36,6 +37,7 @@ export function createSpurGearGroup({
     }
   );
   geom.translate(0, 0, -thickness / 2);
+  geom.rotateX(-Math.PI / 2);
 
   const gearMat = new THREE.MeshStandardMaterial({
     color: palette.fill,

@@ -33,15 +33,7 @@ export function AppHeader() {
             className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground"
           >
             <BoxIcon className="size-3.5" />
-            {m.nav_simulation()}
-          </Link>
-          <Link
-            to="/parts"
-            activeOptions={{ includeSearch: false }}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground"
-          >
-            <ShapesIcon className="size-3.5" />
-            {m.nav_parts()}
+            {m.nav_robot()}
           </Link>
           <Link
             to="/submodels"
@@ -50,6 +42,14 @@ export function AppHeader() {
           >
             <BlocksIcon className="size-3.5" />
             {m.nav_submodels()}
+          </Link>
+          <Link
+            to="/parts"
+            activeOptions={{ includeSearch: false }}
+            className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground"
+          >
+            <ShapesIcon className="size-3.5" />
+            {m.nav_parts()}
           </Link>
         </nav>
       </div>

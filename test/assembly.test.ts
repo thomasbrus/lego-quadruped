@@ -61,11 +61,12 @@ describe("QUADRUPED_ASSEMBLY", () => {
 
     const middle = group.getObjectByName("large-motors-middle");
     expect(middle).toBeDefined();
-    expect(middle?.rotation.y).toBeCloseTo(Math.PI / 2, 5);
+    expect(middle?.rotation.y).toBeCloseTo(0, 5);
 
     const frontEnd = group.getObjectByName("large-motors-front");
     expect(frontEnd).toBeDefined();
     expect(frontEnd?.position.x).toBeCloseTo(26, 5);
+    expect(frontEnd?.rotation.y).toBeCloseTo(Math.PI, 5);
 
     const bounds = new THREE.Box3().setFromObject(group);
     expect(bounds.max.x - bounds.min.x).toBeGreaterThan(50);

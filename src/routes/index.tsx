@@ -43,7 +43,7 @@ import {
 
 export const Route = createFileRoute("/")({
   validateSearch: validateViewportDisplaySearch,
-  component: HomePage,
+  component: RobotPage,
 });
 
 function extractMotorsByLeg(
@@ -67,7 +67,7 @@ function areBodyPosesEqual(a: BodyPose, b: BodyPose, epsilon = 1e-4): boolean {
   );
 }
 
-function HomePage() {
+function RobotPage() {
   const config = DEFAULT_ROBOT_CONFIG;
   const nominalFeet = computeNominalWorldFeet(config);
   const search = Route.useSearch();

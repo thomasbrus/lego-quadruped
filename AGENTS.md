@@ -4,6 +4,17 @@
 
 - Always use `http://lego-quadruped.localhost:3000/` when opening, previewing, or verifying the web app in the browser (never `http://localhost:3000/`).
 
+## 3D Model Orientation Conventions
+
+All 3D geometry uses Three.js right-handed Y-up coordinates in LEGO studs (1 stud = 8 mm).
+
+- **Submodels & robot assembly (`src/submodels/`, `src/assembly/`)**: Model every submodel in the robot's body frame — **`+X` forward, `+Y` up, `-Z` left / `+Z` right** — so submodels mount in `QUADRUPED_ASSEMBLY` at `[0, 0, 0]` rotation (or `[0, 180, 0]` for front/back or left/right mirrored instances).
+- **Library parts (`src/parts/`)**: Orient parts by part family, centered on the stud grid (with `userData.gridOffset` set to `0.5` on even-stud axes):
+  - **Structural flat parts** (liftarms, frames, connector blocks, worm sliders): lie flat in `XZ`, primary length along `X`, primary hole/bore axis along `Y`.
+  - **Linear shaft parts** (axles, pins, worm screws, axle-pin hubs): shaft/length axis along `X`, any perpendicular hole along `Y`.
+  - **Rotational disc parts** (gears, turntables, wheels, tires): lie flat in `XZ`, rotation/axle axis along `Y`.
+  - **Powered components** (motors, hubs): length along `X`, upright with top face / output hub on `+Y`, width along `Z`.
+
 ## UI & Styling
 
 - Components use shadcn with the `base-rhea` style (`@base-ui/react`, Tailwind CSS v4, Lucide icons, Inter Variable font).

@@ -7,7 +7,7 @@ import { computeStandingHeightRange } from "@/robot";
 
 import { renderApp } from "./render";
 
-describe("HomePage", () => {
+describe("RobotPage", () => {
   it("renders the quadruped viewport controls and body pose drawer", async () => {
     const user = userEvent.setup();
     renderApp("/");
@@ -230,9 +230,16 @@ describe("HomePage", () => {
     expect(axesBtn).toHaveAttribute("aria-pressed", "false");
 
     const nav = screen.getByRole("navigation", { name: "Primary navigation" });
-    expect(
-      within(nav).getByRole("link", { name: "Simulation" })
-    ).toHaveAttribute("aria-current", "page");
+    const navLinks = within(nav).getAllByRole("link");
+    expect(navLinks.map((link) => link.textContent)).toEqual([
+      "Robot",
+      "Submodels",
+      "Parts",
+    ]);
+    expect(within(nav).getByRole("link", { name: "Robot" })).toHaveAttribute(
+      "aria-current",
+      "page"
+    );
 
     await user.click(axesBtn);
     expect(axesBtn).toHaveAttribute("aria-pressed", "true");
@@ -380,7 +387,7 @@ describe("SubmodelsPage", () => {
     expect(within(frontHubLink).getByText("3")).toBeInTheDocument();
     expect(within(frontHubLink).getByText("Chassis (1×)")).toBeInTheDocument();
     expect(
-      within(frontHubLink).getByText("13 × 6 × 11 studs")
+      within(frontHubLink).getByText("11 × 6 × 13 studs")
     ).toBeInTheDocument();
 
     const hipLink = screen.getByRole("link", { name: /Hip/i });
@@ -434,7 +441,7 @@ describe("SubmodelsPage", () => {
       await screen.findByRole("heading", { name: "Front Hub" })
     ).toBeInTheDocument();
     expect(screen.getByText("Chassis (1×)")).toBeInTheDocument();
-    expect(screen.getByText("13 × 6 × 11 studs")).toBeInTheDocument();
+    expect(screen.getByText("11 × 6 × 13 studs")).toBeInTheDocument();
 
     const partsTable = screen.getByRole("table");
     expect(

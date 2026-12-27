@@ -101,21 +101,21 @@ describe("SUBMODELS_CATALOG", () => {
 
     const motor = group.getObjectByName("motor");
     expect(motor).toBeDefined();
-    expect(motor?.position.x).toBeCloseTo(-2, 5);
+    expect(motor?.position.x).toBeCloseTo(-1, 5);
     expect(motor?.position.y).toBeCloseTo(0, 5);
-    expect(motor?.position.z).toBeCloseTo(-1, 5);
-    expect(motor?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
-    expect(motor?.rotation.y).toBeCloseTo(Math.PI, 5);
-    expect(motor?.rotation.z).toBeCloseTo(0, 5);
+    expect(motor?.position.z).toBeCloseTo(2, 5);
+    expect(motor?.rotation.x).toBeCloseTo(-Math.PI / 2, 5);
+    expect(motor?.rotation.y).toBeCloseTo(0, 5);
+    expect(motor?.rotation.z).toBeCloseTo(-Math.PI / 2, 5);
 
-    // Output cylinder starts at (+2, +2, 0); after rotation it is (-2, 0, +2), then offset by (-2, 0, -1) to (-4, 0, 1).
+    // Output cylinder starts at (+2, +2, 0); after rotation it is (+2, 0, +2), then offset by (-1, 0, +2) to (+1, 0, +4).
     group.updateMatrixWorld(true);
     const outputHubWorldPos = new THREE.Vector3(2, 2, 0).applyMatrix4(
       motor!.matrixWorld
     );
-    expect(outputHubWorldPos.x).toBeCloseTo(-4, 5);
+    expect(outputHubWorldPos.x).toBeCloseTo(1, 5);
     expect(outputHubWorldPos.y).toBeCloseTo(0, 5);
-    expect(outputHubWorldPos.z).toBeCloseTo(1, 5);
+    expect(outputHubWorldPos.z).toBeCloseTo(4, 5);
 
     expect(group.getObjectByName("gear-20t-69779")).toBeDefined();
     expect(group.getObjectByName("gear-12t-69778")).toBeDefined();
@@ -143,13 +143,17 @@ describe("SUBMODELS_CATALOG", () => {
     group.updateMatrixWorld(true);
     const hubPositions = motors.map((motor) => {
       const pos = new THREE.Vector3(2, 2, 0).applyMatrix4(motor.matrixWorld);
-      return [Math.round(pos.x), Math.round(pos.y), Math.round(pos.z)] as const;
+      return [
+        Math.round(pos.x) + 0,
+        Math.round(pos.y) + 0,
+        Math.round(pos.z) + 0,
+      ] as const;
     });
     expect(hubPositions).toEqual([
-      [11, 0, 4],
-      [-11, 0, 4],
-      [11, 0, -4],
-      [-11, 0, -4],
+      [4, 0, -11],
+      [4, 0, 11],
+      [-4, 0, -11],
+      [-4, 0, 11],
     ]);
 
     const turntableBases = group.children.filter(
@@ -163,20 +167,20 @@ describe("SUBMODELS_CATALOG", () => {
         base.position.z,
       ])
     ).toEqual([
-      [11, 0, 4.5],
-      [-11, 0, 4.5],
-      [11, 0, -4.5],
-      [-11, 0, -4.5],
+      [4.5, 0, -11],
+      [4.5, 0, 11],
+      [-4.5, 0, -11],
+      [-4.5, 0, 11],
     ]);
-    expect(turntableBases[0]?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
-    expect(turntableBases[1]?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
-    expect(turntableBases[2]?.rotation.x).toBeCloseTo(-Math.PI / 2, 5);
-    expect(turntableBases[3]?.rotation.x).toBeCloseTo(-Math.PI / 2, 5);
+    expect(turntableBases[0]?.rotation.z).toBeCloseTo(-Math.PI / 2, 5);
+    expect(turntableBases[1]?.rotation.z).toBeCloseTo(-Math.PI / 2, 5);
+    expect(turntableBases[2]?.rotation.z).toBeCloseTo(Math.PI / 2, 5);
+    expect(turntableBases[3]?.rotation.z).toBeCloseTo(Math.PI / 2, 5);
 
-    expect(submodel.anchors?.outputFrontLeft?.position).toEqual([11, 0, 4]);
-    expect(submodel.anchors?.outputFrontRight?.position).toEqual([-11, 0, 4]);
-    expect(submodel.anchors?.outputRearLeft?.position).toEqual([11, 0, -4]);
-    expect(submodel.anchors?.outputRearRight?.position).toEqual([-11, 0, -4]);
+    expect(submodel.anchors?.outputFrontLeft?.position).toEqual([4, 0, -11]);
+    expect(submodel.anchors?.outputFrontRight?.position).toEqual([4, 0, 11]);
+    expect(submodel.anchors?.outputRearLeft?.position).toEqual([-4, 0, -11]);
+    expect(submodel.anchors?.outputRearRight?.position).toEqual([-4, 0, 11]);
 
     const centerFrame = group.getObjectByName("frame-3x19-67491");
     expect(centerFrame).toBeDefined();
@@ -185,12 +189,12 @@ describe("SUBMODELS_CATALOG", () => {
     expect(centerFrame?.position.z).toBeCloseTo(0, 5);
 
     const groupBounds = new THREE.Box3().setFromObject(group);
-    expect(groupBounds.min.x).toBeCloseTo(-14.375, 2);
-    expect(groupBounds.max.x).toBeCloseTo(14.375, 2);
+    expect(groupBounds.min.x).toBeCloseTo(-4.8, 2);
+    expect(groupBounds.max.x).toBeCloseTo(4.8, 2);
     expect(groupBounds.min.y).toBeCloseTo(-3.375, 2);
     expect(groupBounds.max.y).toBeCloseTo(3.375, 2);
-    expect(groupBounds.min.z).toBeCloseTo(-4.8, 2);
-    expect(groupBounds.max.z).toBeCloseTo(4.8, 2);
+    expect(groupBounds.min.z).toBeCloseTo(-14.375, 2);
+    expect(groupBounds.max.z).toBeCloseTo(14.375, 2);
   });
 
   it("builds Large Motors End with two opposed Large Angular Motors", () => {
@@ -208,11 +212,15 @@ describe("SUBMODELS_CATALOG", () => {
     group.updateMatrixWorld(true);
     const hubPositions = motors.map((motor) => {
       const pos = new THREE.Vector3(2, 2, 0).applyMatrix4(motor.matrixWorld);
-      return [Math.round(pos.x), Math.round(pos.y), Math.round(pos.z)] as const;
+      return [
+        Math.round(pos.x) + 0,
+        Math.round(pos.y) + 0,
+        Math.round(pos.z) + 0,
+      ] as const;
     });
     expect(hubPositions).toEqual([
-      [11, 0, 2],
-      [-11, 0, 2],
+      [2, 0, -11],
+      [2, 0, 11],
     ]);
 
     const turntableBases = group.children.filter(
@@ -226,28 +234,28 @@ describe("SUBMODELS_CATALOG", () => {
         base.position.z,
       ])
     ).toEqual([
-      [11, 0, 2.5],
-      [-11, 0, 2.5],
+      [2.5, 0, -11],
+      [2.5, 0, 11],
     ]);
-    expect(turntableBases[0]?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
-    expect(turntableBases[1]?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
+    expect(turntableBases[0]?.rotation.z).toBeCloseTo(-Math.PI / 2, 5);
+    expect(turntableBases[1]?.rotation.z).toBeCloseTo(-Math.PI / 2, 5);
 
-    expect(submodel.anchors?.outputLeft?.position).toEqual([11, 0, 2]);
-    expect(submodel.anchors?.outputRight?.position).toEqual([-11, 0, 2]);
+    expect(submodel.anchors?.outputLeft?.position).toEqual([2, 0, -11]);
+    expect(submodel.anchors?.outputRight?.position).toEqual([2, 0, 11]);
 
     const rearFrame = group.getObjectByName("frame-3x19-67491");
     expect(rearFrame).toBeDefined();
-    expect(rearFrame?.position.x).toBeCloseTo(0, 5);
+    expect(rearFrame?.position.x).toBeCloseTo(-2, 5);
     expect(rearFrame?.position.y).toBeCloseTo(0, 5);
-    expect(rearFrame?.position.z).toBeCloseTo(-2, 5);
+    expect(rearFrame?.position.z).toBeCloseTo(0, 5);
 
     const groupBounds = new THREE.Box3().setFromObject(group);
-    expect(groupBounds.min.x).toBeCloseTo(-14.375, 2);
-    expect(groupBounds.max.x).toBeCloseTo(14.375, 2);
+    expect(groupBounds.min.x).toBeCloseTo(-2.5, 2);
+    expect(groupBounds.max.x).toBeCloseTo(2.8, 2);
     expect(groupBounds.min.y).toBeCloseTo(-3.375, 2);
     expect(groupBounds.max.y).toBeCloseTo(3.375, 2);
-    expect(groupBounds.min.z).toBeCloseTo(-2.5, 2);
-    expect(groupBounds.max.z).toBeCloseTo(2.8, 2);
+    expect(groupBounds.min.z).toBeCloseTo(-14.375, 2);
+    expect(groupBounds.max.z).toBeCloseTo(14.375, 2);
   });
 
   it("builds Hip with two opposed worm drives, two opposed turntable tops, and anchors", () => {
@@ -293,7 +301,7 @@ describe("SUBMODELS_CATALOG", () => {
       (child) => child.name === "liftarm-thin-1x5-11478"
     );
     expect(liftarms).toHaveLength(4);
-    expect(liftarms.map((l) => l.position.x)).toEqual([
+    expect(liftarms.map((l) => l.position.z)).toEqual([
       -1.25, -0.75, 0.75, 1.25,
     ]);
 
@@ -326,7 +334,8 @@ describe("SUBMODELS_CATALOG", () => {
     expect(slider?.position.x).toBeCloseTo(0, 5);
     expect(slider?.position.y).toBeCloseTo(0, 5);
     expect(slider?.position.z).toBeCloseTo(0, 5);
-    expect(slider?.rotation.y).toBeCloseTo(Math.PI / 2, 5);
+    expect(slider?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
+    expect(slider?.rotation.z).toBeCloseTo(-Math.PI / 2, 5);
 
     expect(submodel.anchors?.boreCenter?.position).toEqual([0, 0, 0]);
   });
@@ -378,9 +387,9 @@ describe("SUBMODELS_CATALOG", () => {
     expect(tire).toBeDefined();
     expect(wheel).toBeDefined();
     expect(tire?.position.y).toBeCloseTo(-4.5, 5);
-    expect(tire?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
+    expect(tire?.rotation.x).toBeCloseTo(0, 5);
     expect(wheel?.position.y).toBeCloseTo(-4.5, 5);
-    expect(wheel?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
+    expect(wheel?.rotation.x).toBeCloseTo(0, 5);
 
     const roundBlock = group.getObjectByName("connector-block-round-3x3-98585");
     const topBlock = group.getObjectByName("connector-block-3x3-39793");
@@ -398,8 +407,8 @@ describe("SUBMODELS_CATALOG", () => {
     expect(
       frictionPins.map((p) => [p.position.x, p.position.y, p.position.z])
     ).toEqual([
-      [0, -1.75, -1],
-      [0, -1.75, 1],
+      [-1, -1.75, 0],
+      [1, -1.75, 0],
     ]);
 
     const sliderAxle = group.getObjectByName("axle-8l-stop-55013");
@@ -414,7 +423,7 @@ describe("SUBMODELS_CATALOG", () => {
 
   it("computes rounded bounding-box dimensions and assembly usage for every submodel", () => {
     const frontHub = SUBMODELS_CATALOG.find((s) => s.id === "front-hub")!;
-    expect(getSubmodelDimensions(frontHub)).toEqual([13, 6, 11]);
+    expect(getSubmodelDimensions(frontHub)).toEqual([11, 6, 13]);
     expect(getSubmodelUsage(QUADRUPED_ASSEMBLY, "front-hub")).toEqual({
       section: "chassis",
       count: 1,
