@@ -40,6 +40,7 @@ export interface PortTelemetryState {
   readonly angleDeg: number;
   readonly targetAngleDeg: number | null;
   readonly speedDegPerSec: number;
+  readonly maxSpeedDegPerSec: number | null;
   readonly load: number;
   readonly busy: boolean;
   readonly stalled: boolean;
@@ -111,6 +112,7 @@ function createEmptyHubSnapshot(
       ),
       targetAngleDeg: null,
       speedDegPerSec: 0,
+      maxSpeedDegPerSec: null,
       load: 0,
       busy: false,
       stalled: false,
@@ -291,6 +293,8 @@ export class DualHubController {
       this.lastMotorAngles,
       targetMotorsByLeg,
       {
+        getMaxSpeedDegPerSec: (mapping) =>
+          this.hubSnapshots[mapping.hubId]?.motors[mapping.port]?.limits?.speed,
         ...options,
         mappings: this.mappings,
       }
@@ -455,6 +459,7 @@ export class DualHubController {
           angleDeg,
           targetAngleDeg,
           speedDegPerSec,
+          maxSpeedDegPerSec: motor?.limits?.speed ?? null,
           load: motor?.load ?? 0,
           busy,
           stalled: motor?.stalled ?? false,

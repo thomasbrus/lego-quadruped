@@ -12,6 +12,7 @@ export interface PlannedMotorMove {
   readonly targetAngleDeg: number;
   readonly deltaDeg: number;
   readonly speedDegPerSec: number;
+  readonly maxSpeedDegPerSec: number;
 }
 
 export interface CoordinatedMovePlan {
@@ -21,29 +22,38 @@ export interface CoordinatedMovePlan {
 }
 
 export interface CoordinatedMoveOptions {
+  /** Fallback max speed when a motor has not reported hardware limits (deg/s). */
   readonly maxSpeedDegPerSec?: number;
+  /** Optional per-actuator hardware speed limit resolver (from `pybricks-direct` `motor.limits.speed`). */
+  readonly getMaxSpeedDegPerSec?: (
+    mapping: ActuatorMapping
+  ) => number | undefined;
+  /** Global fraction of each motor's max speed limit in `(0, 1]` (defaults to `1.0` = full motor limit). */
+  readonly speedScale?: number;
   readonly minSpeedDegPerSec?: number;
   readonly minDurationSec?: number;
   readonly toleranceDeg?: number;
   readonly mappings?: readonly ActuatorMapping[];
 }
 
-export const DEFAULT_MAX_MOTOR_SPEED_DEG_PER_SEC = 540;
+export const DEFAULT_MAX_MOTOR_SPEED_DEG_PER_SEC = 1000;
 export const DEFAULT_MIN_MOTOR_SPEED_DEG_PER_SEC = 30;
 export const DEFAULT_MIN_MOVE_DURATION_SEC = 0.25;
 export const DEFAULT_ANGLE_TOLERANCE_DEG = 1;
 
 /**
  * Plans synchronized per-motor `runTarget` speeds so all moving actuators finish
- * together based on the longest-travel motor.
+ * together, with the bottleneck actuator running at its own hardware speed limit
+ * (scaled by `speedScale`).
  */
 export function planCoordinatedMotorMoves(
   currentMotors: Record<LegId, LegMotorAngles>,
   targetMotors: Record<LegId, LegMotorAngles>,
   options: CoordinatedMoveOptions = {}
 ): CoordinatedMovePlan {
-  const maxSpeed =
+  const fallbackMaxSpeed =
     options.maxSpeedDegPerSec ?? DEFAULT_MAX_MOTOR_SPEED_DEG_PER_SEC;
+  const speedScale = clamp(options.speedScale ?? 1, 0.05, 1);
   const minSpeed =
     options.minSpeedDegPerSec ?? DEFAULT_MIN_MOTOR_SPEED_DEG_PER_SEC;
   const minDuration = options.minDurationSec ?? DEFAULT_MIN_MOVE_DURATION_SEC;
@@ -51,11 +61,13 @@ export function planCoordinatedMotorMoves(
   const mappings = options.mappings ?? DEFAULT_ACTUATOR_MAPPINGS;
 
   let maxDeltaDeg = 0;
+  let bottleneckDurationSec = 0;
   const candidates: Array<{
     mapping: ActuatorMapping;
     startAngleDeg: number;
     targetAngleDeg: number;
     deltaDeg: number;
+    maxSpeedDegPerSec: number;
   }> = [];
 
   for (const mapping of mappings) {
@@ -73,7 +85,22 @@ export function planCoordinatedMotorMoves(
       maxDeltaDeg = absDelta;
     }
     if (absDelta > tolerance) {
-      candidates.push({ mapping, startAngleDeg, targetAngleDeg, deltaDeg });
+      const reportedLimit = options.getMaxSpeedDegPerSec?.(mapping);
+      const effectiveMaxSpeed =
+        (reportedLimit && reportedLimit > 0
+          ? reportedLimit
+          : fallbackMaxSpeed) * speedScale;
+      const motorDurationSec = absDelta / effectiveMaxSpeed;
+      if (motorDurationSec > bottleneckDurationSec) {
+        bottleneckDurationSec = motorDurationSec;
+      }
+      candidates.push({
+        mapping,
+        startAngleDeg,
+        targetAngleDeg,
+        deltaDeg,
+        maxSpeedDegPerSec: effectiveMaxSpeed,
+      });
     }
   }
 
@@ -81,12 +108,16 @@ export function planCoordinatedMotorMoves(
     return { moves: [], durationSec: 0, maxDeltaDeg };
   }
 
-  const durationSec = Math.max(minDuration, maxDeltaDeg / maxSpeed);
+  const durationSec = Math.max(minDuration, bottleneckDurationSec);
 
   const moves: PlannedMotorMove[] = candidates.map((item) => ({
     ...item,
     speedDegPerSec: Math.round(
-      clamp(Math.abs(item.deltaDeg) / durationSec, minSpeed, maxSpeed)
+      clamp(
+        Math.abs(item.deltaDeg) / durationSec,
+        Math.min(minSpeed, item.maxSpeedDegPerSec),
+        item.maxSpeedDegPerSec
+      )
     ),
   }));
 
