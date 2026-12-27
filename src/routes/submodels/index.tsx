@@ -2,9 +2,7 @@ import { Link, createFileRoute } from "@tanstack/react-router";
 import { Axis3dIcon, BoxIcon, ChevronRightIcon } from "lucide-react";
 
 import { AppHeader } from "@/components/layout/app-header";
-import { GridModeToggle } from "@/components/parts/grid-mode-toggle";
 import { PartPreviewCanvas } from "@/components/parts/part-preview-canvas";
-import type { PreviewGridMode } from "@/components/parts/part-preview-scene";
 import {
   validateSubmodelDisplaySearch,
   type SubmodelDisplaySearch,
@@ -25,12 +23,10 @@ function SubmodelCard({
   submodel,
   showAxes,
   showFrame,
-  gridMode,
 }: {
   submodel: SubmodelDefinition;
   showAxes: boolean;
   showFrame: boolean;
-  gridMode: PreviewGridMode;
 }) {
   const name = submodel.getName();
 
@@ -42,7 +38,7 @@ function SubmodelCard({
         buildMesh={submodel.buildMesh}
         showAxes={showAxes}
         showFrame={showFrame}
-        gridMode={gridMode}
+        gridMode="stud-edges"
       />
 
       <Link
@@ -75,7 +71,6 @@ function SubmodelsPage() {
 
   const showAxes = search.axes ?? true;
   const showFrame = search.frame ?? true;
-  const gridMode: PreviewGridMode = search.grid ?? "hole-centers";
 
   const updateSearch = (patch: Partial<SubmodelDisplaySearch>) => {
     void navigate({
@@ -95,14 +90,6 @@ function SubmodelsPage() {
           </Text>
 
           <div className="flex flex-wrap items-center gap-2">
-            <GridModeToggle
-              value={gridMode}
-              onChange={(mode) =>
-                updateSearch({
-                  grid: mode === "hole-centers" ? undefined : mode,
-                })
-              }
-            />
             <Button
               variant={showFrame ? "secondary" : "outline"}
               size="sm"
@@ -145,7 +132,6 @@ function SubmodelsPage() {
                 submodel={submodel}
                 showAxes={showAxes}
                 showFrame={showFrame}
-                gridMode={gridMode}
               />
             ))}
           </section>

@@ -99,7 +99,7 @@ export function PartPreviewCanvas({
   buildMesh,
   showAxes,
   showFrame = true,
-  gridMode = "hole-centers",
+  gridMode = "stud-edges",
   showViewControls = false,
   enableZoom = false,
   className,

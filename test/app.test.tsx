@@ -100,16 +100,8 @@ describe("PartsPage", () => {
     await user.click(axesBtn);
     expect(axesBtn).toHaveAttribute("aria-pressed", "false");
 
-    const gridMenuBtn = screen.getByRole("button", {
-      name: "Grid: Hole centers",
-    });
-    await user.click(gridMenuBtn);
-    await user.click(screen.getByRole("button", { name: "Stud edges" }));
     expect(
-      screen.getByRole("button", { name: "Grid: Stud edges" })
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Stud edges" })
+      screen.queryByRole("button", { name: /^Grid:/ })
     ).not.toBeInTheDocument();
 
     expect(
@@ -164,16 +156,8 @@ describe("SubmodelsPage", () => {
     await user.click(axesBtn);
     expect(axesBtn).toHaveAttribute("aria-pressed", "false");
 
-    const gridMenuBtn = screen.getByRole("button", {
-      name: "Grid: Hole centers",
-    });
-    await user.click(gridMenuBtn);
-    await user.click(screen.getByRole("button", { name: "Stud edges" }));
     expect(
-      screen.getByRole("button", { name: "Grid: Stud edges" })
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Stud edges" })
+      screen.queryByRole("button", { name: /^Grid:/ })
     ).not.toBeInTheDocument();
 
     expect(
@@ -258,18 +242,6 @@ describe("SubmodelsPage", () => {
     expect(axesBtn).toHaveAttribute("aria-pressed", "true");
     await user.click(axesBtn);
     expect(axesBtn).toHaveAttribute("aria-pressed", "false");
-
-    const gridMenuBtn = screen.getByRole("button", {
-      name: "Grid: Hole centers",
-    });
-    await user.click(gridMenuBtn);
-    await user.click(screen.getByRole("button", { name: "Stud edges" }));
-    expect(
-      screen.getByRole("button", { name: "Grid: Stud edges" })
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: "Stud edges" })
-    ).not.toBeInTheDocument();
   });
 
   it("renders a not-found state for unknown submodel IDs", async () => {
@@ -287,7 +259,7 @@ describe("SubmodelsPage", () => {
   it("persists display toggles in URL search params and restores them on reload", async () => {
     const user = userEvent.setup();
     const { router } = renderApp(
-      "/submodels/medium-motor?axes=false&frame=false&grid=stud-edges"
+      "/submodels/medium-motor?axes=false&frame=false"
     );
 
     expect(
@@ -301,14 +273,9 @@ describe("SubmodelsPage", () => {
       "aria-pressed",
       "false"
     );
-    expect(
-      screen.getByRole("button", { name: "Grid: Stud edges" })
-    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Axes" }));
     await user.click(screen.getByRole("button", { name: "Frame" }));
-    await user.click(screen.getByRole("button", { name: "Grid: Stud edges" }));
-    await user.click(screen.getByRole("button", { name: "Hole centers" }));
 
     expect(router.state.location.search).toEqual({});
   });

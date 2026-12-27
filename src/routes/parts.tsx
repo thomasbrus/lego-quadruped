@@ -2,9 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Axis3dIcon, ExternalLinkIcon } from "lucide-react";
 
 import { AppHeader } from "@/components/layout/app-header";
-import { GridModeToggle } from "@/components/parts/grid-mode-toggle";
 import { PartPreviewCanvas } from "@/components/parts/part-preview-canvas";
-import type { PreviewGridMode } from "@/components/parts/part-preview-scene";
 import {
   validatePreviewDisplaySearch,
   type PreviewDisplaySearch,
@@ -23,11 +21,9 @@ export const Route = createFileRoute("/parts")({
 function PartCard({
   part,
   showAxes,
-  gridMode,
 }: {
   part: PartDefinition;
   showAxes: boolean;
-  gridMode: PreviewGridMode;
 }) {
   const name = part.getName();
 
@@ -38,7 +34,7 @@ function PartCard({
         partName={name}
         buildMesh={part.buildMesh}
         showAxes={showAxes}
-        gridMode={gridMode}
+        gridMode="hole-centers"
       />
 
       <div className="flex flex-1 flex-col gap-3 p-4">
@@ -86,7 +82,6 @@ function PartsPage() {
   const navigate = Route.useNavigate();
 
   const showAxes = search.axes ?? true;
-  const gridMode: PreviewGridMode = search.grid ?? "hole-centers";
 
   const updateSearch = (patch: Partial<PreviewDisplaySearch>) => {
     void navigate({
@@ -106,14 +101,6 @@ function PartsPage() {
           </Text>
 
           <div className="flex flex-wrap items-center gap-2">
-            <GridModeToggle
-              value={gridMode}
-              onChange={(mode) =>
-                updateSearch({
-                  grid: mode === "hole-centers" ? undefined : mode,
-                })
-              }
-            />
             <Button
               variant={showAxes ? "secondary" : "outline"}
               size="sm"
@@ -130,12 +117,7 @@ function PartsPage() {
 
         <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {PARTS_CATALOG.map((part) => (
-            <PartCard
-              key={part.id}
-              part={part}
-              showAxes={showAxes}
-              gridMode={gridMode}
-            />
+            <PartCard key={part.id} part={part} showAxes={showAxes} />
           ))}
         </section>
       </main>

@@ -1,8 +1,5 @@
-import type { PreviewGridMode } from "./part-preview-scene";
-
 export interface PreviewDisplaySearch {
   axes?: boolean;
-  grid?: PreviewGridMode;
 }
 
 export interface SubmodelDisplaySearch extends PreviewDisplaySearch {
@@ -16,18 +13,12 @@ function parseOptionalFalseFlag(value: unknown): false | undefined {
   return undefined;
 }
 
-function parseOptionalGridMode(value: unknown): "stud-edges" | undefined {
-  return value === "stud-edges" ? "stud-edges" : undefined;
-}
-
 export function validatePreviewDisplaySearch(
   search: Record<string, unknown>
 ): PreviewDisplaySearch {
   const axes = parseOptionalFalseFlag(search.axes);
-  const grid = parseOptionalGridMode(search.grid);
   return {
     ...(axes !== undefined ? { axes } : {}),
-    ...(grid !== undefined ? { grid } : {}),
   };
 }
 

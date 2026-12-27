@@ -175,7 +175,7 @@ export class PartPreviewScene implements PreviewRenderTarget {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x141518);
-    this.gridMode = options.gridMode ?? "hole-centers";
+    this.gridMode = options.gridMode ?? "stud-edges";
 
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
