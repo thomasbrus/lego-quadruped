@@ -103,6 +103,17 @@ export function getActuatorMotorSize(role: ActuatorRole): MotorSize {
   return role === "hip" ? "medium" : "large";
 }
 
+export function isSameHardwareHighlight(
+  a: HardwareHighlight | null,
+  b: HardwareHighlight
+): boolean {
+  if (!a || a.kind !== b.kind || a.hubId !== b.hubId) return false;
+  if (a.kind === "port" && b.kind === "port") {
+    return a.port === b.port;
+  }
+  return true;
+}
+
 export function getHubMappings(
   hubId: HubId,
   mappings: readonly ActuatorMapping[] = DEFAULT_ACTUATOR_MAPPINGS

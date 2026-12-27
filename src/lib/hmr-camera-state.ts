@@ -1,6 +1,6 @@
 const STORAGE_PREFIX = "lego-quadruped:hmr-camera:";
 
-export type Vec3Tuple = [number, number, number];
+export type Vec3Tuple = readonly [number, number, number];
 
 export function isVec3Tuple(value: unknown): value is Vec3Tuple {
   return (

@@ -62,7 +62,7 @@ describe("SUBMODELS_CATALOG", () => {
 
     const group = frontHub.buildMesh();
 
-    const hub = group.getObjectByName("robot-inventor-hub-51515");
+    const hub = group.getObjectByName("hub");
     expect(hub).toBeDefined();
     expect(hub?.position.x).toBeCloseTo(0, 5);
     expect(hub?.position.y).toBeCloseTo(1, 5);
@@ -78,7 +78,7 @@ describe("SUBMODELS_CATALOG", () => {
 
     const group = rearHub.buildMesh();
 
-    const hub = group.getObjectByName("spike-prime-hub-45601");
+    const hub = group.getObjectByName("hub");
     expect(hub).toBeDefined();
     expect(hub?.position.x).toBeCloseTo(0, 5);
     expect(hub?.position.y).toBeCloseTo(1, 5);
@@ -94,7 +94,7 @@ describe("SUBMODELS_CATALOG", () => {
 
     const group = mediumMotor.buildMesh();
 
-    const motor = group.getObjectByName("medium-angular-motor-88018");
+    const motor = group.getObjectByName("motor");
     expect(motor).toBeDefined();
     expect(motor?.position.x).toBeCloseTo(-2, 5);
     expect(motor?.position.y).toBeCloseTo(0, 5);
@@ -127,10 +127,13 @@ describe("SUBMODELS_CATALOG", () => {
 
     const group = submodel.buildMesh();
 
-    const motors = group.children.filter(
-      (child) => child.name === "large-angular-motor-88017"
-    );
-    expect(motors).toHaveLength(4);
+    const motors = [
+      "motor-front-left",
+      "motor-front-right",
+      "motor-rear-left",
+      "motor-rear-right",
+    ].map((name) => group.getObjectByName(name)!);
+    expect(motors.every(Boolean)).toBe(true);
 
     group.updateMatrixWorld(true);
     const hubPositions = motors.map((motor) => {
@@ -192,10 +195,10 @@ describe("SUBMODELS_CATALOG", () => {
 
     const group = submodel.buildMesh();
 
-    const motors = group.children.filter(
-      (child) => child.name === "large-angular-motor-88017"
+    const motors = ["motor-left", "motor-right"].map((name) =>
+      group.getObjectByName(name)!
     );
-    expect(motors).toHaveLength(2);
+    expect(motors.every(Boolean)).toBe(true);
 
     group.updateMatrixWorld(true);
     const hubPositions = motors.map((motor) => {
@@ -324,7 +327,7 @@ describe("SUBMODELS_CATALOG", () => {
   });
 
   it("builds Leg with two 1 x 9 liftarms 3 studs apart, friction pins, and 1L axle pins", () => {
-    const submodel = SUBMODELS_CATALOG.find((s) => s.id === "leg");
+    const submodel = SUBMODELS_CATALOG.find((s) => s.id === "leg-link");
     expect(submodel).toBeDefined();
     if (!submodel) return;
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import {
   DualHubController,
   maxMotorAngleErrorDeg,
@@ -7,7 +8,6 @@ import {
 } from "@/hubs";
 import {
   BODY_POSE_PRESETS,
-  DEFAULT_ROBOT_CONFIG,
   LEG_IDS,
   computeNominalWorldFeet,
   createNeutralBodyPose,

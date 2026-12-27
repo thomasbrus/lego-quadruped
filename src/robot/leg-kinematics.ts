@@ -13,7 +13,7 @@ import type {
   LegLimitReason,
   LegMotorAngles,
   LegMountConfig,
-  LegSchematicPoints,
+  LegPoints,
   Vec2,
   Vec3,
 } from "./types";
@@ -205,7 +205,7 @@ function solvePlanarFk(
 export function solveLegFk(
   joints: LegJointState,
   geom: LegGeometryConfig
-): LegSchematicPoints {
+): LegPoints {
   const hipRollRad = degToRad(joints.hipRollDeg);
   const halfRail = geom.railLength / 2;
   const vRail = geom.railVerticalOffset;

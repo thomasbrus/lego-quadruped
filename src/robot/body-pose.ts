@@ -23,7 +23,7 @@ import {
   type LegJointState,
   type LegMotorAngles,
   type LegMountConfig,
-  type LegSchematicPoints,
+  type LegPoints,
   type RobotConfig,
   type RobotPoseSolution,
   type SolvedLegState,
@@ -143,10 +143,10 @@ export function getLegWorldTransform(
 }
 
 export function transformPointsLocalToWorld(
-  pointsLocal: LegSchematicPoints,
+  pointsLocal: LegPoints,
   transform: LegWorldTransform,
   tireRadius: number
-): LegSchematicPoints {
+): LegPoints {
   const toWorld = (p: Vec3) =>
     addVec3(transform.hipOriginWorld, mulMat3Vec3(transform.legToWorld, p));
 
@@ -401,7 +401,7 @@ export function solveRobotFromMotorAngles(
   worldFootAnchors: Record<LegId, Vec3>
 ): RobotPoseSolution {
   const jointsByLeg = {} as Record<LegId, LegJointState>;
-  const localPointsByLeg = {} as Record<LegId, LegSchematicPoints>;
+  const localPointsByLeg = {} as Record<LegId, LegPoints>;
   const bodyFeet = {} as Record<LegId, Vec3>;
 
   for (const id of LEG_IDS) {

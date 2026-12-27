@@ -6,7 +6,7 @@ export default [
   ...tanstackConfig,
   {
     rules: {
-      "import/no-cycle": "off",
+      "import/no-cycle": "error",
       "import/order": "off",
       "import/consistent-type-specifier-style": "off",
       "sort-imports": "off",

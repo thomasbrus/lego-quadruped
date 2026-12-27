@@ -6,6 +6,7 @@ import { Text } from "@/components/ui/text";
 import {
   HUB_IDS,
   getActuatorMotorSize,
+  isSameHardwareHighlight,
   type ActuatorRole,
   type DualHubSnapshot,
   type HardwareHighlight,
@@ -64,17 +65,6 @@ function getMotorSizeLabel(size: MotorSize): string {
   return size === "medium" ? m.hubs_motor_medium() : m.hubs_motor_large();
 }
 
-function isSameHighlight(
-  a: HardwareHighlight | null,
-  b: HardwareHighlight
-): boolean {
-  if (!a || a.kind !== b.kind || a.hubId !== b.hubId) return false;
-  if (a.kind === "port" && b.kind === "port") {
-    return a.port === b.port;
-  }
-  return true;
-}
-
 interface LegPortGroup {
   readonly legId: LegId;
   readonly ports: readonly PortTelemetryState[];
@@ -119,8 +109,8 @@ function PortRow({
     legId: port.legId,
     role: port.role,
   };
-  const isActive = isSameHighlight(activeHighlight, target);
-  const isPinned = isSameHighlight(pinnedHighlight, target);
+  const isActive = isSameHardwareHighlight(activeHighlight, target);
+  const isPinned = isSameHardwareHighlight(pinnedHighlight, target);
   const showTarget =
     port.targetAngleDeg !== null &&
     Math.abs(port.targetAngleDeg - port.angleDeg) > 1;
@@ -197,8 +187,8 @@ function HubCard({
 }: HubCardProps) {
   const isConnected = hub.connectionState === "connected";
   const hubTarget: HardwareHighlight = { kind: "hub", hubId: hub.id };
-  const isHubActive = isSameHighlight(activeHighlight, hubTarget);
-  const isHubPinned = isSameHighlight(pinnedHighlight, hubTarget);
+  const isHubActive = isSameHardwareHighlight(activeHighlight, hubTarget);
+  const isHubPinned = isSameHardwareHighlight(pinnedHighlight, hubTarget);
   const legGroups = groupPortsByLeg(hub.ports);
 
   return (

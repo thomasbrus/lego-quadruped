@@ -2,7 +2,8 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_ROBOT_CONFIG, computeStandingHeightRange } from "@/robot";
+import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
+import { computeStandingHeightRange } from "@/robot";
 
 import { renderApp } from "./render";
 

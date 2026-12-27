@@ -1,4 +1,4 @@
-export interface PreviewDisplaySearch {
+export interface ViewportDisplaySearch {
   axes?: boolean;
 }
 
@@ -9,9 +9,9 @@ function parseOptionalFalseFlag(value: unknown): false | undefined {
   return undefined;
 }
 
-export function validatePreviewDisplaySearch(
+export function validateViewportDisplaySearch(
   search: Record<string, unknown>
-): PreviewDisplaySearch {
+): ViewportDisplaySearch {
   const axes = parseOptionalFalseFlag(search.axes);
   return {
     ...(axes !== undefined ? { axes } : {}),

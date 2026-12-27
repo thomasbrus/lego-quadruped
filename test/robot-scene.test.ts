@@ -2,7 +2,7 @@ import type * as ThreeModule from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RobotScene } from "@/components/viewport/robot-scene";
-import { DEFAULT_ROBOT_CONFIG } from "@/robot";
+import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 
 const { fakeRendererRef } = vi.hoisted(() => ({
   fakeRendererRef: {

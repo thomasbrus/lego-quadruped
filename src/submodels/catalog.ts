@@ -154,8 +154,8 @@ export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
     },
   }),
   defineSubmodel({
-    id: "leg",
-    getName: () => m.submodels_item_leg_name(),
+    id: "leg-link",
+    getName: () => m.submodels_item_leg_link_name(),
     parts: [
       { partId: "40490", position: [0, 0, -2], rotationDeg: [90, 0, 0] },
       { partId: "40490", position: [0, 0, 2], rotationDeg: [90, 0, 0] },

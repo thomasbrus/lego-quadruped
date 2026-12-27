@@ -2,8 +2,9 @@ import type * as THREE from "three";
 
 import type { ActuatorRole, HubId } from "@/hubs";
 import { WORM_LENGTH_STUDS, WORM_SLIDER_THICKNESS_STUDS } from "@/parts";
-import type { LegId } from "@/robot";
+import type { LegId, RobotConfig } from "@/robot";
 
+import { deriveRobotConfig } from "./builder";
 import type { RobotAssembly } from "./types";
 
 export interface ChassisPartTarget {
@@ -161,8 +162,8 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
     sliderGuideSubmodelId: "slider-guide",
     sliderGuideRotationDeg: [0, 90, 0],
     sliderGuidePivotAnchor: "topPivot",
-    rearLinkSubmodelId: "leg",
-    frontLinkSubmodelId: "leg",
+    rearLinkSubmodelId: "leg-link",
+    frontLinkSubmodelId: "leg-link",
     footSubmodelId: "foot",
     footRotationDeg: [0, 90, 0],
     footCouplerAnchor: "topCenter",
@@ -229,3 +230,10 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
     },
   },
 };
+
+/**
+ * Default LEGO quadruped kinematic configuration, derived directly from the
+ * physical submodel assembly (`QUADRUPED_ASSEMBLY`).
+ */
+export const DEFAULT_ROBOT_CONFIG: RobotConfig =
+  deriveRobotConfig(QUADRUPED_ASSEMBLY);

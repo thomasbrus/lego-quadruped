@@ -4,9 +4,9 @@ import { Axis3dIcon, ExternalLinkIcon } from "lucide-react";
 import { AppHeader } from "@/components/layout/app-header";
 import { PartPreviewCanvas } from "@/components/parts/part-preview-canvas";
 import {
-  validatePreviewDisplaySearch,
-  type PreviewDisplaySearch,
-} from "@/components/parts/preview-search";
+  validateViewportDisplaySearch,
+  type ViewportDisplaySearch,
+} from "@/components/viewport/viewport-search";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
@@ -14,7 +14,7 @@ import { m } from "@/paraglide/messages";
 import { PARTS_CATALOG, type PartDefinition } from "@/parts";
 
 export const Route = createFileRoute("/parts")({
-  validateSearch: validatePreviewDisplaySearch,
+  validateSearch: validateViewportDisplaySearch,
   component: PartsPage,
 });
 
@@ -83,7 +83,7 @@ function PartsPage() {
 
   const showAxes = search.axes ?? true;
 
-  const updateSearch = (patch: Partial<PreviewDisplaySearch>) => {
+  const updateSearch = (patch: Partial<ViewportDisplaySearch>) => {
     void navigate({
       search: (prev) => ({ ...prev, ...patch }),
       replace: true,

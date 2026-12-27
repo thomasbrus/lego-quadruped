@@ -13,6 +13,7 @@ export {
   getActuatorAngle,
   getActuatorMotorSize,
   getHubMappings,
+  isSameHardwareHighlight,
   setActuatorAngle,
   type ActuatorMapping,
   type ActuatorRole,

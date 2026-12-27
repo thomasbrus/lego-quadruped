@@ -7,6 +7,7 @@ export {
   threeToRobotVec3,
 } from "./builder";
 export {
+  DEFAULT_ROBOT_CONFIG,
   QUADRUPED_ASSEMBLY,
   getActuatorChassisPartTarget,
   getHubChassisPartTarget,

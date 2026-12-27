@@ -129,7 +129,7 @@ export interface LegMotorAngles {
  * Full 3D key points of a leg (in either leg-local frame or world frame),
  * used directly by the Three.js schematic renderer.
  */
-export interface LegSchematicPoints {
+export interface LegPoints {
   /** Hip mount origin (turntable center). */
   hipOrigin: Vec3;
   /** Rear and front ends of the linear rail (turntable centers on both sides). */
@@ -170,8 +170,8 @@ export interface LegIkResult {
   motors: LegMotorAngles;
   /** Actual achieved tire center in leg-local frame (matches target when reachable). */
   achievedFootLocal: Vec3;
-  /** Local schematic points from FK of the solved (possibly clamped) joints. */
-  pointsLocal: LegSchematicPoints;
+  /** Local key points from FK of the solved (possibly clamped) joints. */
+  pointsLocal: LegPoints;
 }
 
 /** 6-DOF body pose in world frame (position in studs, orientation in degrees). */
@@ -188,7 +188,7 @@ export interface SolvedLegState {
   motors: LegMotorAngles;
   targetFootWorld: Vec3;
   achievedFootWorld: Vec3;
-  pointsWorld: LegSchematicPoints;
+  pointsWorld: LegPoints;
 }
 
 export interface RobotPoseSolution {

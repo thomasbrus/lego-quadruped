@@ -4,9 +4,9 @@ import { Axis3dIcon, ChevronRightIcon } from "lucide-react";
 import { AppHeader } from "@/components/layout/app-header";
 import { PartPreviewCanvas } from "@/components/parts/part-preview-canvas";
 import {
-  validatePreviewDisplaySearch,
-  type PreviewDisplaySearch,
-} from "@/components/parts/preview-search";
+  validateViewportDisplaySearch,
+  type ViewportDisplaySearch,
+} from "@/components/viewport/viewport-search";
 import { SubmodelSpecs } from "@/components/submodels/submodel-specs";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -15,7 +15,7 @@ import { m } from "@/paraglide/messages";
 import { SUBMODELS_CATALOG, type SubmodelDefinition } from "@/submodels";
 
 export const Route = createFileRoute("/submodels/")({
-  validateSearch: validatePreviewDisplaySearch,
+  validateSearch: validateViewportDisplaySearch,
   component: SubmodelsPage,
 });
 
@@ -68,7 +68,7 @@ function SubmodelsPage() {
 
   const showAxes = search.axes ?? true;
 
-  const updateSearch = (patch: Partial<PreviewDisplaySearch>) => {
+  const updateSearch = (patch: Partial<ViewportDisplaySearch>) => {
     void navigate({
       search: (prev) => ({ ...prev, ...patch }),
       replace: true,

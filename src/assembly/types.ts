@@ -1,6 +1,7 @@
+import type { Vec3Tuple } from "@/lib/hmr-camera-state";
 import type { DriveConfig, EulerDeg, LegId } from "@/robot/types";
 
-export type Vec3Tuple = readonly [number, number, number];
+export type { Vec3Tuple };
 
 /**
  * A rigidly attached submodel instance placed in the robot body frame
@@ -81,7 +82,7 @@ export interface ParallelLegAssemblySpec {
  */
 export interface LegAssemblyMount {
   id: LegId;
-  /** Hip center position relative to the body origin, in LEGO studs [x, y, z] (Y-up). */
+  /** Position relative to the body origin, in LEGO studs [x, y, z] (Three.js Y-up). */
   position: Vec3Tuple;
   /** Optional leg mount orientation relative to the body frame (robot Z-up Euler degrees). */
   orientation?: EulerDeg;

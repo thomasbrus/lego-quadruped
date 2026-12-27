@@ -2,7 +2,7 @@ import { useHotkeys, type NumberKey } from "@tanstack/react-hotkeys";
 import { ChevronDownIcon } from "lucide-react";
 import { useState } from "react";
 
-import type { PreviewCameraView } from "@/components/parts/part-preview-scene";
+import type { CameraView } from "./camera-controller";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import {
@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/popover";
 import { m } from "@/paraglide/messages";
 
-export type DirectionalCameraView = Exclude<PreviewCameraView, "iso">;
+export type DirectionalCameraView = Exclude<CameraView, "iso">;
 
 const CAMERA_VIEWS: readonly {
   view: DirectionalCameraView;

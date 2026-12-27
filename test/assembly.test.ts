@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
 import {
+  DEFAULT_ROBOT_CONFIG,
   QUADRUPED_ASSEMBLY,
   buildChassisAssemblyGroup,
   deriveRobotConfig,
@@ -13,7 +14,7 @@ import {
   type RobotAssembly,
 } from "@/assembly";
 import { ACTUATOR_ROLES, HUB_IDS } from "@/hubs";
-import { DEFAULT_ROBOT_CONFIG, LEG_IDS } from "@/robot";
+import { LEG_IDS } from "@/robot";
 
 describe("assembly coordinate conversion", () => {
   it("round-trips between Three.js Y-up and robot Z-up coordinates", () => {
@@ -41,8 +42,8 @@ describe("QUADRUPED_ASSEMBLY", () => {
     expect(config.leg.tireOffset).toBeCloseTo(3.25, 5);
     expect(config.leg.tireRadius).toBeCloseTo(1.75, 5);
     expect(QUADRUPED_ASSEMBLY.leg.sliderGuideSubmodelId).toBe("slider-guide");
-    expect(QUADRUPED_ASSEMBLY.leg.rearLinkSubmodelId).toBe("leg");
-    expect(QUADRUPED_ASSEMBLY.leg.frontLinkSubmodelId).toBe("leg");
+    expect(QUADRUPED_ASSEMBLY.leg.rearLinkSubmodelId).toBe("leg-link");
+    expect(QUADRUPED_ASSEMBLY.leg.frontLinkSubmodelId).toBe("leg-link");
     expect(QUADRUPED_ASSEMBLY.leg.footSubmodelId).toBe("foot");
 
     // Mounts converted from Three.js Y-up to robot Z-up

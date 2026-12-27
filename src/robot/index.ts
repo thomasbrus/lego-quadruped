@@ -1,4 +1,3 @@
-export { DEFAULT_ROBOT_CONFIG } from "./config";
 export {
   computeNominalWorldFeet,
   computeStandingHeightRange,
@@ -67,7 +66,7 @@ export type {
   LegLimitReason,
   LegMotorAngles,
   LegMountConfig,
-  LegSchematicPoints,
+  LegPoints,
   LinearTransmission,
   RobotConfig,
   RobotPoseSolution,

@@ -3,13 +3,10 @@ import { cn } from "cn";
 import { CheckIcon, MenuIcon, OctagonXIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import { BodyPosePanel } from "@/components/controls/body-pose-panel";
 import { HubsPanel } from "@/components/controls/hubs-panel";
 import { AppHeader } from "@/components/layout/app-header";
-import {
-  validatePreviewDisplaySearch,
-  type PreviewDisplaySearch,
-} from "@/components/parts/preview-search";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -20,10 +17,17 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { RobotViewport } from "@/components/viewport/robot-viewport";
-import { useDualHub, type HardwareHighlight } from "@/hubs";
+import {
+  validateViewportDisplaySearch,
+  type ViewportDisplaySearch,
+} from "@/components/viewport/viewport-search";
+import {
+  isSameHardwareHighlight,
+  useDualHub,
+  type HardwareHighlight,
+} from "@/hubs";
 import { m } from "@/paraglide/messages";
 import {
-  DEFAULT_ROBOT_CONFIG,
   LEG_IDS,
   computeNominalWorldFeet,
   createNeutralBodyPose,
@@ -38,7 +42,7 @@ import {
 } from "@/robot";
 
 export const Route = createFileRoute("/")({
-  validateSearch: validatePreviewDisplaySearch,
+  validateSearch: validateViewportDisplaySearch,
   component: HomePage,
 });
 
@@ -61,17 +65,6 @@ function areBodyPosesEqual(a: BodyPose, b: BodyPose, epsilon = 1e-4): boolean {
     Math.abs(a.orientation.pitch - b.orientation.pitch) < epsilon &&
     Math.abs(a.orientation.yaw - b.orientation.yaw) < epsilon
   );
-}
-
-function isSameHighlight(
-  a: HardwareHighlight | null,
-  b: HardwareHighlight
-): boolean {
-  if (!a || a.kind !== b.kind || a.hubId !== b.hubId) return false;
-  if (a.kind === "port" && b.kind === "port") {
-    return a.port === b.port;
-  }
-  return true;
 }
 
 function HomePage() {
@@ -105,11 +98,11 @@ function HomePage() {
 
   const handleTogglePinHighlight = (target: HardwareHighlight) => {
     setPinnedHighlight((prev) =>
-      isSameHighlight(prev, target) ? null : target
+      isSameHardwareHighlight(prev, target) ? null : target
     );
   };
 
-  const updateSearch = (patch: Partial<PreviewDisplaySearch>) => {
+  const updateSearch = (patch: Partial<ViewportDisplaySearch>) => {
     void navigate({
       search: (prev) => ({ ...prev, ...patch }),
       replace: true,
@@ -215,7 +208,7 @@ function HomePage() {
                       variant="secondary"
                       size="icon-sm"
                       className="ml-1 md:hidden"
-                      aria-label={m.pose_controls_toggle()}
+                      aria-label={m.controls_drawer_toggle()}
                       aria-expanded={drawerOpen}
                       aria-controls="body-pose-drawer"
                       onClick={() => setDrawerOpen((open) => !open)}
@@ -225,7 +218,7 @@ function HomePage() {
                   <MenuIcon className="size-4" />
                 </TooltipTrigger>
                 <TooltipContent side="bottom" align="end">
-                  {m.pose_controls_toggle()}
+                  {m.controls_drawer_toggle()}
                 </TooltipContent>
               </Tooltip>
             }
@@ -242,7 +235,7 @@ function HomePage() {
 
         <aside
           id="body-pose-drawer"
-          aria-label={m.pose_panel_title()}
+          aria-label={m.controls_panel_title()}
           className={cn(
             "flex w-88 shrink-0 flex-col border-l border-border bg-card",
             drawerOpen
@@ -252,7 +245,7 @@ function HomePage() {
         >
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3">
             <Text as="h2" variant="heading">
-              {m.pose_panel_title()}
+              {m.controls_panel_title()}
             </Text>
             <div className="flex items-center gap-2">
               {hasStagedChanges && !stagedSolution.feasible ? (
@@ -303,7 +296,7 @@ function HomePage() {
               onClick={handleEmergencyStop}
             >
               <OctagonXIcon className="size-4" />
-              {m.pose_emergency_stop()}
+              {m.controls_emergency_stop()}
             </Button>
           </div>
 
@@ -319,8 +312,8 @@ function HomePage() {
           >
             <div className="shrink-0 border-b border-border px-4 py-2">
               <TabsList className="w-full">
-                <TabsTrigger value="pose">{m.pose_tab_pose()}</TabsTrigger>
-                <TabsTrigger value="hubs">{m.pose_tab_hubs()}</TabsTrigger>
+                <TabsTrigger value="pose">{m.controls_tab_pose()}</TabsTrigger>
+                <TabsTrigger value="hubs">{m.controls_tab_hubs()}</TabsTrigger>
               </TabsList>
             </div>
 
