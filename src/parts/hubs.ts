@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { SCHEMATIC_COLORS } from "./palette";
+import { LEGO_COLORS, SCHEMATIC_COLORS } from "./palette";
 
 export interface TechnicHubOptions {
   name: string;
@@ -103,8 +103,8 @@ export function createTechnicHubGroup({
 export function createSpikePrimeHubGroup(): THREE.Group {
   return createTechnicHubGroup({
     name: "spike-prime-hub-45601",
-    accentColor: SCHEMATIC_COLORS.amber400,
-    accentEdgeColor: SCHEMATIC_COLORS.amber300,
+    accentColor: LEGO_COLORS.yellow.fill,
+    accentEdgeColor: LEGO_COLORS.yellow.edge,
   });
 }
 
@@ -112,7 +112,7 @@ export function createSpikePrimeHubGroup(): THREE.Group {
 export function createRobotInventorHubGroup(): THREE.Group {
   return createTechnicHubGroup({
     name: "robot-inventor-hub-51515",
-    accentColor: SCHEMATIC_COLORS.teal400,
-    accentEdgeColor: SCHEMATIC_COLORS.emerald400,
+    accentColor: LEGO_COLORS.darkTurquoise.fill,
+    accentEdgeColor: LEGO_COLORS.darkTurquoise.edge,
   });
 }

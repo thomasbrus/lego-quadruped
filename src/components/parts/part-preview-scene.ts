@@ -51,6 +51,7 @@ export class PartPreviewScene {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.enablePan = false;
+    this.controls.enableZoom = false;
     this.controls.autoRotate = options.autoRotate ?? true;
     this.controls.autoRotateSpeed = 1.4;
 
@@ -83,8 +84,6 @@ export class PartPreviewScene {
       this.defaultTarget.z + distance * 0.82
     );
 
-    this.controls.minDistance = radius * 1.3;
-    this.controls.maxDistance = radius * 8;
     this.resetCamera();
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());

@@ -58,6 +58,19 @@ describe("PartsPage", () => {
     expect(
       screen.getByRole("heading", { name: "60 Tooth Turntable Base" })
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Worm Screw 6L" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Worm Screw 6L Slider Block" })
+    ).toBeInTheDocument();
+
+    const gearLink = screen.getByRole("link", { name: "#69779" });
+    expect(gearLink).toHaveAttribute(
+      "href",
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=69779"
+    );
+    expect(screen.queryByText("Gear")).not.toBeInTheDocument();
 
     const rotateBtn = screen.getByRole("button", { name: "Auto-rotate" });
     expect(rotateBtn).toHaveAttribute("aria-pressed", "true");

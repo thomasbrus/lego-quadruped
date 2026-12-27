@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { SCHEMATIC_COLORS } from "./palette";
+import { LEGO_COLORS } from "./palette";
 import {
   createAxleHolePath,
   createExtrudedDiscGeometry,
@@ -35,12 +35,12 @@ export function createAngularMotorGroup({
   group.name = name;
 
   const boxMat = new THREE.MeshStandardMaterial({
-    color: SCHEMATIC_COLORS.slate400,
+    color: LEGO_COLORS.lightBluishGray.fill,
     roughness: 0.5,
     metalness: 0.1,
   });
   const cylinderMat = new THREE.MeshStandardMaterial({
-    color: SCHEMATIC_COLORS.slate500,
+    color: LEGO_COLORS.darkBluishGray.fill,
     roughness: 0.5,
     metalness: 0.15,
   });
@@ -51,7 +51,7 @@ export function createAngularMotorGroup({
     new THREE.LineSegments(
       new THREE.EdgesGeometry(boxGeom),
       new THREE.LineBasicMaterial({
-        color: SCHEMATIC_COLORS.slate600,
+        color: LEGO_COLORS.lightBluishGray.edge,
         transparent: true,
         opacity: 0.45,
       })
@@ -79,7 +79,7 @@ export function createAngularMotorGroup({
     new THREE.LineSegments(
       new THREE.EdgesGeometry(hubGeom, 25),
       new THREE.LineBasicMaterial({
-        color: SCHEMATIC_COLORS.slate700,
+        color: LEGO_COLORS.darkBluishGray.edge,
         transparent: true,
         opacity: 0.45,
       })

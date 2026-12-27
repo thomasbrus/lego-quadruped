@@ -12,8 +12,9 @@ import {
   createTurntable60TBaseGroup,
   createTurntable60TTopGroup,
 } from "./turntables";
+import { createWormGear6LGroup, createWormGearSliderGroup } from "./worm-drive";
 
-export type PartCategory = "gear" | "motor" | "hub" | "turntable";
+export type PartCategory = "gear" | "motor" | "hub" | "turntable" | "connector";
 
 export interface PartSpec {
   id: string;
@@ -202,5 +203,47 @@ export const PARTS_CATALOG: readonly PartDefinition[] = [
       },
     ],
     buildMesh: createTurntable60TBaseGroup,
+  },
+  {
+    id: "73763",
+    partNumber: "73763",
+    getName: () => m.parts_item_73763_name(),
+    category: "gear",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=73763#T=C&C=86",
+    specs: [
+      {
+        id: "length",
+        getLabel: () => m.parts_spec_length(),
+        value: "6 studs (48 mm)",
+      },
+      {
+        id: "outer",
+        getLabel: () => m.parts_spec_outer_diameter(),
+        value: "2 studs (16 mm)",
+      },
+    ],
+    buildMesh: createWormGear6LGroup,
+  },
+  {
+    id: "7660",
+    partNumber: "7660",
+    getName: () => m.parts_item_7660_name(),
+    category: "connector",
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=7660#T=C&C=1",
+    specs: [
+      {
+        id: "dimensions",
+        getLabel: () => m.parts_spec_dimensions(),
+        value: "5 × 2.5 × 1 studs",
+      },
+      {
+        id: "bore",
+        getLabel: () => m.parts_spec_center_bore(),
+        value: "Worm 6L",
+      },
+    ],
+    buildMesh: createWormGearSliderGroup,
   },
 ] as const;

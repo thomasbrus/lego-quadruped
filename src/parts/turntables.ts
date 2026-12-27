@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { SCHEMATIC_COLORS } from "./palette";
+import { LEGO_COLORS } from "./palette";
 import {
   createCircleHolePath,
   createExtrudedDiscGeometry,
@@ -53,12 +53,12 @@ export function createTurntable60TTopGroup(): THREE.Group {
   group.name = "turntable-60t-top-18938";
 
   const mat = new THREE.MeshStandardMaterial({
-    color: SCHEMATIC_COLORS.slate500,
+    color: LEGO_COLORS.darkBluishGray.fill,
     roughness: 0.45,
     metalness: 0.15,
   });
   const edgeMat = new THREE.LineBasicMaterial({
-    color: SCHEMATIC_COLORS.slate300,
+    color: LEGO_COLORS.darkBluishGray.edge,
     transparent: true,
     opacity: 0.4,
   });
@@ -124,12 +124,12 @@ export function createTurntable60TBaseGroup(): THREE.Group {
   group.name = "turntable-60t-base-18939";
 
   const mat = new THREE.MeshStandardMaterial({
-    color: SCHEMATIC_COLORS.slate400,
+    color: LEGO_COLORS.lightBluishGray.fill,
     roughness: 0.45,
     metalness: 0.1,
   });
   const edgeMat = new THREE.LineBasicMaterial({
-    color: SCHEMATIC_COLORS.slate600,
+    color: LEGO_COLORS.lightBluishGray.edge,
     transparent: true,
     opacity: 0.45,
   });

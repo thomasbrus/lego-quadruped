@@ -9,24 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { m } from "@/paraglide/messages";
-import { PARTS_CATALOG, type PartCategory, type PartDefinition } from "@/parts";
+import { PARTS_CATALOG, type PartDefinition } from "@/parts";
 
 export const Route = createFileRoute("/parts")({
   component: PartsPage,
 });
-
-function getCategoryLabel(category: PartCategory): string {
-  switch (category) {
-    case "gear":
-      return m.parts_category_gear();
-    case "motor":
-      return m.parts_category_motor();
-    case "hub":
-      return m.parts_category_hub();
-    case "turntable":
-      return m.parts_category_turntable();
-  }
-}
 
 function PartCard({
   part,
@@ -38,7 +25,6 @@ function PartCard({
   showGrid: boolean;
 }) {
   const name = part.getName();
-  const categoryLabel = getCategoryLabel(part.category);
 
   return (
     <article className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
@@ -50,24 +36,19 @@ function PartCard({
       />
 
       <div className="flex flex-1 flex-col gap-3 p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex flex-col gap-1">
-            <Text as="h3" variant="heading">
-              {name}
-            </Text>
-            <div className="flex items-center gap-1.5">
-              <Badge variant="secondary">#{part.partNumber}</Badge>
-              <Badge variant="outline">{categoryLabel}</Badge>
-            </div>
-          </div>
+        <div className="flex items-center justify-between gap-2">
+          <Text as="h3" variant="heading">
+            {name}
+          </Text>
 
           <a
             href={part.bricklinkUrl}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent"
+            title={m.parts_bricklink_link()}
+            className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-accent"
           >
-            {m.parts_bricklink_link()}
+            #{part.partNumber}
             <ExternalLinkIcon className="size-3" />
           </a>
         </div>

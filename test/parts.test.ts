@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
 import {
+  LEGO_COLORS,
   PARTS_CATALOG,
   createGear12TGroup,
   createGear20TGroup,
@@ -11,10 +12,12 @@ import {
   createSpikePrimeHubGroup,
   createTurntable60TBaseGroup,
   createTurntable60TTopGroup,
+  createWormGear6LGroup,
+  createWormGearSliderGroup,
 } from "@/parts";
 
 describe("parts schematic models", () => {
-  it("lists all eight parts in the catalog", () => {
+  it("lists all ten parts in the catalog", () => {
     expect(PARTS_CATALOG.map((p) => p.partNumber)).toEqual([
       "69779",
       "69778",
@@ -24,7 +27,15 @@ describe("parts schematic models", () => {
       "51515",
       "18938",
       "18939",
+      "73763",
+      "7660",
     ]);
+  });
+
+  it("maps LEGO colors to Tailwind schematic equivalents", () => {
+    expect(LEGO_COLORS.white.bricklinkId).toBe(1);
+    expect(LEGO_COLORS.lightBluishGray.bricklinkId).toBe(86);
+    expect(LEGO_COLORS.darkBluishGray.bricklinkId).toBe(85);
   });
 
   it("models the 20-tooth gear (69779) to standard ~2.7 studs outer diameter and 1 stud thickness", () => {
@@ -106,5 +117,21 @@ describe("parts schematic models", () => {
     expect(baseSize.x).toBeCloseTo(6.75, 1);
     expect(baseSize.y).toBeCloseTo(1.3, 2);
     expect(baseSize.z).toBeCloseTo(6.75, 1);
+  });
+
+  it("models the 6L worm screw (73763) and slider block (7660) to standard stud sizes", () => {
+    const wormSize = new THREE.Box3()
+      .setFromObject(createWormGear6LGroup())
+      .getSize(new THREE.Vector3());
+    expect(wormSize.x).toBeCloseTo(6.0, 1);
+    expect(wormSize.y).toBeCloseTo(2.0, 1);
+    expect(wormSize.z).toBeCloseTo(2.0, 1);
+
+    const sliderSize = new THREE.Box3()
+      .setFromObject(createWormGearSliderGroup())
+      .getSize(new THREE.Vector3());
+    expect(sliderSize.x).toBeCloseTo(5.0, 1);
+    expect(sliderSize.y).toBeCloseTo(2.5, 1);
+    expect(sliderSize.z).toBeCloseTo(1.0, 2);
   });
 });

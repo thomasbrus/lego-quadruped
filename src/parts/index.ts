@@ -22,7 +22,12 @@ export {
   createMediumAngularMotorGroup,
   type AngularMotorOptions,
 } from "./large-angular-motor";
-export { SCHEMATIC_COLORS } from "./palette";
+export {
+  LEGO_COLORS,
+  SCHEMATIC_COLORS,
+  type LegoColorMapping,
+  type LegoColorName,
+} from "./palette";
 export {
   AXLE_ARM_THICKNESS_STUDS,
   AXLE_SPAN_STUDS,
@@ -40,3 +45,4 @@ export {
   createTurntable60TBaseGroup,
   createTurntable60TTopGroup,
 } from "./turntables";
+export { createWormGear6LGroup, createWormGearSliderGroup } from "./worm-drive";

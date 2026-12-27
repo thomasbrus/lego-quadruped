@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { SCHEMATIC_COLORS } from "./palette";
+import { LEGO_COLORS } from "./palette";
 import { createAxleHolePath, createSimpleGearShape } from "./primitives";
 
 export interface SpurGearOptions {
@@ -58,8 +58,8 @@ export function createGear20TGroup(): THREE.Group {
   return createSpurGearGroup({
     teeth: 20,
     thickness: 1,
-    color: SCHEMATIC_COLORS.sky500,
-    edgeColor: SCHEMATIC_COLORS.sky300,
+    color: LEGO_COLORS.darkAzure.fill,
+    edgeColor: LEGO_COLORS.darkAzure.edge,
   });
 }
 
@@ -68,7 +68,7 @@ export function createGear12TGroup(): THREE.Group {
   return createSpurGearGroup({
     teeth: 12,
     thickness: 1,
-    color: SCHEMATIC_COLORS.indigo500,
-    edgeColor: SCHEMATIC_COLORS.indigo300,
+    color: LEGO_COLORS.blue.fill,
+    edgeColor: LEGO_COLORS.blue.edge,
   });
 }
