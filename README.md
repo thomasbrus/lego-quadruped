@@ -1,50 +1,29 @@
-# Vite & HeroUI Template
+# LEGO Quadruped
 
-This is a template for creating applications using Vite and HeroUI (v2).
+Web control interface for a LEGO Pybricks quadruped, built with TanStack Start, Tailwind CSS, shadcn (`base-rhea`), Paraglide JS, and [`pybricks-direct`](https://github.com/thomasbrus/pybricks-direct).
 
-[Try it on CodeSandbox](https://githubbox.com/frontio-ai/vite-template)
+## Getting Started
 
-## Technologies Used
+1. Install dependencies:
+   ```bash
+   bun install
+   ```
+2. Start the dev server:
+   ```bash
+   bun run dev
+   ```
+3. Open [http://lego-quadruped.localhost:3000/](http://lego-quadruped.localhost:3000/).
 
-- [Vite](https://vitejs.dev/guide/)
-- [HeroUI](https://heroui.com)
-- [Tailwind CSS](https://tailwindcss.com)
-- [Tailwind Variants](https://tailwind-variants.org)
-- [TypeScript](https://www.typescriptlang.org)
-- [Framer Motion](https://www.framer.com/motion)
+## Scripts
 
-## How to Use
-
-To clone the project, run the following command:
-
-```bash
-git clone https://github.com/frontio-ai/vite-template.git
-```
-
-### Install dependencies
-
-You can use one of them `npm`, `yarn`, `pnpm`, `bun`, Example using `npm`:
-
-```bash
-npm install
-```
-
-### Run the development server
-
-```bash
-npm run dev
-```
-
-### Setup pnpm (optional)
-
-If you are using `pnpm`, you need to add the following code to your `.npmrc` file:
-
-```bash
-public-hoist-pattern[]=*@heroui/*
-```
-
-After modifying the `.npmrc` file, you need to run `pnpm install` again to ensure that the dependencies are installed correctly.
-
-## License
-
-Licensed under the [MIT license](https://github.com/frontio-ai/vite-template/blob/main/LICENSE).
+- `bun run dev` — Start development server
+- `bun run build` — Build for production
+- `bun run preview` — Preview production build
+- `bun run generate-routes` — Regenerate TanStack Router route tree
+- `bun run test` — Run tests with Vitest
+- `bun run test:watch` — Run Vitest in watch mode
+- `bun run lint` — Run ESLint
+- `bun run typecheck` — Compile Paraglide messages and run TypeScript type checking
+- `bun run format` — Format with Prettier
+- `bun run format:check` — Check Prettier formatting
+- `bun run ci` — Run the full CI check suite (typecheck, format check, tests, lint)

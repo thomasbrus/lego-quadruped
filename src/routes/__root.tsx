@@ -1,0 +1,69 @@
+import {
+  HeadContent,
+  Outlet,
+  Scripts,
+  createRootRoute,
+} from "@tanstack/react-router";
+import { useLayoutEffect } from "react";
+
+import appCss from "@/styles/globals.css?url";
+
+import { THEME_INIT_SCRIPT, applySavedDarkMode } from "../lib/theme";
+import { m } from "../paraglide/messages";
+import { getLocale } from "../paraglide/runtime";
+
+export const Route = createRootRoute({
+  component: RootLayout,
+  head: () => ({
+    meta: [
+      {
+        charSet: "utf-8",
+      },
+      {
+        name: "viewport",
+        content: "width=device-width, initial-scale=1",
+      },
+      {
+        title: m.app_name(),
+      },
+      {
+        name: "description",
+        content: m.app_tagline(),
+      },
+    ],
+    links: [
+      {
+        rel: "stylesheet",
+        href: appCss,
+      },
+    ],
+  }),
+  notFoundComponent: () => (
+    <main className="container mx-auto p-4 pt-16">
+      <h1>{m.app_not_found_code()}</h1>
+      <p>{m.app_not_found_description()}</p>
+    </main>
+  ),
+  shellComponent: RootDocument,
+});
+
+function RootLayout() {
+  return <Outlet />;
+}
+
+function RootDocument({ children }: { children: React.ReactNode }) {
+  useLayoutEffect(applySavedDarkMode, []);
+
+  return (
+    <html lang={getLocale()} className="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <HeadContent />
+      </head>
+      <body>
+        {children}
+        <Scripts />
+      </body>
+    </html>
+  );
+}

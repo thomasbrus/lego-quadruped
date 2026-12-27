@@ -1,9 +1,0 @@
-- [x] ground -> support
-- [x] update workspace
-- [ ] fix tests
-- [x] fix left/right pose (motor max)
-- [ ] fix turn left / turn right support plane
-- [x] fix translate/rotate controls
-- [ ] add gait control component
-- [ ] https://github.com/JSMonk/sweet-monads/tree/master/either gebruiken voor error afhandeling
-- [ ] limits weer terugaanpassen zodat min/max x = fall forward/backward & min/max z = fall left/right
