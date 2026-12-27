@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BoxIcon, Grid3x3Icon, RotateCwIcon } from "lucide-react";
+import { Axis3dIcon, BoxIcon } from "lucide-react";
 import { useState } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
@@ -35,13 +35,11 @@ function summarizeSubmodelParts(submodel: SubmodelDefinition) {
 
 function SubmodelCard({
   submodel,
-  autoRotate,
-  showGrid,
+  showAxes,
   showFrame,
 }: {
   submodel: SubmodelDefinition;
-  autoRotate: boolean;
-  showGrid: boolean;
+  showAxes: boolean;
   showFrame: boolean;
 }) {
   const name = submodel.getName();
@@ -53,8 +51,7 @@ function SubmodelCard({
       <PartPreviewCanvas
         partName={name}
         buildMesh={submodel.buildMesh}
-        autoRotate={autoRotate}
-        showGrid={showGrid}
+        showAxes={showAxes}
         showFrame={showFrame}
       />
 
@@ -96,8 +93,7 @@ function SubmodelCard({
 }
 
 function SubmodelsPage() {
-  const [autoRotate, setAutoRotate] = useState(true);
-  const [showGrid, setShowGrid] = useState(true);
+  const [showAxes, setShowAxes] = useState(true);
   const [showFrame, setShowFrame] = useState(true);
 
   return (
@@ -121,22 +117,13 @@ function SubmodelsPage() {
               {m.submodels_toggle_frame()}
             </Button>
             <Button
-              variant={autoRotate ? "secondary" : "outline"}
+              variant={showAxes ? "secondary" : "outline"}
               size="sm"
-              aria-pressed={autoRotate}
-              onClick={() => setAutoRotate((v) => !v)}
+              aria-pressed={showAxes}
+              onClick={() => setShowAxes((v) => !v)}
             >
-              <RotateCwIcon className="size-3.5" />
-              {m.parts_toggle_autorotate()}
-            </Button>
-            <Button
-              variant={showGrid ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={showGrid}
-              onClick={() => setShowGrid((v) => !v)}
-            >
-              <Grid3x3Icon className="size-3.5" />
-              {m.parts_toggle_grid()}
+              <Axis3dIcon className="size-3.5" />
+              {m.parts_toggle_axes()}
             </Button>
           </div>
         </div>
@@ -156,8 +143,7 @@ function SubmodelsPage() {
               <SubmodelCard
                 key={submodel.id}
                 submodel={submodel}
-                autoRotate={autoRotate}
-                showGrid={showGrid}
+                showAxes={showAxes}
                 showFrame={showFrame}
               />
             ))}

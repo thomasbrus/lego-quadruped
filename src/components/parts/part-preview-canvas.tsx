@@ -1,5 +1,5 @@
-import { RotateCcwIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type * as THREE from "three";
 
 import { Button } from "@/components/ui/button";
@@ -13,19 +13,49 @@ import { m } from "@/paraglide/messages";
 
 import { PartPreviewScene } from "./part-preview-scene";
 
+interface CanvasActionButtonProps {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}
+
+function CanvasActionButton({
+  label,
+  onClick,
+  children,
+}: CanvasActionButtonProps) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            aria-label={label}
+            onClick={onClick}
+          />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent side="bottom" align="end">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 interface PartPreviewCanvasProps {
   partName: string;
   buildMesh: () => THREE.Group;
-  autoRotate: boolean;
-  showGrid: boolean;
+  showAxes: boolean;
   showFrame?: boolean;
 }
 
 export function PartPreviewCanvas({
   partName,
   buildMesh,
-  autoRotate,
-  showGrid,
+  showAxes,
   showFrame = true,
 }: PartPreviewCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -38,8 +68,7 @@ export function PartPreviewCanvas({
 
     try {
       const scene = new PartPreviewScene(el, buildMesh, {
-        autoRotate,
-        showGrid,
+        showAxes,
         showFrame,
       });
       sceneRef.current = scene;
@@ -55,12 +84,8 @@ export function PartPreviewCanvas({
   }, [buildMesh]);
 
   useEffect(() => {
-    sceneRef.current?.setAutoRotate(autoRotate);
-  }, [autoRotate]);
-
-  useEffect(() => {
-    sceneRef.current?.setGridVisible(showGrid);
-  }, [showGrid]);
+    sceneRef.current?.setAxesVisible(showAxes);
+  }, [showAxes]);
 
   useEffect(() => {
     sceneRef.current?.setFrameVisible(showFrame);
@@ -80,24 +105,25 @@ export function PartPreviewCanvas({
         </div>
       )}
 
-      <div className="absolute top-2.5 right-2.5">
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                variant="secondary"
-                size="icon-sm"
-                aria-label={m.viewport_camera_reset()}
-                onClick={() => sceneRef.current?.resetCamera()}
-              />
-            }
-          >
-            <RotateCcwIcon className="size-3.5" />
-          </TooltipTrigger>
-          <TooltipContent side="bottom" align="end">
-            {m.viewport_camera_reset()}
-          </TooltipContent>
-        </Tooltip>
+      <div className="absolute top-2.5 right-2.5 flex items-center gap-1">
+        <CanvasActionButton
+          label={m.viewport_camera_zoom_in()}
+          onClick={() => sceneRef.current?.zoomIn()}
+        >
+          <PlusIcon className="size-3.5" />
+        </CanvasActionButton>
+        <CanvasActionButton
+          label={m.viewport_camera_zoom_out()}
+          onClick={() => sceneRef.current?.zoomOut()}
+        >
+          <MinusIcon className="size-3.5" />
+        </CanvasActionButton>
+        <CanvasActionButton
+          label={m.viewport_camera_reset()}
+          onClick={() => sceneRef.current?.resetCamera()}
+        >
+          <RotateCcwIcon className="size-3.5" />
+        </CanvasActionButton>
       </div>
     </div>
   );

@@ -3,14 +3,14 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
 import { SCHEMATIC_COLORS } from "@/parts";
 
+import { createAxisArrowsGroup } from "./axis-arrows";
 import {
   getSharedPreviewRenderer,
   type PreviewRenderTarget,
 } from "./shared-preview-renderer";
 
 export interface PartPreviewSceneOptions {
-  autoRotate?: boolean;
-  showGrid?: boolean;
+  showAxes?: boolean;
   showFrame?: boolean;
 }
 
@@ -23,8 +23,12 @@ export class PartPreviewScene implements PreviewRenderTarget {
   private readonly controls: OrbitControls;
   private readonly partGroup: THREE.Group;
   private readonly gridGroup: THREE.Group;
+  private readonly axesGroup: THREE.Group;
+  private static readonly ZOOM_FACTOR = 1.25;
   private readonly defaultCameraPos: THREE.Vector3;
   private readonly defaultTarget: THREE.Vector3;
+  private readonly minDistance: number;
+  private readonly maxDistance: number;
   private readonly resizeObserver: ResizeObserver;
   private readonly intersectionObserver: IntersectionObserver | null;
   private visible = true;
@@ -71,8 +75,6 @@ export class PartPreviewScene implements PreviewRenderTarget {
     this.controls.dampingFactor = 0.08;
     this.controls.enablePan = false;
     this.controls.enableZoom = false;
-    this.controls.autoRotate = options.autoRotate ?? true;
-    this.controls.autoRotateSpeed = 1.4;
     this.controls.addEventListener("change", this.handleControlsChange);
 
     this.addLights();
@@ -89,7 +91,6 @@ export class PartPreviewScene implements PreviewRenderTarget {
 
     // 1-stud reference grid beneath the part
     this.gridGroup = this.createReferenceGrid(Math.max(size.x, size.z, 4));
-    this.gridGroup.visible = options.showGrid ?? true;
     this.scene.add(this.gridGroup);
 
     // Auto-frame camera to bounding sphere
@@ -98,12 +99,26 @@ export class PartPreviewScene implements PreviewRenderTarget {
     const radius = Math.max(sphere.radius, 1);
     const distance = radius * 2.85;
 
+    // X/Y/Z axis arrows centered on the part
+    this.axesGroup = createAxisArrowsGroup(size, radius);
+    this.axesGroup.position.copy(framedBox.getCenter(new THREE.Vector3()));
+    this.axesGroup.visible = options.showAxes ?? true;
+    this.scene.add(this.axesGroup);
+
     this.defaultTarget = sphere.center.clone();
     this.defaultCameraPos = new THREE.Vector3(
       this.defaultTarget.x + distance * 0.78,
       this.defaultTarget.y + distance * 0.52,
       this.defaultTarget.z + distance * 0.82
     );
+
+    const defaultDistance = this.defaultCameraPos.distanceTo(
+      this.defaultTarget
+    );
+    this.minDistance = Math.max(defaultDistance * 0.35, 0.5);
+    this.maxDistance = Math.min(defaultDistance * 2.5, 160);
+    this.controls.minDistance = this.minDistance;
+    this.controls.maxDistance = this.maxDistance;
 
     this.resetCamera();
 
@@ -141,7 +156,7 @@ export class PartPreviewScene implements PreviewRenderTarget {
   public prepareFrame(): boolean {
     if (this.disposed) return false;
     const moved = this.controls.update();
-    if (!this.needsRender && !moved && !this.controls.autoRotate) {
+    if (!this.needsRender && !moved) {
       return false;
     }
     this.needsRender = false;
@@ -189,15 +204,8 @@ export class PartPreviewScene implements PreviewRenderTarget {
     return group;
   }
 
-  public setAutoRotate(enabled: boolean) {
-    this.controls.autoRotate = enabled;
-    if (enabled) {
-      this.needsRender = true;
-    }
-  }
-
-  public setGridVisible(visible: boolean) {
-    this.gridGroup.visible = visible;
+  public setAxesVisible(visible: boolean) {
+    this.axesGroup.visible = visible;
     this.needsRender = true;
   }
 
@@ -213,6 +221,30 @@ export class PartPreviewScene implements PreviewRenderTarget {
   public resetCamera() {
     this.camera.position.copy(this.defaultCameraPos);
     this.controls.target.copy(this.defaultTarget);
+    this.controls.update();
+    this.needsRender = true;
+  }
+
+  public zoomIn() {
+    this.zoomBy(1 / PartPreviewScene.ZOOM_FACTOR);
+  }
+
+  public zoomOut() {
+    this.zoomBy(PartPreviewScene.ZOOM_FACTOR);
+  }
+
+  private zoomBy(factor: number) {
+    const offset = this.camera.position.clone().sub(this.controls.target);
+    const currentDistance = offset.length();
+    if (currentDistance === 0) return;
+
+    const nextDistance = THREE.MathUtils.clamp(
+      currentDistance * factor,
+      this.minDistance,
+      this.maxDistance
+    );
+    offset.setLength(nextDistance);
+    this.camera.position.copy(this.controls.target).add(offset);
     this.controls.update();
     this.needsRender = true;
   }
@@ -259,6 +291,9 @@ export class PartPreviewScene implements PreviewRenderTarget {
         } else {
           obj.material.dispose();
         }
+      } else if (obj instanceof THREE.Sprite) {
+        obj.material.map?.dispose();
+        obj.material.dispose();
       }
     });
 

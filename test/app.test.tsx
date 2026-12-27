@@ -72,10 +72,27 @@ describe("PartsPage", () => {
     );
     expect(screen.queryByText("Gear")).not.toBeInTheDocument();
 
-    const rotateBtn = screen.getByRole("button", { name: "Auto-rotate" });
-    expect(rotateBtn).toHaveAttribute("aria-pressed", "true");
-    await user.click(rotateBtn);
-    expect(rotateBtn).toHaveAttribute("aria-pressed", "false");
+    const axesBtn = screen.getByRole("button", { name: "Axes" });
+    expect(axesBtn).toHaveAttribute("aria-pressed", "true");
+    await user.click(axesBtn);
+    expect(axesBtn).toHaveAttribute("aria-pressed", "false");
+
+    expect(
+      screen.getAllByRole("button", { name: "Zoom in" }).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("button", { name: "Zoom out" }).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("button", { name: "Reset camera" }).length
+    ).toBeGreaterThan(0);
+
+    expect(
+      screen.queryByRole("button", { name: "Auto-rotate" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "1-stud grid" })
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -93,13 +110,40 @@ describe("SubmodelsPage", () => {
     expect(
       screen.getByRole("heading", { name: "Rear Hub" })
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Medium Motor" })
+    ).toBeInTheDocument();
     expect(screen.getAllByText("13 × 11 × 6 studs")).toHaveLength(2);
+    expect(screen.getByText("13 × 7 × 5 studs")).toBeInTheDocument();
     expect(screen.getByText("Robot Inventor Hub")).toBeInTheDocument();
     expect(screen.getByText("SPIKE Prime Hub")).toBeInTheDocument();
+    expect(screen.getByText("Medium Angular Motor")).toBeInTheDocument();
 
     const frameBtn = screen.getByRole("button", { name: "Frame" });
     expect(frameBtn).toHaveAttribute("aria-pressed", "true");
     await user.click(frameBtn);
     expect(frameBtn).toHaveAttribute("aria-pressed", "false");
+
+    const axesBtn = screen.getByRole("button", { name: "Axes" });
+    expect(axesBtn).toHaveAttribute("aria-pressed", "true");
+    await user.click(axesBtn);
+    expect(axesBtn).toHaveAttribute("aria-pressed", "false");
+
+    expect(
+      screen.getAllByRole("button", { name: "Zoom in" }).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("button", { name: "Zoom out" }).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.getAllByRole("button", { name: "Reset camera" }).length
+    ).toBeGreaterThan(0);
+
+    expect(
+      screen.queryByRole("button", { name: "Auto-rotate" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "1-stud grid" })
+    ).not.toBeInTheDocument();
   });
 });

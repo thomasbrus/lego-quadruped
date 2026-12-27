@@ -106,4 +106,29 @@ describe("SUBMODELS_CATALOG", () => {
     expect(hub?.position.y).toBeCloseTo(1, 5);
     expect(hub?.position.z).toBeCloseTo(0, 5);
   });
+
+  it("builds Medium Motor with a 13 x 5 x 7 frame and centered Medium Angular Motor", () => {
+    const mediumMotor = SUBMODELS_CATALOG.find((s) => s.id === "medium-motor");
+    expect(mediumMotor).toBeDefined();
+    if (!mediumMotor) return;
+
+    const group = mediumMotor.buildMesh();
+    const frame = group.getObjectByName("submodel-frame");
+    expect(frame).toBeDefined();
+    if (!frame) return;
+
+    const size = new THREE.Box3()
+      .setFromObject(frame)
+      .getSize(new THREE.Vector3());
+
+    expect(size.x).toBeCloseTo(13, 2);
+    expect(size.y).toBeCloseTo(5, 2);
+    expect(size.z).toBeCloseTo(7, 2);
+
+    const motor = group.getObjectByName("medium-angular-motor-88018");
+    expect(motor).toBeDefined();
+    expect(motor?.position.x).toBeCloseTo(0, 5);
+    expect(motor?.position.y).toBeCloseTo(0, 5);
+    expect(motor?.position.z).toBeCloseTo(0, 5);
+  });
 });

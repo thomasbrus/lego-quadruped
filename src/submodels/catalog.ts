@@ -15,4 +15,10 @@ export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
     dimensions: { x: 13, y: 6, z: 11 },
     parts: [{ partId: "45601", position: [0, 1, 0] }],
   }),
+  defineSubmodel({
+    id: "medium-motor",
+    getName: () => m.submodels_item_medium_motor_name(),
+    dimensions: { x: 13, y: 5, z: 7 },
+    parts: [{ partId: "88018", position: [0, 0, 0] }],
+  }),
 ];

@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ExternalLinkIcon, Grid3x3Icon, RotateCwIcon } from "lucide-react";
+import { Axis3dIcon, ExternalLinkIcon } from "lucide-react";
 import { useState } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
@@ -16,12 +16,10 @@ export const Route = createFileRoute("/parts")({
 
 function PartCard({
   part,
-  autoRotate,
-  showGrid,
+  showAxes,
 }: {
   part: PartDefinition;
-  autoRotate: boolean;
-  showGrid: boolean;
+  showAxes: boolean;
 }) {
   const name = part.getName();
 
@@ -30,8 +28,7 @@ function PartCard({
       <PartPreviewCanvas
         partName={name}
         buildMesh={part.buildMesh}
-        autoRotate={autoRotate}
-        showGrid={showGrid}
+        showAxes={showAxes}
       />
 
       <div className="flex flex-1 flex-col gap-3 p-4">
@@ -75,8 +72,7 @@ function PartCard({
 }
 
 function PartsPage() {
-  const [autoRotate, setAutoRotate] = useState(true);
-  const [showGrid, setShowGrid] = useState(true);
+  const [showAxes, setShowAxes] = useState(true);
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -90,34 +86,20 @@ function PartsPage() {
 
           <div className="flex items-center gap-2">
             <Button
-              variant={autoRotate ? "secondary" : "outline"}
+              variant={showAxes ? "secondary" : "outline"}
               size="sm"
-              aria-pressed={autoRotate}
-              onClick={() => setAutoRotate((v) => !v)}
+              aria-pressed={showAxes}
+              onClick={() => setShowAxes((v) => !v)}
             >
-              <RotateCwIcon className="size-3.5" />
-              {m.parts_toggle_autorotate()}
-            </Button>
-            <Button
-              variant={showGrid ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={showGrid}
-              onClick={() => setShowGrid((v) => !v)}
-            >
-              <Grid3x3Icon className="size-3.5" />
-              {m.parts_toggle_grid()}
+              <Axis3dIcon className="size-3.5" />
+              {m.parts_toggle_axes()}
             </Button>
           </div>
         </div>
 
         <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
           {PARTS_CATALOG.map((part) => (
-            <PartCard
-              key={part.id}
-              part={part}
-              autoRotate={autoRotate}
-              showGrid={showGrid}
-            />
+            <PartCard key={part.id} part={part} showAxes={showAxes} />
           ))}
         </section>
       </main>
