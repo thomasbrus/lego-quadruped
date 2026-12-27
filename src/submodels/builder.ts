@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-import { PARTS_CATALOG } from "@/parts";
+import { disposeObject3D, PARTS_CATALOG } from "@/parts";
 
 export interface SubmodelAnchor {
   /** Local position relative to the submodel center, in LEGO studs [x, y, z]. */
@@ -80,4 +80,35 @@ export function defineSubmodel(
     ...config,
     buildMesh: () => createSubmodelGroup(config.id, config.parts),
   };
+}
+
+const submodelDimensionsCache = new WeakMap<
+  SubmodelDefinition,
+  readonly [number, number, number]
+>();
+
+function roundDimension(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+export function getSubmodelDimensions(
+  submodel: SubmodelDefinition
+): readonly [number, number, number] {
+  const cached = submodelDimensionsCache.get(submodel);
+  if (cached) {
+    return cached;
+  }
+
+  const group = submodel.buildMesh();
+  const size = new THREE.Vector3();
+  new THREE.Box3().setFromObject(group).getSize(size);
+  disposeObject3D(group);
+
+  const dimensions: readonly [number, number, number] = [
+    roundDimension(size.x),
+    roundDimension(size.y),
+    roundDimension(size.z),
+  ];
+  submodelDimensionsCache.set(submodel, dimensions);
+  return dimensions;
 }

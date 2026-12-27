@@ -1,51 +1,74 @@
+import { getSubmodelUsage, QUADRUPED_ASSEMBLY } from "@/assembly";
 import { Text } from "@/components/ui/text";
 import { m } from "@/paraglide/messages";
-import { PARTS_CATALOG } from "@/parts";
-import type { SubmodelDefinition } from "@/submodels";
-
-const PARTS_BY_ID = new Map(PARTS_CATALOG.map((part) => [part.id, part]));
-
-function summarizeSubmodelParts(submodel: SubmodelDefinition) {
-  const counts = new Map<string, number>();
-  for (const placement of submodel.parts) {
-    counts.set(placement.partId, (counts.get(placement.partId) ?? 0) + 1);
-  }
-
-  return Array.from(counts.entries()).map(([partId, count]) => {
-    const part = PARTS_BY_ID.get(partId);
-    const label = part ? part.getName() : partId;
-    return {
-      partId,
-      label: count > 1 ? `${count} × ${label}` : label,
-    };
-  });
-}
+import { getSubmodelDimensions, type SubmodelDefinition } from "@/submodels";
 
 interface SubmodelSpecsProps {
   submodel: SubmodelDefinition;
+  layout?: "list" | "grid";
 }
 
-export function SubmodelSpecs({ submodel }: SubmodelSpecsProps) {
-  const partSummaries = summarizeSubmodelParts(submodel);
+export function SubmodelSpecs({
+  submodel,
+  layout = "list",
+}: SubmodelSpecsProps) {
+  const usage = getSubmodelUsage(QUADRUPED_ASSEMBLY, submodel.id);
+  const [x, y, z] = getSubmodelDimensions(submodel);
 
-  if (partSummaries.length === 0) {
-    return null;
+  const rows: Array<{ id: string; label: string; value: string }> = [
+    {
+      id: "parts",
+      label: m.submodels_spec_parts(),
+      value: String(submodel.parts.length),
+    },
+  ];
+
+  if (usage) {
+    rows.push({
+      id: "used-in",
+      label: m.submodels_spec_used_in(),
+      value:
+        usage.section === "chassis"
+          ? m.submodels_usage_chassis({ count: usage.count })
+          : m.submodels_usage_legs({ count: usage.count }),
+    });
+  }
+
+  rows.push({
+    id: "dimensions",
+    label: m.submodels_spec_dimensions(),
+    value: m.submodels_dimensions_value({ x, y, z }),
+  });
+
+  if (layout === "grid") {
+    return (
+      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        {rows.map((row) => (
+          <div key={row.id} className="flex flex-col gap-0.5">
+            <Text as="dt" variant="body" tone="muted">
+              {row.label}
+            </Text>
+            <Text as="dd" variant="mono" tone="default">
+              {row.value}
+            </Text>
+          </div>
+        ))}
+      </dl>
+    );
   }
 
   return (
     <dl className="flex flex-col gap-1.5">
-      <div className="flex items-start justify-between gap-2">
-        <Text as="dt" variant="body" tone="muted">
-          {m.submodels_spec_parts()}
-        </Text>
-        <dd className="flex flex-col items-end gap-0.5 text-right">
-          {partSummaries.map((item) => (
-            <Text key={item.partId} variant="body" tone="default">
-              {item.label}
-            </Text>
-          ))}
-        </dd>
-      </div>
+      {rows.map((row) => (
+        <div key={row.id} className="flex items-center justify-between gap-2">
+          <Text as="dt" variant="body" tone="muted">
+            {row.label}
+          </Text>
+          <Text as="dd" variant="mono" tone="default">
+            {row.value}
+          </Text>
+        </div>
+      ))}
     </dl>
   );
 }

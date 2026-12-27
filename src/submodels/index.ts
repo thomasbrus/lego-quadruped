@@ -1,6 +1,7 @@
 export {
   createSubmodelGroup,
   defineSubmodel,
+  getSubmodelDimensions,
   type SubmodelAnchor,
   type SubmodelDefinition,
   type SubmodelPartPlacement,

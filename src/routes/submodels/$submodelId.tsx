@@ -7,8 +7,10 @@ import {
   validateViewportDisplaySearch,
   type ViewportDisplaySearch,
 } from "@/components/viewport/viewport-search";
+import { SubmodelPartsTable } from "@/components/submodels/submodel-parts-table";
 import { SubmodelSpecs } from "@/components/submodels/submodel-specs";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { m } from "@/paraglide/messages";
 import { getSubmodelById } from "@/submodels";
@@ -107,10 +109,14 @@ function SubmodelDetailPage() {
             className="h-[60vh] max-h-[760px] min-h-96"
           />
 
+          <Separator />
+
           <div className="p-4">
-            <SubmodelSpecs submodel={submodel} />
+            <SubmodelSpecs submodel={submodel} layout="grid" />
           </div>
         </section>
+
+        <SubmodelPartsTable submodel={submodel} />
       </main>
     </div>
   );

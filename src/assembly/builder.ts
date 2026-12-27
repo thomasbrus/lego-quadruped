@@ -258,3 +258,37 @@ export function deriveRobotConfig(assembly: RobotAssembly): RobotConfig {
 
   return config;
 }
+
+export type SubmodelAssemblySection = "chassis" | "leg";
+
+export interface SubmodelUsage {
+  section: SubmodelAssemblySection;
+  count: number;
+}
+
+export function getSubmodelUsage(
+  assembly: RobotAssembly,
+  submodelId: string
+): SubmodelUsage | null {
+  const chassisCount = assembly.chassis.filter(
+    (entry) => entry.submodelId === submodelId
+  ).length;
+  if (chassisCount > 0) {
+    return { section: "chassis", count: chassisCount };
+  }
+
+  const { leg } = assembly;
+  let perLegCount = 0;
+  if (leg.hipSubmodelId === submodelId) perLegCount += 1;
+  if (leg.sliderSubmodelId === submodelId) perLegCount += 2;
+  if (leg.sliderGuideSubmodelId === submodelId) perLegCount += 1;
+  if (leg.rearLinkSubmodelId === submodelId) perLegCount += 1;
+  if (leg.frontLinkSubmodelId === submodelId) perLegCount += 1;
+  if (leg.footSubmodelId === submodelId) perLegCount += 1;
+
+  if (perLegCount > 0) {
+    return { section: "leg", count: perLegCount * LEG_IDS.length };
+  }
+
+  return null;
+}

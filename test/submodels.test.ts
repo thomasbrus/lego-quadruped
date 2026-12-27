@@ -1,11 +1,16 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
+import { getSubmodelUsage, QUADRUPED_ASSEMBLY } from "@/assembly";
 import {
   computeGridAlignedOffset,
   getGridAxisOffsets,
 } from "@/components/parts/part-preview-scene";
-import { createSubmodelGroup, SUBMODELS_CATALOG } from "@/submodels";
+import {
+  createSubmodelGroup,
+  getSubmodelDimensions,
+  SUBMODELS_CATALOG,
+} from "@/submodels";
 
 describe("submodel builder", () => {
   it("positions and rotates child parts relative to the submodel origin", () => {
@@ -405,5 +410,31 @@ describe("SUBMODELS_CATALOG", () => {
     expect(submodel.anchors?.topCenter?.position).toEqual([0, -1.25, 0]);
     expect(submodel.anchors?.groundContact?.position).toEqual([0, -6.25, 0]);
     expect(submodel.anchors?.sliderTip?.position).toEqual([0, 6.25, 0]);
+  });
+
+  it("computes rounded bounding-box dimensions and assembly usage for every submodel", () => {
+    const frontHub = SUBMODELS_CATALOG.find((s) => s.id === "front-hub")!;
+    expect(getSubmodelDimensions(frontHub)).toEqual([13, 6, 11]);
+    expect(getSubmodelUsage(QUADRUPED_ASSEMBLY, "front-hub")).toEqual({
+      section: "chassis",
+      count: 1,
+    });
+    expect(getSubmodelUsage(QUADRUPED_ASSEMBLY, "medium-motor")).toEqual({
+      section: "chassis",
+      count: 4,
+    });
+    expect(getSubmodelUsage(QUADRUPED_ASSEMBLY, "hip")).toEqual({
+      section: "leg",
+      count: 4,
+    });
+    expect(getSubmodelUsage(QUADRUPED_ASSEMBLY, "worm-slider")).toEqual({
+      section: "leg",
+      count: 8,
+    });
+    expect(getSubmodelUsage(QUADRUPED_ASSEMBLY, "leg-link")).toEqual({
+      section: "leg",
+      count: 8,
+    });
+    expect(getSubmodelUsage(QUADRUPED_ASSEMBLY, "unknown")).toBeNull();
   });
 });

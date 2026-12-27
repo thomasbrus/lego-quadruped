@@ -365,11 +365,27 @@ describe("SubmodelsPage", () => {
     expect(
       screen.getByRole("heading", { name: "Large Motors End" })
     ).toBeInTheDocument();
-    expect(screen.getByText("Robot Inventor Hub")).toBeInTheDocument();
-    expect(screen.getByText("SPIKE Prime Hub")).toBeInTheDocument();
-    expect(screen.getByText("Medium Angular Motor")).toBeInTheDocument();
-    expect(screen.getByText("4 × Large Angular Motor")).toBeInTheDocument();
-    expect(screen.getByText("2 × Large Angular Motor")).toBeInTheDocument();
+    expect(screen.queryByText("Robot Inventor Hub")).not.toBeInTheDocument();
+    expect(screen.queryByText("SPIKE Prime Hub")).not.toBeInTheDocument();
+    expect(screen.queryByText("Medium Angular Motor")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("4 × Large Angular Motor")
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("2 × Large Angular Motor")
+    ).not.toBeInTheDocument();
+
+    const frontHubLink = screen.getByRole("link", { name: /Front Hub/i });
+    expect(within(frontHubLink).getByText("Parts")).toBeInTheDocument();
+    expect(within(frontHubLink).getByText("3")).toBeInTheDocument();
+    expect(within(frontHubLink).getByText("Chassis (1×)")).toBeInTheDocument();
+    expect(
+      within(frontHubLink).getByText("13 × 6 × 11 studs")
+    ).toBeInTheDocument();
+
+    const hipLink = screen.getByRole("link", { name: /Hip/i });
+    expect(within(hipLink).getByText("4")).toBeInTheDocument();
+    expect(within(hipLink).getByText("Legs (4×)")).toBeInTheDocument();
 
     expect(
       screen.queryByRole("button", { name: "Frame" })
@@ -417,7 +433,35 @@ describe("SubmodelsPage", () => {
     expect(
       await screen.findByRole("heading", { name: "Front Hub" })
     ).toBeInTheDocument();
-    expect(screen.getByText("Robot Inventor Hub")).toBeInTheDocument();
+    expect(screen.getByText("Chassis (1×)")).toBeInTheDocument();
+    expect(screen.getByText("13 × 6 × 11 studs")).toBeInTheDocument();
+
+    const partsTable = screen.getByRole("table");
+    expect(
+      within(partsTable).getByRole("columnheader", { name: "Part" })
+    ).toBeInTheDocument();
+    expect(
+      within(partsTable).getByRole("columnheader", { name: "Category" })
+    ).toBeInTheDocument();
+    expect(
+      within(partsTable).getByRole("columnheader", { name: "Part #" })
+    ).toBeInTheDocument();
+    expect(
+      within(partsTable).getByRole("columnheader", { name: "Qty" })
+    ).toBeInTheDocument();
+    expect(
+      within(partsTable).getByText("Robot Inventor Hub")
+    ).toBeInTheDocument();
+    expect(
+      within(partsTable).getByText("Technic Frame 5 × 11 Open Center")
+    ).toBeInTheDocument();
+    expect(
+      within(partsTable).getByRole("link", { name: "#64178" })
+    ).toHaveAttribute(
+      "href",
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=64178&C=86#T=C&C=86"
+    );
+    expect(screen.getByText("3 total")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "All submodels" })).toHaveAttribute(
       "href",
       "/submodels"

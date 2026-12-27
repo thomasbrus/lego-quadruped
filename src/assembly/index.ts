@@ -3,8 +3,11 @@ export {
   buildChassisAssemblyGroup,
   deriveRobotConfig,
   getSubmodelAnchor,
+  getSubmodelUsage,
   robotToThreeVec3,
   threeToRobotVec3,
+  type SubmodelAssemblySection,
+  type SubmodelUsage,
 } from "./builder";
 export {
   DEFAULT_ROBOT_CONFIG,
