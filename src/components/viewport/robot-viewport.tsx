@@ -163,10 +163,10 @@ export function RobotViewport({
   }, [showAxes]);
 
   return (
-    <div className="relative flex h-full min-h-0 w-full flex-1 overflow-hidden bg-[#141518]">
+    <div className="relative flex h-full min-h-0 w-full min-w-0 flex-1 overflow-hidden bg-[#141518]">
       <div
         ref={containerRef}
-        className="h-full w-full"
+        className="absolute inset-0"
         aria-label={m.viewport_canvas_label()}
       />
 

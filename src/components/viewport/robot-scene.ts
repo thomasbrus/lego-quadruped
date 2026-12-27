@@ -206,6 +206,9 @@ export class RobotScene {
       antialias: true,
       powerPreference: "high-performance",
     });
+    this.renderer.domElement.style.display = "block";
+    this.renderer.domElement.style.width = "100%";
+    this.renderer.domElement.style.height = "100%";
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.1;
@@ -1025,7 +1028,8 @@ export class RobotScene {
     this.orthoCamera.bottom = -this.orthoHalfHeight;
     this.orthoCamera.updateProjectionMatrix();
 
-    this.renderer.setSize(width, height);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(width, height, false);
   }
 
   private handleResize() {
