@@ -11,11 +11,14 @@ export {
   HUB_IDS,
   cloneMotorsByLeg,
   getActuatorAngle,
+  getActuatorMotorSize,
   getHubMappings,
   setActuatorAngle,
   type ActuatorMapping,
   type ActuatorRole,
+  type HardwareHighlight,
   type HubId,
+  type MotorSize,
 } from "./mapping";
 export {
   DEFAULT_ANGLE_TOLERANCE_DEG,

@@ -7,7 +7,7 @@ export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
     id: "front-hub",
     getName: () => m.submodels_item_front_hub_name(),
     parts: [
-      { partId: "51515", position: [0, 1, 0] },
+      { partId: "51515", label: "hub", position: [0, 1, 0] },
       { partId: "64178", position: [6, -0.5, 0], rotationDeg: [90, 0, 90] },
       { partId: "64178", position: [-6, -0.5, 0], rotationDeg: [90, 0, 90] },
     ],
@@ -16,7 +16,7 @@ export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
     id: "rear-hub",
     getName: () => m.submodels_item_rear_hub_name(),
     parts: [
-      { partId: "45601", position: [0, 1, 0] },
+      { partId: "45601", label: "hub", position: [0, 1, 0] },
       { partId: "64178", position: [6, -0.5, 0], rotationDeg: [90, 0, 90] },
       { partId: "64178", position: [-6, -0.5, 0], rotationDeg: [90, 0, 90] },
     ],
@@ -25,7 +25,12 @@ export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
     id: "medium-motor",
     getName: () => m.submodels_item_medium_motor_name(),
     parts: [
-      { partId: "88018", position: [-2, 0, -1], rotationDeg: [90, 180, 0] },
+      {
+        partId: "88018",
+        label: "motor",
+        position: [-2, 0, -1],
+        rotationDeg: [90, 180, 0],
+      },
       { partId: "69779", position: [-6, 0, 2], rotationDeg: [0, 0, 0] },
       { partId: "69778", position: [-4, 0, 2], rotationDeg: [0, 0, 0] },
       { partId: "4519", position: [-4, 0, 2], rotationDeg: [0, 90, 0] },
@@ -41,10 +46,30 @@ export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
     id: "large-motors-middle",
     getName: () => m.submodels_item_large_motors_middle_name(),
     parts: [
-      { partId: "88017", position: [9, 0, 2], rotationDeg: [90, 0, 0] },
-      { partId: "88017", position: [-9, 0, 2], rotationDeg: [90, 180, 0] },
-      { partId: "88017", position: [9, 0, -2], rotationDeg: [-90, 0, 0] },
-      { partId: "88017", position: [-9, 0, -2], rotationDeg: [-90, 180, 0] },
+      {
+        partId: "88017",
+        label: "motor-front-left",
+        position: [9, 0, 2],
+        rotationDeg: [90, 0, 0],
+      },
+      {
+        partId: "88017",
+        label: "motor-front-right",
+        position: [-9, 0, 2],
+        rotationDeg: [90, 180, 0],
+      },
+      {
+        partId: "88017",
+        label: "motor-rear-left",
+        position: [9, 0, -2],
+        rotationDeg: [-90, 0, 0],
+      },
+      {
+        partId: "88017",
+        label: "motor-rear-right",
+        position: [-9, 0, -2],
+        rotationDeg: [-90, 180, 0],
+      },
       { partId: "18939", position: [11, 0, 4.5], rotationDeg: [90, 0, 0] },
       { partId: "18939", position: [-11, 0, 4.5], rotationDeg: [90, 0, 0] },
       { partId: "18939", position: [11, 0, -4.5], rotationDeg: [-90, 0, 0] },
@@ -62,8 +87,18 @@ export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
     id: "large-motors-end",
     getName: () => m.submodels_item_large_motors_end_name(),
     parts: [
-      { partId: "88017", position: [9, 0, 0], rotationDeg: [90, 0, 0] },
-      { partId: "88017", position: [-9, 0, 0], rotationDeg: [90, 180, 0] },
+      {
+        partId: "88017",
+        label: "motor-left",
+        position: [9, 0, 0],
+        rotationDeg: [90, 0, 0],
+      },
+      {
+        partId: "88017",
+        label: "motor-right",
+        position: [-9, 0, 0],
+        rotationDeg: [90, 180, 0],
+      },
       { partId: "18939", position: [11, 0, 2.5], rotationDeg: [90, 0, 0] },
       { partId: "18939", position: [-11, 0, 2.5], rotationDeg: [90, 0, 0] },
       { partId: "67491", position: [0, 0, -2], rotationDeg: [90, 0, 0] },

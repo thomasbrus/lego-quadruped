@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { CheckIcon, OctagonXIcon, RotateCcwIcon } from "lucide-react";
+import { CheckIcon, RotateCcwIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -124,14 +124,12 @@ interface BodyPosePanelProps {
   pose: BodyPose;
   hasStagedChanges: boolean;
   isStagedFeasible: boolean;
-  isMoving: boolean;
   connected: boolean;
   onStagePose: (pose: BodyPose) => void;
   onSelectPreset: (preset: BodyPosePreset) => void;
   onApplyPose: () => void;
   onCancelStagedPose: () => void;
   onResetPose: () => void;
-  onEmergencyStop: () => void;
 }
 
 export function BodyPosePanel({
@@ -139,14 +137,12 @@ export function BodyPosePanel({
   pose,
   hasStagedChanges,
   isStagedFeasible,
-  isMoving,
   connected,
   onStagePose,
   onSelectPreset,
   onApplyPose,
   onCancelStagedPose,
   onResetPose,
-  onEmergencyStop,
 }: BodyPosePanelProps) {
   const nominalZ = config.body.nominalHeight;
   const standingHeightRange = computeStandingHeightRange(config);
@@ -278,13 +274,6 @@ export function BodyPosePanel({
           <Button variant="secondary" size="lg" onClick={onResetPose}>
             <RotateCcwIcon className="size-4" />
             {m.pose_reset_button()}
-          </Button>
-        )}
-
-        {isMoving && (
-          <Button variant="destructive" size="lg" onClick={onEmergencyStop}>
-            <OctagonXIcon className="size-4" />
-            {m.common_stop()}
           </Button>
         )}
       </div>

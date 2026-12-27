@@ -8,6 +8,18 @@ export const HUB_IDS: readonly HubId[] = ["front", "rear"] as const;
 
 export type ActuatorRole = "hip" | "rearSlider" | "frontSlider";
 
+export type MotorSize = "medium" | "large";
+
+export type HardwareHighlight =
+  | { readonly kind: "hub"; readonly hubId: HubId }
+  | {
+      readonly kind: "port";
+      readonly hubId: HubId;
+      readonly port: PortName;
+      readonly legId: LegId;
+      readonly role: ActuatorRole;
+    };
+
 export const ACTUATOR_ROLES: readonly ActuatorRole[] = [
   "hip",
   "rearSlider",
@@ -85,6 +97,10 @@ export function cloneMotorsByLeg(
     copy[id] = { ...motorsByLeg[id] };
   }
   return copy;
+}
+
+export function getActuatorMotorSize(role: ActuatorRole): MotorSize {
+  return role === "hip" ? "medium" : "large";
 }
 
 export function getHubMappings(

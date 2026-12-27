@@ -50,6 +50,9 @@ export function createSubmodelGroup(
     }
 
     const partMesh = partDef.buildMesh();
+    if (placement.label) {
+      partMesh.name = placement.label;
+    }
     partMesh.position.set(
       placement.position[0],
       placement.position[1],

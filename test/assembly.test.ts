@@ -5,11 +5,15 @@ import {
   QUADRUPED_ASSEMBLY,
   buildChassisAssemblyGroup,
   deriveRobotConfig,
+  getActuatorChassisPartTarget,
+  getHubChassisPartTarget,
+  resolveChassisPartObject,
   robotToThreeVec3,
   threeToRobotVec3,
   type RobotAssembly,
 } from "@/assembly";
-import { DEFAULT_ROBOT_CONFIG } from "@/robot";
+import { ACTUATOR_ROLES, HUB_IDS } from "@/hubs";
+import { DEFAULT_ROBOT_CONFIG, LEG_IDS } from "@/robot";
 
 describe("assembly coordinate conversion", () => {
   it("round-trips between Three.js Y-up and robot Z-up coordinates", () => {
@@ -64,6 +68,61 @@ describe("QUADRUPED_ASSEMBLY", () => {
 
     const bounds = new THREE.Box3().setFromObject(group);
     expect(bounds.max.x - bounds.min.x).toBeGreaterThan(50);
+  });
+
+  it("resolves every hub and motor target to a distinct mesh at the expected physical quadrant", () => {
+    const group = buildChassisAssemblyGroup(QUADRUPED_ASSEMBLY);
+    group.updateMatrixWorld(true);
+
+    const resolvedObjects = new Set<THREE.Object3D>();
+    const getCenter = (obj: THREE.Object3D) =>
+      new THREE.Box3().setFromObject(obj).getCenter(new THREE.Vector3());
+
+    for (const hubId of HUB_IDS) {
+      const obj = resolveChassisPartObject(
+        group,
+        getHubChassisPartTarget(hubId)
+      );
+      expect(obj).not.toBeNull();
+      resolvedObjects.add(obj!);
+      const center = getCenter(obj!);
+      if (hubId === "front") {
+        expect(center.x).toBeGreaterThan(0);
+      } else {
+        expect(center.x).toBeLessThan(0);
+      }
+    }
+
+    for (const legId of LEG_IDS) {
+      const centers = {} as Record<
+        (typeof ACTUATOR_ROLES)[number],
+        THREE.Vector3
+      >;
+      for (const role of ACTUATOR_ROLES) {
+        const obj = resolveChassisPartObject(
+          group,
+          getActuatorChassisPartTarget(legId, role)
+        );
+        expect(obj).not.toBeNull();
+        resolvedObjects.add(obj!);
+        centers[role] = getCenter(obj!);
+
+        if (legId === "FL" || legId === "FR") {
+          expect(centers[role].x).toBeGreaterThan(0);
+        } else {
+          expect(centers[role].x).toBeLessThan(0);
+        }
+        if (legId === "FL" || legId === "RL") {
+          expect(centers[role].z).toBeLessThan(0);
+        } else {
+          expect(centers[role].z).toBeGreaterThan(0);
+        }
+      }
+      expect(centers.frontSlider.x).toBeGreaterThan(centers.rearSlider.x);
+    }
+
+    // 2 hubs + 12 motors = 14 unique 3D objects
+    expect(resolvedObjects.size).toBe(14);
   });
 
   it("throws when referencing an unknown submodel or anchor", () => {

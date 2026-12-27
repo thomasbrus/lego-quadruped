@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
-import { CheckIcon, MenuIcon, XIcon } from "lucide-react";
+import { CheckIcon, MenuIcon, OctagonXIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { BodyPosePanel } from "@/components/controls/body-pose-panel";
@@ -20,7 +20,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { RobotViewport } from "@/components/viewport/robot-viewport";
-import { useDualHub } from "@/hubs";
+import { useDualHub, type HardwareHighlight } from "@/hubs";
 import { m } from "@/paraglide/messages";
 import {
   DEFAULT_ROBOT_CONFIG,
@@ -63,6 +63,17 @@ function areBodyPosesEqual(a: BodyPose, b: BodyPose, epsilon = 1e-4): boolean {
   );
 }
 
+function isSameHighlight(
+  a: HardwareHighlight | null,
+  b: HardwareHighlight
+): boolean {
+  if (!a || a.kind !== b.kind || a.hubId !== b.hubId) return false;
+  if (a.kind === "port" && b.kind === "port") {
+    return a.port === b.port;
+  }
+  return true;
+}
+
 function HomePage() {
   const config = DEFAULT_ROBOT_CONFIG;
   const nominalFeet = computeNominalWorldFeet(config);
@@ -85,6 +96,18 @@ function HomePage() {
     createNeutralBodyPose(config)
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [hoveredHighlight, setHoveredHighlight] =
+    useState<HardwareHighlight | null>(null);
+  const [pinnedHighlight, setPinnedHighlight] =
+    useState<HardwareHighlight | null>(null);
+
+  const activeHighlight = hoveredHighlight ?? pinnedHighlight;
+
+  const handleTogglePinHighlight = (target: HardwareHighlight) => {
+    setPinnedHighlight((prev) =>
+      isSameHighlight(prev, target) ? null : target
+    );
+  };
 
   const updateSearch = (patch: Partial<PreviewDisplaySearch>) => {
     void navigate({
@@ -179,6 +202,7 @@ function HomePage() {
             solution={actualSolution}
             ghostSolution={ghostSolution}
             sampleLiveSolution={sampleLiveSolution}
+            highlight={activeHighlight}
             showAxes={showAxes}
             onToggleAxes={() =>
               updateSearch({ axes: showAxes ? false : undefined })
@@ -270,8 +294,27 @@ function HomePage() {
             </div>
           </div>
 
+          <div className="shrink-0 border-b border-border px-4 py-3">
+            <Button
+              variant="destructive"
+              size="lg"
+              className="w-full"
+              disabled={!hubSnapshot.connected}
+              onClick={handleEmergencyStop}
+            >
+              <OctagonXIcon className="size-4" />
+              {m.pose_emergency_stop()}
+            </Button>
+          </div>
+
           <Tabs
             defaultValue="pose"
+            onValueChange={(nextTab) => {
+              if (nextTab !== "hubs") {
+                setHoveredHighlight(null);
+                setPinnedHighlight(null);
+              }
+            }}
             className="flex min-h-0 flex-1 flex-col gap-0"
           >
             <div className="shrink-0 border-b border-border px-4 py-2">
@@ -290,14 +333,12 @@ function HomePage() {
                 pose={stagedPose}
                 hasStagedChanges={hasStagedChanges}
                 isStagedFeasible={stagedSolution.feasible}
-                isMoving={hubSnapshot.isMoving}
                 connected={hubSnapshot.connected}
                 onStagePose={setStagedPose}
                 onSelectPreset={handleSelectPreset}
                 onApplyPose={handleApplyPose}
                 onCancelStagedPose={handleCancelStagedPose}
                 onResetPose={handleResetPose}
-                onEmergencyStop={handleEmergencyStop}
               />
             </TabsContent>
 
@@ -307,7 +348,10 @@ function HomePage() {
             >
               <HubsPanel
                 snapshot={hubSnapshot}
-                onEmergencyStop={handleEmergencyStop}
+                activeHighlight={activeHighlight}
+                pinnedHighlight={pinnedHighlight}
+                onHoverHighlight={setHoveredHighlight}
+                onTogglePinHighlight={handleTogglePinHighlight}
               />
             </TabsContent>
           </Tabs>

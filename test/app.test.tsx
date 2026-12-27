@@ -76,7 +76,7 @@ describe("HomePage", () => {
     await user.click(neutralPreset);
     expect(neutralPreset).toHaveAttribute("aria-pressed", "true");
 
-    // Hubs tab displays Front and Rear hubs with port telemetry
+    // Hubs tab displays Front and Rear hubs with leg-grouped port telemetry
     await user.click(within(drawer).getByRole("tab", { name: "Hubs" }));
     expect(
       within(drawer).getByRole("heading", { name: "Front Hub" })
@@ -84,8 +84,20 @@ describe("HomePage", () => {
     expect(
       within(drawer).getByRole("heading", { name: "Rear Hub" })
     ).toBeInTheDocument();
-    expect(within(drawer).getByText("FL Hip")).toBeInTheDocument();
-    expect(within(drawer).getByText("RR Front")).toBeInTheDocument();
+    expect(within(drawer).getByText("Front Left")).toBeInTheDocument();
+    expect(within(drawer).getByText("Front Right")).toBeInTheDocument();
+    expect(within(drawer).getByText("Rear Left")).toBeInTheDocument();
+    expect(within(drawer).getByText("Rear Right")).toBeInTheDocument();
+
+    const firstPortButton = within(drawer).getAllByRole("button", {
+      name: /Hip.*Medium/i,
+    })[0]!;
+    expect(firstPortButton).toHaveAttribute("aria-pressed", "false");
+    await user.click(firstPortButton);
+    expect(firstPortButton).toHaveAttribute("aria-pressed", "true");
+    await user.click(firstPortButton);
+    expect(firstPortButton).toHaveAttribute("aria-pressed", "false");
+
     await user.click(within(drawer).getByRole("tab", { name: "Pose" }));
 
     // Removed tabs, hint, and redundant simulation badge

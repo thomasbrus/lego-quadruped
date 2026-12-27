@@ -6,7 +6,13 @@ export {
   robotToThreeVec3,
   threeToRobotVec3,
 } from "./builder";
-export { QUADRUPED_ASSEMBLY } from "./quadruped";
+export {
+  QUADRUPED_ASSEMBLY,
+  getActuatorChassisPartTarget,
+  getHubChassisPartTarget,
+  resolveChassisPartObject,
+  type ChassisPartTarget,
+} from "./quadruped";
 export type {
   ChassisSubmodelPlacement,
   LegAssemblyMount,

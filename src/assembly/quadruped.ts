@@ -1,6 +1,78 @@
+import type * as THREE from "three";
+
+import type { ActuatorRole, HubId } from "@/hubs";
 import { WORM_LENGTH_STUDS, WORM_SLIDER_THICKNESS_STUDS } from "@/parts";
+import type { LegId } from "@/robot";
 
 import type { RobotAssembly } from "./types";
+
+export interface ChassisPartTarget {
+  readonly chassisId: string;
+  readonly partLabel: string;
+}
+
+const HUB_CHASSIS_TARGETS: Record<HubId, ChassisPartTarget> = {
+  front: { chassisId: "front-hub", partLabel: "hub" },
+  rear: { chassisId: "rear-hub", partLabel: "hub" },
+};
+
+const ACTUATOR_CHASSIS_TARGETS: Record<
+  LegId,
+  Record<ActuatorRole, ChassisPartTarget>
+> = {
+  FL: {
+    hip: { chassisId: "medium-motor-2", partLabel: "motor" },
+    rearSlider: {
+      chassisId: "large-motors-middle",
+      partLabel: "motor-front-left",
+    },
+    frontSlider: { chassisId: "large-motors-front", partLabel: "motor-right" },
+  },
+  FR: {
+    hip: { chassisId: "medium-motor-1", partLabel: "motor" },
+    rearSlider: {
+      chassisId: "large-motors-middle",
+      partLabel: "motor-front-right",
+    },
+    frontSlider: { chassisId: "large-motors-front", partLabel: "motor-left" },
+  },
+  RL: {
+    hip: { chassisId: "medium-motor-4", partLabel: "motor" },
+    rearSlider: { chassisId: "large-motors-rear", partLabel: "motor-left" },
+    frontSlider: {
+      chassisId: "large-motors-middle",
+      partLabel: "motor-rear-left",
+    },
+  },
+  RR: {
+    hip: { chassisId: "medium-motor-3", partLabel: "motor" },
+    rearSlider: { chassisId: "large-motors-rear", partLabel: "motor-right" },
+    frontSlider: {
+      chassisId: "large-motors-middle",
+      partLabel: "motor-rear-right",
+    },
+  },
+};
+
+export function getHubChassisPartTarget(hubId: HubId): ChassisPartTarget {
+  return HUB_CHASSIS_TARGETS[hubId];
+}
+
+export function getActuatorChassisPartTarget(
+  legId: LegId,
+  role: ActuatorRole
+): ChassisPartTarget {
+  return ACTUATOR_CHASSIS_TARGETS[legId][role];
+}
+
+export function resolveChassisPartObject(
+  root: THREE.Object3D,
+  target: ChassisPartTarget
+): THREE.Object3D | null {
+  const chassisNode = root.getObjectByName(target.chassisId);
+  if (!chassisNode) return null;
+  return chassisNode.getObjectByName(target.partLabel) ?? null;
+}
 
 /**
  * Physical assembly of the LEGO quadruped in body-local Three.js Y-up

@@ -9,6 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import type { HardwareHighlight } from "@/hubs";
 import {
   clearHmrCameraState,
   readHmrCameraState,
@@ -68,6 +69,7 @@ interface RobotViewportProps {
   solution: RobotPoseSolution;
   ghostSolution?: RobotPoseSolution | null;
   sampleLiveSolution?: () => RobotPoseSolution | null;
+  highlight?: HardwareHighlight | null;
   showAxes: boolean;
   onToggleAxes: () => void;
   endControls?: ReactNode;
@@ -78,6 +80,7 @@ export function RobotViewport({
   solution,
   ghostSolution = null,
   sampleLiveSolution,
+  highlight = null,
   showAxes,
   onToggleAxes,
   endControls,
@@ -125,6 +128,7 @@ export function RobotViewport({
       scene.update(solution);
       scene.updateGhost(ghostSolution);
       scene.setLiveSolutionSampler(sampleLiveSolution ?? null);
+      scene.setHardwareHighlight(highlight);
 
       const persistCurrentState = () => {
         if (scene.hasCustomCameraState()) {
@@ -161,6 +165,10 @@ export function RobotViewport({
   useEffect(() => {
     sceneRef.current?.setAxesVisible(showAxes);
   }, [showAxes]);
+
+  useEffect(() => {
+    sceneRef.current?.setHardwareHighlight(highlight);
+  }, [highlight]);
 
   return (
     <div className="relative flex h-full min-h-0 w-full min-w-0 flex-1 overflow-hidden bg-[#141518]">
