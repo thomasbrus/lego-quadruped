@@ -77,6 +77,18 @@ describe("PartsPage", () => {
     await user.click(axesBtn);
     expect(axesBtn).toHaveAttribute("aria-pressed", "false");
 
+    const gridMenuBtn = screen.getByRole("button", {
+      name: "Grid: Hole centers",
+    });
+    await user.click(gridMenuBtn);
+    await user.click(screen.getByRole("button", { name: "Stud edges" }));
+    expect(
+      screen.getByRole("button", { name: "Grid: Stud edges" })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Stud edges" })
+    ).not.toBeInTheDocument();
+
     expect(
       screen.getAllByRole("button", { name: "Zoom in" }).length
     ).toBeGreaterThan(0);
@@ -129,6 +141,18 @@ describe("SubmodelsPage", () => {
     await user.click(axesBtn);
     expect(axesBtn).toHaveAttribute("aria-pressed", "false");
 
+    const gridMenuBtn = screen.getByRole("button", {
+      name: "Grid: Hole centers",
+    });
+    await user.click(gridMenuBtn);
+    await user.click(screen.getByRole("button", { name: "Stud edges" }));
+    expect(
+      screen.getByRole("button", { name: "Grid: Stud edges" })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Stud edges" })
+    ).not.toBeInTheDocument();
+
     expect(
       screen.getAllByRole("button", { name: "Zoom in" }).length
     ).toBeGreaterThan(0);
@@ -145,5 +169,95 @@ describe("SubmodelsPage", () => {
     expect(
       screen.queryByRole("button", { name: "1-stud grid" })
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "View" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("navigates to a standalone submodel page with a directional view popover menu when clicking a submodel", async () => {
+    const user = userEvent.setup();
+    renderApp("/submodels");
+
+    const frontHubLink = await screen.findByRole("link", {
+      name: /Front Hub/i,
+    });
+    await user.click(frontHubLink);
+
+    expect(
+      await screen.findByRole("heading", { name: "Front Hub" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("13 × 11 × 6 studs")).toBeInTheDocument();
+    expect(screen.getByText("Robot Inventor Hub")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All submodels" })).toHaveAttribute(
+      "href",
+      "/submodels"
+    );
+
+    const orthoBtn = screen.getByRole("button", { name: "Ortho" });
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+
+    const viewMenuBtn = screen.getByRole("button", { name: "View" });
+    expect(
+      screen.queryByRole("button", { name: "Front" })
+    ).not.toBeInTheDocument();
+
+    for (const view of ["Front", "Back", "Left", "Right", "Top", "Bottom"]) {
+      await user.click(viewMenuBtn);
+      const btn = screen.getByRole("button", { name: view });
+      expect(btn).toBeInTheDocument();
+      await user.click(btn);
+      expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
+      expect(
+        screen.queryByRole("button", { name: view })
+      ).not.toBeInTheDocument();
+    }
+
+    await user.click(orthoBtn);
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+    await user.click(orthoBtn);
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
+
+    expect(screen.getByRole("button", { name: "Zoom in" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Zoom out" })
+    ).toBeInTheDocument();
+    const resetBtn = screen.getByRole("button", { name: "Reset camera" });
+    expect(resetBtn).toBeInTheDocument();
+    await user.click(resetBtn);
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+
+    const frameBtn = screen.getByRole("button", { name: "Frame" });
+    expect(frameBtn).toHaveAttribute("aria-pressed", "true");
+    await user.click(frameBtn);
+    expect(frameBtn).toHaveAttribute("aria-pressed", "false");
+
+    const axesBtn = screen.getByRole("button", { name: "Axes" });
+    expect(axesBtn).toHaveAttribute("aria-pressed", "true");
+    await user.click(axesBtn);
+    expect(axesBtn).toHaveAttribute("aria-pressed", "false");
+
+    const gridMenuBtn = screen.getByRole("button", {
+      name: "Grid: Hole centers",
+    });
+    await user.click(gridMenuBtn);
+    await user.click(screen.getByRole("button", { name: "Stud edges" }));
+    expect(
+      screen.getByRole("button", { name: "Grid: Stud edges" })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Stud edges" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("renders a not-found state for unknown submodel IDs", async () => {
+    renderApp("/submodels/does-not-exist");
+
+    expect(
+      await screen.findByRole("heading", { name: "Submodel not found" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All submodels" })).toHaveAttribute(
+      "href",
+      "/submodels"
+    );
   });
 });

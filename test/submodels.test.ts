@@ -1,6 +1,10 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 
+import {
+  computeGridAlignedOffset,
+  getGridAxisOffsets,
+} from "@/components/parts/part-preview-scene";
 import { createSubmodelGroup, SUBMODELS_CATALOG } from "@/submodels";
 
 describe("submodel builder", () => {
@@ -53,6 +57,36 @@ describe("submodel builder", () => {
         { partId: "does-not-exist", position: [0, 0, 0] },
       ])
     ).toThrow(/Unknown partId/);
+  });
+
+  it("tags even-dimensioned axes with a 0.5 stud grid offset so hole centers align with grid lines", () => {
+    const oddGroup = createSubmodelGroup("odd", { x: 13, y: 6, z: 11 }, []);
+    expect(oddGroup.userData.gridOffset).toEqual({ x: 0, z: 0 });
+
+    const mixedGroup = createSubmodelGroup("mixed", { x: 12, y: 6, z: 11 }, []);
+    expect(mixedGroup.userData.gridOffset).toEqual({ x: 0.5, z: 0 });
+
+    const evenGroup = createSubmodelGroup("even", { x: 12, y: 6, z: 10 }, []);
+    expect(evenGroup.userData.gridOffset).toEqual({ x: 0.5, z: 0.5 });
+  });
+});
+
+describe("computeGridAlignedOffset", () => {
+  it("preserves integer hole alignment for centered and asymmetric models", () => {
+    expect(computeGridAlignedOffset(0, 0)).toBe(0);
+    // Asymmetric protrusion shifts by an integer, keeping integer holes on integer grid lines
+    expect(computeGridAlignedOffset(-0.5, 0)).toBe(0);
+    expect(computeGridAlignedOffset(1.6, 0)).toBe(-2);
+    // Even-sized models (holes at half-integers) shift by -0.5 so holes land on integer grid lines
+    expect(computeGridAlignedOffset(0, 0.5)).toBe(-0.5);
+    expect(computeGridAlignedOffset(0.5, 0.5)).toBe(-0.5);
+  });
+});
+
+describe("getGridAxisOffsets", () => {
+  it("aligns axle mode to hole centers and liftarm mode to stud boundaries", () => {
+    expect(getGridAxisOffsets("axle")).toEqual({ xz: 0, y: 0.5 });
+    expect(getGridAxisOffsets("liftarm")).toEqual({ xz: 0.5, y: 0 });
   });
 });
 
@@ -107,7 +141,7 @@ describe("SUBMODELS_CATALOG", () => {
     expect(hub?.position.z).toBeCloseTo(0, 5);
   });
 
-  it("builds Medium Motor with a 13 x 5 x 7 frame and centered Medium Angular Motor", () => {
+  it("builds Medium Motor with a 13 x 5 x 7 frame and positioned Medium Angular Motor", () => {
     const mediumMotor = SUBMODELS_CATALOG.find((s) => s.id === "medium-motor");
     expect(mediumMotor).toBeDefined();
     if (!mediumMotor) return;
@@ -127,8 +161,20 @@ describe("SUBMODELS_CATALOG", () => {
 
     const motor = group.getObjectByName("medium-angular-motor-88018");
     expect(motor).toBeDefined();
-    expect(motor?.position.x).toBeCloseTo(0, 5);
+    expect(motor?.position.x).toBeCloseTo(-2, 5);
     expect(motor?.position.y).toBeCloseTo(0, 5);
-    expect(motor?.position.z).toBeCloseTo(0, 5);
+    expect(motor?.position.z).toBeCloseTo(-2, 5);
+    expect(motor?.rotation.x).toBeCloseTo(Math.PI / 2, 5);
+    expect(motor?.rotation.y).toBeCloseTo(Math.PI, 5);
+    expect(motor?.rotation.z).toBeCloseTo(0, 5);
+
+    // Output cylinder starts at (+2, +2, 0); after rotation it is (-2, 0, +2), then offset by (-2, 0, -2) to (-4, 0, 0).
+    group.updateMatrixWorld(true);
+    const outputHubWorldPos = new THREE.Vector3(2, 2, 0).applyMatrix4(
+      motor!.matrixWorld
+    );
+    expect(outputHubWorldPos.x).toBeCloseTo(-4, 5);
+    expect(outputHubWorldPos.y).toBeCloseTo(0, 5);
+    expect(outputHubWorldPos.z).toBeCloseTo(0, 5);
   });
 });

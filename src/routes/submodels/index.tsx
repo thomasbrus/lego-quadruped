@@ -1,50 +1,34 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { Axis3dIcon, BoxIcon } from "lucide-react";
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { Axis3dIcon, BoxIcon, ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 
 import { AppHeader } from "@/components/layout/app-header";
+import { GridModeToggle } from "@/components/parts/grid-mode-toggle";
 import { PartPreviewCanvas } from "@/components/parts/part-preview-canvas";
+import type { PreviewGridMode } from "@/components/parts/part-preview-scene";
+import { SubmodelSpecs } from "@/components/submodels/submodel-specs";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { m } from "@/paraglide/messages";
-import { PARTS_CATALOG } from "@/parts";
 import { SUBMODELS_CATALOG, type SubmodelDefinition } from "@/submodels";
 
-export const Route = createFileRoute("/submodels")({
+export const Route = createFileRoute("/submodels/")({
   component: SubmodelsPage,
 });
-
-const PARTS_BY_ID = new Map(PARTS_CATALOG.map((part) => [part.id, part]));
-
-function summarizeSubmodelParts(submodel: SubmodelDefinition) {
-  const counts = new Map<string, number>();
-  for (const placement of submodel.parts) {
-    counts.set(placement.partId, (counts.get(placement.partId) ?? 0) + 1);
-  }
-
-  return Array.from(counts.entries()).map(([partId, count]) => {
-    const part = PARTS_BY_ID.get(partId);
-    const label = part ? part.getName() : partId;
-    return {
-      partId,
-      label: count > 1 ? `${count} × ${label}` : label,
-    };
-  });
-}
 
 function SubmodelCard({
   submodel,
   showAxes,
   showFrame,
+  gridMode,
 }: {
   submodel: SubmodelDefinition;
   showAxes: boolean;
   showFrame: boolean;
+  gridMode: PreviewGridMode;
 }) {
   const name = submodel.getName();
-  const { x, y, z } = submodel.dimensions;
-  const partSummaries = summarizeSubmodelParts(submodel);
 
   return (
     <article className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
@@ -53,41 +37,29 @@ function SubmodelCard({
         buildMesh={submodel.buildMesh}
         showAxes={showAxes}
         showFrame={showFrame}
+        gridMode={gridMode}
       />
 
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <Text as="h3" variant="heading">
-          {name}
-        </Text>
+      <Link
+        to="/submodels/$submodelId"
+        params={{ submodelId: submodel.id }}
+        className="group flex flex-1 flex-col gap-3 p-4 transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
+      >
+        <div className="flex items-center justify-between gap-2">
+          <Text
+            as="h3"
+            variant="heading"
+            className="transition-colors group-hover:text-primary"
+          >
+            {name}
+          </Text>
+          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
+        </div>
 
         <Separator />
 
-        <dl className="flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <Text as="dt" variant="body" tone="muted">
-              {m.submodels_spec_dimensions()}
-            </Text>
-            <Text as="dd" variant="mono" tone="default">
-              {`${x} × ${z} × ${y} ${m.common_studs()}`}
-            </Text>
-          </div>
-
-          {partSummaries.length > 0 && (
-            <div className="flex items-start justify-between gap-2">
-              <Text as="dt" variant="body" tone="muted">
-                {m.submodels_spec_parts()}
-              </Text>
-              <dd className="flex flex-col items-end gap-0.5 text-right">
-                {partSummaries.map((item) => (
-                  <Text key={item.partId} variant="body" tone="default">
-                    {item.label}
-                  </Text>
-                ))}
-              </dd>
-            </div>
-          )}
-        </dl>
-      </div>
+        <SubmodelSpecs submodel={submodel} />
+      </Link>
     </article>
   );
 }
@@ -95,6 +67,7 @@ function SubmodelCard({
 function SubmodelsPage() {
   const [showAxes, setShowAxes] = useState(true);
   const [showFrame, setShowFrame] = useState(true);
+  const [gridMode, setGridMode] = useState<PreviewGridMode>("axle");
 
   return (
     <div className="flex min-h-screen flex-col bg-background text-foreground">
@@ -106,7 +79,8 @@ function SubmodelsPage() {
             {m.submodels_page_title()}
           </Text>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <GridModeToggle value={gridMode} onChange={setGridMode} />
             <Button
               variant={showFrame ? "secondary" : "outline"}
               size="sm"
@@ -145,6 +119,7 @@ function SubmodelsPage() {
                 submodel={submodel}
                 showAxes={showAxes}
                 showFrame={showFrame}
+                gridMode={gridMode}
               />
             ))}
           </section>

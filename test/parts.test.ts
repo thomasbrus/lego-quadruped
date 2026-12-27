@@ -64,7 +64,7 @@ describe("parts schematic models", () => {
     expect(size.z).toBeCloseTo(1.0, 2);
   });
 
-  it("models the Large Angular Motor (88017) as a 9 x 4 x 5 stud envelope", () => {
+  it("models the Large Angular Motor (88017) as a 9 x 4 x 5 stud envelope with an on-grid output hub", () => {
     const group = createLargeAngularMotorGroup();
     const size = new THREE.Box3()
       .setFromObject(group)
@@ -73,6 +73,11 @@ describe("parts schematic models", () => {
     expect(size.x).toBeCloseTo(9.0, 2);
     expect(size.y).toBeCloseTo(4.0, 2);
     expect(size.z).toBeCloseTo(5.0, 2);
+
+    // Child 0 is the housing box, child 1 is the 3-stud output cylinder
+    const outputHub = group.children[1];
+    expect(outputHub?.position.x).toBe(2);
+    expect(outputHub?.position.z).toBe(0);
   });
 
   it("models the Medium Angular Motor (88018) as a 7 x 4 x 3 stud envelope", () => {
@@ -120,12 +125,14 @@ describe("parts schematic models", () => {
   });
 
   it("models the 6L worm screw (73763) and slider block (7660) to standard stud sizes", () => {
+    const wormGroup = createWormGear6LGroup();
     const wormSize = new THREE.Box3()
-      .setFromObject(createWormGear6LGroup())
+      .setFromObject(wormGroup)
       .getSize(new THREE.Vector3());
     expect(wormSize.x).toBeCloseTo(6.0, 1);
     expect(wormSize.y).toBeCloseTo(2.0, 1);
     expect(wormSize.z).toBeCloseTo(2.0, 1);
+    expect(wormGroup.userData.gridOffset).toEqual({ x: 0.5, z: 0 });
 
     const sliderSize = new THREE.Box3()
       .setFromObject(createWormGearSliderGroup())

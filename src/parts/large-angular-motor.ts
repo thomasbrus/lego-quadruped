@@ -100,7 +100,7 @@ export function createLargeAngularMotorGroup(): THREE.Group {
     length: 9,
     boxHeight: 3,
     width: 5,
-    hubX: 2.5,
+    hubX: 2.0,
   });
 }
 

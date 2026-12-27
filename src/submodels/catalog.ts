@@ -19,6 +19,12 @@ export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
     id: "medium-motor",
     getName: () => m.submodels_item_medium_motor_name(),
     dimensions: { x: 13, y: 5, z: 7 },
-    parts: [{ partId: "88018", position: [0, 0, 0] }],
+    parts: [
+      { partId: "88018", position: [-2, 0, -2], rotationDeg: [90, 180, 0] },
+    ],
   }),
 ];
+
+export function getSubmodelById(id: string): SubmodelDefinition | undefined {
+  return SUBMODELS_CATALOG.find((submodel) => submodel.id === id);
+}

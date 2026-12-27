@@ -11,7 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as PartsRouteImport } from './routes/parts'
-import { Route as SubmodelsRouteImport } from './routes/submodels'
+import { Route as SubmodelsIndexRouteImport } from './routes/submodels/index'
+import { Route as SubmodelsSubmodelIdRouteImport } from './routes/submodels/$submodelId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -23,40 +24,49 @@ const PartsRoute = PartsRouteImport.update({
   path: '/parts',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SubmodelsRoute = SubmodelsRouteImport.update({
-  id: '/submodels',
-  path: '/submodels',
+const SubmodelsIndexRoute = SubmodelsIndexRouteImport.update({
+  id: '/submodels/',
+  path: '/submodels/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SubmodelsSubmodelIdRoute = SubmodelsSubmodelIdRouteImport.update({
+  id: '/submodels/$submodelId',
+  path: '/submodels/$submodelId',
   getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/parts': typeof PartsRoute
-  '/submodels': typeof SubmodelsRoute
+  '/submodels/$submodelId': typeof SubmodelsSubmodelIdRoute
+  '/submodels/': typeof SubmodelsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/parts': typeof PartsRoute
-  '/submodels': typeof SubmodelsRoute
+  '/submodels/$submodelId': typeof SubmodelsSubmodelIdRoute
+  '/submodels': typeof SubmodelsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/parts': typeof PartsRoute
-  '/submodels': typeof SubmodelsRoute
+  '/submodels/$submodelId': typeof SubmodelsSubmodelIdRoute
+  '/submodels/': typeof SubmodelsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/parts' | '/submodels'
+  fullPaths: '/' | '/parts' | '/submodels/$submodelId' | '/submodels/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/parts' | '/submodels'
-  id: '__root__' | '/' | '/parts' | '/submodels'
+  to: '/' | '/parts' | '/submodels/$submodelId' | '/submodels'
+  id: '__root__' | '/' | '/parts' | '/submodels/$submodelId' | '/submodels/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   PartsRoute: typeof PartsRoute
-  SubmodelsRoute: typeof SubmodelsRoute
+  SubmodelsSubmodelIdRoute: typeof SubmodelsSubmodelIdRoute
+  SubmodelsIndexRoute: typeof SubmodelsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -75,11 +85,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PartsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/submodels': {
-      id: '/submodels'
+    '/submodels/': {
+      id: '/submodels/'
       path: '/submodels'
-      fullPath: '/submodels'
-      preLoaderRoute: typeof SubmodelsRouteImport
+      fullPath: '/submodels/'
+      preLoaderRoute: typeof SubmodelsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/submodels/$submodelId': {
+      id: '/submodels/$submodelId'
+      path: '/submodels/$submodelId'
+      fullPath: '/submodels/$submodelId'
+      preLoaderRoute: typeof SubmodelsSubmodelIdRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -88,7 +105,8 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   PartsRoute: PartsRoute,
-  SubmodelsRoute: SubmodelsRoute,
+  SubmodelsSubmodelIdRoute: SubmodelsSubmodelIdRoute,
+  SubmodelsIndexRoute: SubmodelsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

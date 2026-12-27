@@ -9,9 +9,54 @@ import {
   type PreviewRenderTarget,
 } from "./shared-preview-renderer";
 
+export type PreviewCameraView =
+  "iso" | "front" | "back" | "left" | "right" | "top" | "bottom";
+
+export type PreviewProjectionMode = "perspective" | "orthographic";
+
+export type PreviewGridMode = "axle" | "liftarm";
+
+export interface GridAxisOffsets {
+  /** Horizontal (X and Z) grid line offset in studs. */
+  xz: number;
+  /** Vertical (Y) grid line offset in studs. */
+  y: number;
+}
+
+/**
+ * Returns the reference grid line offsets in studs for each alignment mode.
+ * - "axle": grid intersections sit on Technic axle/pin hole centers
+ *   (integer X/Z, half-integer Y since parts rest on y = 0).
+ * - "liftarm": grid lines sit on 1-stud liftarm/frame boundaries
+ *   (half-integer X/Z, integer Y).
+ */
+export function getGridAxisOffsets(mode: PreviewGridMode): GridAxisOffsets {
+  return mode === "liftarm" ? { xz: 0.5, y: 0 } : { xz: 0, y: 0.5 };
+}
+
 export interface PartPreviewSceneOptions {
   showAxes?: boolean;
   showFrame?: boolean;
+  gridMode?: PreviewGridMode;
+  enableZoom?: boolean;
+}
+
+export interface StudGridOffset {
+  x: number;
+  z: number;
+}
+
+/**
+ * Computes a horizontal translation that centers a model near 0 while keeping
+ * its Technic hole grid (`gridOffset + Z`) aligned to integer grid lines.
+ */
+export function computeGridAlignedOffset(
+  center: number,
+  gridOffset = 0
+): number {
+  const normalizedOffset = ((gridOffset % 1) + 1) % 1;
+  const shift = -(Math.round(center - normalizedOffset) + normalizedOffset);
+  return Object.is(shift, -0) ? 0 : shift;
 }
 
 export class PartPreviewScene implements PreviewRenderTarget {
@@ -19,16 +64,28 @@ export class PartPreviewScene implements PreviewRenderTarget {
   private readonly canvas: HTMLCanvasElement;
   public readonly context2d: CanvasRenderingContext2D;
   private readonly scene: THREE.Scene;
-  private readonly camera: THREE.PerspectiveCamera;
+  private readonly perspectiveCamera: THREE.PerspectiveCamera;
+  private readonly orthoCamera: THREE.OrthographicCamera;
+  private activeCamera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
+  private projectionMode: PreviewProjectionMode = "perspective";
+  private currentView: PreviewCameraView = "iso";
+  private gridMode: PreviewGridMode;
   private readonly controls: OrbitControls;
   private readonly partGroup: THREE.Group;
+  private readonly framedBounds: THREE.Box3;
   private readonly gridGroup: THREE.Group;
+  private readonly gridCenterY: number;
   private readonly axesGroup: THREE.Group;
+  private static readonly PERSPECTIVE_FOV = 38;
   private static readonly ZOOM_FACTOR = 1.25;
   private readonly defaultCameraPos: THREE.Vector3;
   private readonly defaultTarget: THREE.Vector3;
+  private readonly defaultDistance: number;
+  private readonly orthoHalfHeight: number;
   private readonly minDistance: number;
   private readonly maxDistance: number;
+  private readonly minZoom = 0.4;
+  private readonly maxZoom = 4;
   private readonly resizeObserver: ResizeObserver;
   private readonly intersectionObserver: IntersectionObserver | null;
   private visible = true;
@@ -63,41 +120,61 @@ export class PartPreviewScene implements PreviewRenderTarget {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x141518);
+    this.gridMode = options.gridMode ?? "axle";
 
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
 
-    this.camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 200);
-    this.syncCanvasSize();
+    this.perspectiveCamera = new THREE.PerspectiveCamera(
+      PartPreviewScene.PERSPECTIVE_FOV,
+      width / height,
+      0.1,
+      200
+    );
+    this.orthoCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, -200, 200);
+    this.activeCamera = this.perspectiveCamera;
 
-    this.controls = new OrbitControls(this.camera, this.canvas);
+    this.controls = new OrbitControls(this.activeCamera, this.canvas);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.enablePan = false;
-    this.controls.enableZoom = false;
+    this.controls.enableZoom = options.enableZoom ?? false;
+    this.controls.minZoom = this.minZoom;
+    this.controls.maxZoom = this.maxZoom;
     this.controls.addEventListener("change", this.handleControlsChange);
 
     this.addLights();
 
-    // Build and center part so its bottom rests cleanly on y = 0
+    // Build and center part so its bottom rests cleanly on y = 0 and its
+    // Technic axle/pin hole grid aligns with integer grid intersections
     this.partGroup = buildMesh();
     const box = new THREE.Box3().setFromObject(this.partGroup);
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
+    const gridOffset = this.partGroup.userData.gridOffset as
+      Partial<StudGridOffset> | undefined;
 
-    this.partGroup.position.set(-center.x, -box.min.y, -center.z);
+    this.partGroup.position.set(
+      computeGridAlignedOffset(center.x, gridOffset?.x ?? 0),
+      -box.min.y,
+      computeGridAlignedOffset(center.z, gridOffset?.z ?? 0)
+    );
     this.setFrameVisible(options.showFrame ?? true);
     this.scene.add(this.partGroup);
 
-    // 1-stud reference grid beneath the part
-    this.gridGroup = this.createReferenceGrid(Math.max(size.x, size.z, 4));
-    this.scene.add(this.gridGroup);
-
     // Auto-frame camera to bounding sphere
     const framedBox = new THREE.Box3().setFromObject(this.partGroup);
+    this.framedBounds = framedBox.clone();
     const sphere = framedBox.getBoundingSphere(new THREE.Sphere());
     const radius = Math.max(sphere.radius, 1);
     const distance = radius * 2.85;
+
+    // 1-stud reference grid aligned to the active viewing plane
+    this.gridCenterY = Math.round(size.y / 2);
+    this.gridGroup = this.createReferenceGrid(
+      Math.max(size.x, size.y, size.z, 4)
+    );
+    this.scene.add(this.gridGroup);
 
     // X/Y/Z axis arrows centered on the part
     this.axesGroup = createAxisArrowsGroup(size, radius);
@@ -112,14 +189,16 @@ export class PartPreviewScene implements PreviewRenderTarget {
       this.defaultTarget.z + distance * 0.82
     );
 
-    const defaultDistance = this.defaultCameraPos.distanceTo(
-      this.defaultTarget
-    );
-    this.minDistance = Math.max(defaultDistance * 0.35, 0.5);
-    this.maxDistance = Math.min(defaultDistance * 2.5, 160);
+    this.defaultDistance = this.defaultCameraPos.distanceTo(this.defaultTarget);
+    this.orthoHalfHeight =
+      this.defaultDistance *
+      Math.tan(THREE.MathUtils.degToRad(PartPreviewScene.PERSPECTIVE_FOV / 2));
+    this.minDistance = Math.max(this.defaultDistance * 0.35, 0.5);
+    this.maxDistance = Math.min(this.defaultDistance * 2.5, 160);
     this.controls.minDistance = this.minDistance;
     this.controls.maxDistance = this.maxDistance;
 
+    this.syncCanvasSize();
     this.resetCamera();
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
@@ -164,7 +243,7 @@ export class PartPreviewScene implements PreviewRenderTarget {
   }
 
   public renderTo(renderer: THREE.WebGLRenderer) {
-    renderer.render(this.scene, this.camera);
+    renderer.render(this.scene, this.activeCamera);
   }
 
   private handleControlsChange = () => {
@@ -190,7 +269,7 @@ export class PartPreviewScene implements PreviewRenderTarget {
 
   private createReferenceGrid(spanStuds: number): THREE.Group {
     const group = new THREE.Group();
-    const gridSize = Math.max(8, Math.ceil(spanStuds / 2) * 2 + 4);
+    const gridSize = Math.max(8, Math.ceil(spanStuds / 2) * 2 + 6);
 
     const fineGrid = new THREE.GridHelper(
       gridSize,
@@ -198,10 +277,65 @@ export class PartPreviewScene implements PreviewRenderTarget {
       SCHEMATIC_COLORS.gridMajor,
       SCHEMATIC_COLORS.gridMinor
     );
-    fineGrid.position.y = -0.01;
     group.add(fineGrid);
 
     return group;
+  }
+
+  private alignGridToView(view: PreviewCameraView) {
+    this.currentView = view;
+    const { xz, y } = getGridAxisOffsets(this.gridMode);
+
+    switch (view) {
+      case "iso":
+      case "top":
+        this.gridGroup.rotation.set(0, 0, 0);
+        this.gridGroup.position.set(xz, this.framedBounds.min.y - 0.01, xz);
+        break;
+      case "bottom":
+        this.gridGroup.rotation.set(0, 0, 0);
+        this.gridGroup.position.set(xz, this.framedBounds.max.y + 0.01, xz);
+        break;
+      case "front":
+        this.gridGroup.rotation.set(0, 0, Math.PI / 2);
+        this.gridGroup.position.set(
+          this.framedBounds.min.x - 0.01,
+          this.gridCenterY + y,
+          xz
+        );
+        break;
+      case "back":
+        this.gridGroup.rotation.set(0, 0, Math.PI / 2);
+        this.gridGroup.position.set(
+          this.framedBounds.max.x + 0.01,
+          this.gridCenterY + y,
+          xz
+        );
+        break;
+      case "right":
+        this.gridGroup.rotation.set(Math.PI / 2, 0, 0);
+        this.gridGroup.position.set(
+          xz,
+          this.gridCenterY + y,
+          this.framedBounds.min.z - 0.01
+        );
+        break;
+      case "left":
+        this.gridGroup.rotation.set(Math.PI / 2, 0, 0);
+        this.gridGroup.position.set(
+          xz,
+          this.gridCenterY + y,
+          this.framedBounds.max.z + 0.01
+        );
+        break;
+    }
+  }
+
+  public setGridMode(mode: PreviewGridMode) {
+    if (this.gridMode === mode) return;
+    this.gridMode = mode;
+    this.alignGridToView(this.currentView);
+    this.needsRender = true;
   }
 
   public setAxesVisible(visible: boolean) {
@@ -218,9 +352,93 @@ export class PartPreviewScene implements PreviewRenderTarget {
     this.needsRender = true;
   }
 
+  public setProjectionMode(mode: PreviewProjectionMode) {
+    if (this.projectionMode === mode) return;
+
+    const target = this.controls.target;
+    if (mode === "orthographic") {
+      const offset = this.perspectiveCamera.position.clone().sub(target);
+      const currentDistance = offset.length() || this.defaultDistance;
+      this.orthoCamera.position.copy(this.perspectiveCamera.position);
+      this.orthoCamera.zoom = THREE.MathUtils.clamp(
+        this.defaultDistance / currentDistance,
+        this.minZoom,
+        this.maxZoom
+      );
+      this.orthoCamera.updateProjectionMatrix();
+      this.activeCamera = this.orthoCamera;
+    } else {
+      const offset = this.orthoCamera.position.clone().sub(target);
+      const nextDistance = THREE.MathUtils.clamp(
+        this.defaultDistance / this.orthoCamera.zoom,
+        this.minDistance,
+        this.maxDistance
+      );
+      if (offset.lengthSq() > 0) {
+        offset.setLength(nextDistance);
+      } else {
+        offset.copy(this.defaultCameraPos).sub(this.defaultTarget);
+      }
+      this.perspectiveCamera.position.copy(target).add(offset);
+      this.activeCamera = this.perspectiveCamera;
+    }
+
+    this.projectionMode = mode;
+    this.controls.object = this.activeCamera;
+    this.controls.update();
+    this.needsRender = true;
+  }
+
   public resetCamera() {
-    this.camera.position.copy(this.defaultCameraPos);
+    this.projectionMode = "perspective";
+    this.activeCamera = this.perspectiveCamera;
+    this.controls.object = this.perspectiveCamera;
+    this.orthoCamera.zoom = 1;
+    this.orthoCamera.updateProjectionMatrix();
+    this.perspectiveCamera.position.copy(this.defaultCameraPos);
     this.controls.target.copy(this.defaultTarget);
+    this.alignGridToView("iso");
+    this.controls.update();
+    this.needsRender = true;
+  }
+
+  public setCameraView(view: PreviewCameraView) {
+    if (view === "iso") {
+      this.resetCamera();
+      return;
+    }
+
+    this.projectionMode = "orthographic";
+    this.activeCamera = this.orthoCamera;
+    this.controls.object = this.orthoCamera;
+    this.orthoCamera.zoom = 1;
+    this.orthoCamera.updateProjectionMatrix();
+
+    const d = this.defaultDistance;
+    const t = this.defaultTarget;
+    switch (view) {
+      case "front":
+        this.orthoCamera.position.set(t.x + d, t.y, t.z);
+        break;
+      case "back":
+        this.orthoCamera.position.set(t.x - d, t.y, t.z);
+        break;
+      case "left":
+        this.orthoCamera.position.set(t.x, t.y, t.z - d);
+        break;
+      case "right":
+        this.orthoCamera.position.set(t.x, t.y, t.z + d);
+        break;
+      case "top":
+        this.orthoCamera.position.set(t.x, t.y + d, t.z + 0.001);
+        break;
+      case "bottom":
+        this.orthoCamera.position.set(t.x, t.y - d, t.z + 0.001);
+        break;
+    }
+
+    this.controls.target.copy(t);
+    this.alignGridToView(view);
     this.controls.update();
     this.needsRender = true;
   }
@@ -234,7 +452,21 @@ export class PartPreviewScene implements PreviewRenderTarget {
   }
 
   private zoomBy(factor: number) {
-    const offset = this.camera.position.clone().sub(this.controls.target);
+    if (this.projectionMode === "orthographic") {
+      this.orthoCamera.zoom = THREE.MathUtils.clamp(
+        this.orthoCamera.zoom / factor,
+        this.minZoom,
+        this.maxZoom
+      );
+      this.orthoCamera.updateProjectionMatrix();
+      this.controls.update();
+      this.needsRender = true;
+      return;
+    }
+
+    const offset = this.perspectiveCamera.position
+      .clone()
+      .sub(this.controls.target);
     const currentDistance = offset.length();
     if (currentDistance === 0) return;
 
@@ -244,7 +476,7 @@ export class PartPreviewScene implements PreviewRenderTarget {
       this.maxDistance
     );
     offset.setLength(nextDistance);
-    this.camera.position.copy(this.controls.target).add(offset);
+    this.perspectiveCamera.position.copy(this.controls.target).add(offset);
     this.controls.update();
     this.needsRender = true;
   }
@@ -265,8 +497,16 @@ export class PartPreviewScene implements PreviewRenderTarget {
       this.canvas.height = this.pixelHeight;
     }
 
-    this.camera.aspect = cssWidth / cssHeight;
-    this.camera.updateProjectionMatrix();
+    const aspect = cssWidth / cssHeight;
+    this.perspectiveCamera.aspect = aspect;
+    this.perspectiveCamera.updateProjectionMatrix();
+
+    const halfWidth = this.orthoHalfHeight * aspect;
+    this.orthoCamera.left = -halfWidth;
+    this.orthoCamera.right = halfWidth;
+    this.orthoCamera.top = this.orthoHalfHeight;
+    this.orthoCamera.bottom = -this.orthoHalfHeight;
+    this.orthoCamera.updateProjectionMatrix();
   }
 
   private handleResize() {

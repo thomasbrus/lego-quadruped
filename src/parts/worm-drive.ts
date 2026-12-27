@@ -41,6 +41,8 @@ class HelixCurve extends THREE.Curve<THREE.Vector3> {
 export function createWormGear6LGroup(): THREE.Group {
   const group = new THREE.Group();
   group.name = "worm-gear-6l-73763";
+  // 6L along X spans 6 stud centers at half-integers; axle runs along Z = 0.
+  group.userData.gridOffset = { x: 0.5, z: 0 };
 
   const color = LEGO_COLORS.lightBluishGray;
   const mat = new THREE.MeshStandardMaterial({

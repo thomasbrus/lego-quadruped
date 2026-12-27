@@ -83,6 +83,10 @@ export function createSubmodelGroup(
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = name;
+  group.userData.gridOffset = {
+    x: dimensions.x % 2 === 0 ? 0.5 : 0,
+    z: dimensions.z % 2 === 0 ? 0.5 : 0,
+  };
 
   group.add(createFrameGroup(dimensions));
 

@@ -5,4 +5,4 @@ export {
   type SubmodelDimensions,
   type SubmodelPartPlacement,
 } from "./builder";
-export { SUBMODELS_CATALOG } from "./catalog";
+export { getSubmodelById, SUBMODELS_CATALOG } from "./catalog";
