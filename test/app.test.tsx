@@ -768,7 +768,6 @@ describe("HubsPage", () => {
     expect(
       screen.getAllByRole("button", { name: "Jog +15°" })[0]
     ).toBeEnabled();
-    expect(screen.getAllByRole("button", { name: "Zero" })[0]).toBeEnabled();
 
     // Disconnecting one hub updates header count to 1/2 while keeping Emergency Stop active
     await user.click(screen.getAllByRole("button", { name: "Disconnect" })[0]!);
@@ -796,5 +795,56 @@ describe("HubsPage", () => {
     expect(
       screen.getAllByRole("button", { name: "Jog +15°" })[0]
     ).toBeDisabled();
+  });
+
+  it("supports clearing homing on /hubs, gating Pose Control on /, and re-homing legs", async () => {
+    const user = userEvent.setup();
+    renderApp("/hubs");
+
+    expect(
+      await screen.findByRole("heading", { name: "Hip Assembly Zero" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Leg Slider Homing" })
+    ).toBeInTheDocument();
+
+    const clearHomingBtn = screen.getByRole("button", {
+      name: "Clear Homing",
+    });
+    await waitFor(() => {
+      expect(clearHomingBtn).toBeEnabled();
+    });
+
+    await user.click(clearHomingBtn);
+    await waitFor(() => {
+      expect(clearHomingBtn).toBeDisabled();
+    });
+
+    // Navigating to / shows the unhomed gate in the Pose tab
+    const nav = screen.getByRole("navigation", { name: "Primary navigation" });
+    await user.click(within(nav).getByRole("link", { name: "Robot" }));
+
+    const drawer = await screen.findByRole("complementary", {
+      name: "Controls",
+    });
+    expect(
+      within(drawer).getByRole("heading", { name: "Legs not homed" })
+    ).toBeInTheDocument();
+
+    await user.click(
+      within(drawer).getByRole("button", { name: "Home All Legs" })
+    );
+
+    await waitFor(
+      () => {
+        expect(
+          within(drawer).queryByRole("heading", { name: "Legs not homed" })
+        ).not.toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
+    expect(
+      within(drawer).getByRole("button", { name: "Reset Pose" })
+    ).toBeInTheDocument();
   });
 });

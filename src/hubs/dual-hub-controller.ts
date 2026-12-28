@@ -1,8 +1,13 @@
 import {
   DEVICE_TYPE,
-  LEGO_DEVICE_TYPE_ID,
+  HubCommandCancelledError,
+  attachAnglePersistence,
   connectHub,
+  createLocalStorageAngleStore,
+  createMemoryAngleStore,
   createSimulatedTransport,
+  webBluetoothTransport,
+  type AnglePersistenceHandle,
   type Hub,
   type HubBatterySnapshot,
   type HubConnectionState,
@@ -11,13 +16,28 @@ import {
   type PortName,
 } from "pybricks-direct";
 
-import type { LegId, LegMotorAngles } from "@/robot";
+import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
+import {
+  clamp,
+  type LegId,
+  type LegMotorAngles,
+  type RobotConfig,
+} from "@/robot";
 
+import {
+  checkMotorDeviceMatch,
+  getActuatorCalibrationSpec,
+  getSimulatedDeviceIdForRole,
+  toSimulatedMechanicalLimits,
+  type MotorDeviceMatch,
+  type SliderHomingStatus,
+} from "./calibration";
 import {
   DEFAULT_ACTUATOR_MAPPINGS,
   HUB_IDS,
   cloneMotorsByLeg,
   getActuatorAngle,
+  getActuatorMotorSize,
   getHubMappings,
   setActuatorAngle,
   type ActuatorMapping,
@@ -44,7 +64,10 @@ export interface PortTelemetryState {
   readonly load: number;
   readonly busy: boolean;
   readonly stalled: boolean;
+  readonly deviceId: number | null;
   readonly deviceName: string | null;
+  readonly deviceMatch: MotorDeviceMatch;
+  readonly homingStatus: SliderHomingStatus | null;
 }
 
 export interface ManagedHubSnapshot {
@@ -62,6 +85,9 @@ export interface DualHubSnapshot {
   readonly connected: boolean;
   readonly connectedHubCount: number;
   readonly isMoving: boolean;
+  readonly isHoming: boolean;
+  readonly allSlidersHomed: boolean;
+  readonly anySliderHomed: boolean;
   readonly lastTelemetryMs: number;
   readonly hubs: Record<HubId, ManagedHubSnapshot>;
   readonly motorsByLeg: Record<LegId, LegMotorAngles>;
@@ -72,6 +98,11 @@ type SnapshotListener = () => void;
 
 const MAX_INTERPOLATION_DT_SEC = 0.06;
 const DEFAULT_JOG_SPEED_DEG_PER_SEC = 180;
+const HIP_ZERO_SPEED_DEG_PER_SEC = 240;
+const SLIDER_HOMING_SPEED_DEG_PER_SEC = 450;
+const SLIDER_HOMING_DUTY_LIMIT = 40;
+const ANGLE_PERSISTENCE_TOLERANCE_DEG = 5;
+const HARDWARE_ANGLE_STORAGE_PREFIX = "lego-quadruped:angles:";
 
 const SIMULATED_HUB_DEVICES = [
   DEVICE_TYPE.MOTOR,
@@ -82,27 +113,33 @@ const SIMULATED_HUB_DEVICES = [
   DEVICE_TYPE.MOTOR,
 ];
 
-const SIMULATED_MOTOR_DEVICE_IDS = [
-  LEGO_DEVICE_TYPE_ID.SPIKE_M_MOTOR,
-  LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR,
-  LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR,
-  LEGO_DEVICE_TYPE_ID.SPIKE_M_MOTOR,
-  LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR,
-  LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR,
-];
+function getSliderPortsForHub(
+  hubId: HubId,
+  mappings: readonly ActuatorMapping[]
+): PortName[] {
+  return getHubMappings(hubId, mappings)
+    .filter((entry) => entry.role !== "hip")
+    .map((entry) => entry.port);
+}
+
+function getPortKey(hubId: HubId, port: PortName): string {
+  return `${hubId}:${port}`;
+}
 
 function createEmptyHubSnapshot(
   hubId: HubId,
   mode: HubTransportMode,
+  connectionState: HubConnectionState,
   initialMotors: Record<LegId, LegMotorAngles>,
-  mappings: readonly ActuatorMapping[]
+  mappings: readonly ActuatorMapping[],
+  sliderHoming: ReadonlyMap<string, SliderHomingStatus>
 ): ManagedHubSnapshot {
   const hubMappings = getHubMappings(hubId, mappings);
   return {
     id: hubId,
     name: hubId === "front" ? "Front Hub" : "Rear Hub",
     mode,
-    connectionState: "disconnected",
+    connectionState,
     battery: null,
     imu: null,
     ports: hubMappings.map((entry) => ({
@@ -118,13 +155,20 @@ function createEmptyHubSnapshot(
       load: 0,
       busy: false,
       stalled: false,
+      deviceId: null,
       deviceName: null,
+      deviceMatch: "unknown",
+      homingStatus:
+        entry.role === "hip"
+          ? null
+          : (sliderHoming.get(getPortKey(hubId, entry.port)) ?? "unhomed"),
     })),
   };
 }
 
 export class DualHubController {
   private readonly mappings: readonly ActuatorMapping[];
+  private readonly config: RobotConfig;
   private readonly listeners = new Set<SnapshotListener>();
   private readonly hubs: Record<HubId, Hub | null> = {
     front: null,
@@ -134,10 +178,24 @@ export class DualHubController {
     front: null,
     rear: null,
   };
+  private readonly persistences: Record<HubId, AnglePersistenceHandle | null> =
+    {
+      front: null,
+      rear: null,
+    };
   private readonly hubSnapshots: Record<HubId, HubSnapshot | null> = {
     front: null,
     rear: null,
   };
+  private readonly connectingHubs: Record<HubId, boolean> = {
+    front: false,
+    rear: false,
+  };
+  private readonly simulatedAngleStore = createMemoryAngleStore();
+  private readonly hardwareAngleStore = createLocalStorageAngleStore({
+    keyPrefix: HARDWARE_ANGLE_STORAGE_PREFIX,
+  });
+  private readonly sliderHoming = new Map<string, SliderHomingStatus>();
   private mode: HubTransportMode = "simulated";
   private readonly lastMotorAngles: Record<LegId, LegMotorAngles>;
   private readonly lastMotorSpeeds: Record<LegId, LegMotorAngles>;
@@ -145,12 +203,15 @@ export class DualHubController {
   private lastTelemetryMs = 0;
   private snapshot: DualHubSnapshot;
   private connectGeneration = 0;
+  private homingGeneration = 0;
 
   constructor(
     initialMotors: Record<LegId, LegMotorAngles>,
-    mappings: readonly ActuatorMapping[] = DEFAULT_ACTUATOR_MAPPINGS
+    mappings: readonly ActuatorMapping[] = DEFAULT_ACTUATOR_MAPPINGS,
+    config: RobotConfig = DEFAULT_ROBOT_CONFIG
   ) {
     this.mappings = mappings;
+    this.config = config;
     this.lastMotorAngles = cloneMotorsByLeg(initialMotors);
     this.lastMotorSpeeds = {
       FL: { hipDeg: 0, rearSliderDeg: 0, frontSliderDeg: 0 },
@@ -158,6 +219,11 @@ export class DualHubController {
       RL: { hipDeg: 0, rearSliderDeg: 0, frontSliderDeg: 0 },
       RR: { hipDeg: 0, rearSliderDeg: 0, frontSliderDeg: 0 },
     };
+    for (const entry of this.mappings) {
+      if (entry.role !== "hip") {
+        this.sliderHoming.set(getPortKey(entry.hubId, entry.port), "unhomed");
+      }
+    }
     this.snapshot = this.buildSnapshot();
   }
 
@@ -222,6 +288,7 @@ export class DualHubController {
     if (this.mode === mode) return;
     this.mode = mode;
     this.targetMotorsByLeg = null;
+    this.homingGeneration++;
 
     if (mode === "simulated") {
       await this.connectSimulated(this.lastMotorAngles);
@@ -230,6 +297,7 @@ export class DualHubController {
 
     this.connectGeneration++;
     await this.disconnectHubsOnly();
+    this.resetSliderHomingStates();
     this.emit();
   }
 
@@ -241,32 +309,50 @@ export class DualHubController {
       await this.connectSingleSimulatedHub(
         hubId,
         this.lastMotorAngles,
-        generation
+        generation,
+        false
       );
       return;
     }
 
-    // TODO: Implement Web Bluetooth hardware connection for a single hub
-    // using pybricks-direct (BLE transport, device picker, firmware check,
-    // and encoder angle synchronization).
-    void hubId;
+    await this.connectSingleHardwareHub(hubId);
   }
 
   public async disconnectHub(hubId: HubId): Promise<void> {
+    this.homingGeneration++;
     await this.disconnectSingleHub(hubId);
+    this.setHubSlidersStatus(hubId, "unhomed");
     this.targetMotorsByLeg = null;
     this.emit();
   }
 
   public jogMotor(hubId: HubId, port: PortName, deltaDeg: number): void {
     const hub = this.hubs[hubId];
-    if (!hub) return;
+    const hubSnap = this.hubSnapshots[hubId];
+    if (!hub || !hubSnap?.motors[port]) return;
 
-    const currentAngle = this.hubSnapshots[hubId]?.motors[port]?.angle ?? 0;
-    const targetAngle = Math.round(currentAngle + deltaDeg);
+    const currentAngle = hubSnap.motors[port].angle;
+    let targetAngle = Math.round(currentAngle + deltaDeg);
 
-    // TODO: Respect calibrated per-motor direction, soft limits, and
-    // user-configurable jog speed once calibration settings exist.
+    const mapping = this.mappings.find(
+      (entry) => entry.hubId === hubId && entry.port === port
+    );
+    if (mapping) {
+      const isSoftLimited =
+        mapping.role === "hip" ||
+        this.sliderHoming.get(getPortKey(hubId, port)) === "homed";
+      if (isSoftLimited) {
+        const spec = getActuatorCalibrationSpec(
+          this.config,
+          mapping.legId,
+          mapping.role
+        );
+        targetAngle = Math.round(
+          clamp(targetAngle, spec.minAngleDeg, spec.maxAngleDeg)
+        );
+      }
+    }
+
     void hub
       .motor(port)
       .runTarget(DEFAULT_JOG_SPEED_DEG_PER_SEC, targetAngle, "hold")
@@ -275,19 +361,172 @@ export class DualHubController {
       });
   }
 
-  public async resetMotorAngle(
-    hubId: HubId,
-    port: PortName,
-    angleDeg = 0
-  ): Promise<void> {
-    const hub = this.hubs[hubId];
-    if (!hub) return;
+  /**
+   * Drives connected medium hip motors (ports C & D) to 0° and holds them
+   * so legs can be assembled upright (upside down) at mechanical neutral.
+   */
+  public async zeroHips(hubId?: HubId): Promise<void> {
+    const targetHubs = hubId ? [hubId] : HUB_IDS;
+    const tasks: Promise<unknown>[] = [];
 
-    // TODO: Persist calibration zero offsets and sync neutral leg reference.
-    await hub
-      .motor(port)
-      .resetAngle(Math.round(angleDeg))
-      .catch(() => {});
+    for (const id of targetHubs) {
+      const hub = this.hubs[id];
+      const snap = this.hubSnapshots[id];
+      if (!hub || !snap) continue;
+
+      for (const entry of getHubMappings(id, this.mappings)) {
+        if (entry.role !== "hip") continue;
+        if (!snap.motors[entry.port]) continue;
+        tasks.push(
+          hub
+            .motor(entry.port)
+            .runTarget(HIP_ZERO_SPEED_DEG_PER_SEC, 0, "hold")
+            .catch(() => {})
+        );
+      }
+    }
+
+    await Promise.all(tasks);
+  }
+
+  /** Releases (coasts) connected hip motors after mechanical assembly. */
+  public async releaseHips(hubId?: HubId): Promise<void> {
+    const targetHubs = hubId ? [hubId] : HUB_IDS;
+    const tasks: Promise<unknown>[] = [];
+
+    for (const id of targetHubs) {
+      const hub = this.hubs[id];
+      const snap = this.hubSnapshots[id];
+      if (!hub || !snap) continue;
+
+      for (const entry of getHubMappings(id, this.mappings)) {
+        if (entry.role !== "hip") continue;
+        if (!snap.motors[entry.port]) continue;
+        tasks.push(
+          hub
+            .motor(entry.port)
+            .stop("coast")
+            .catch(() => {})
+        );
+      }
+    }
+
+    await Promise.all(tasks);
+  }
+
+  /**
+   * Runs connected large slider motors outward until stalled to collapse the legs,
+   * resets each encoder to its known outer-stop angle, and saves the baseline.
+   */
+  public async homeSliders(hubId?: HubId): Promise<void> {
+    const targetHubs = hubId ? [hubId] : HUB_IDS;
+    const generation = ++this.homingGeneration;
+    this.targetMotorsByLeg = null;
+
+    const hubTasks: Promise<void>[] = [];
+
+    for (const id of targetHubs) {
+      const hub = this.hubs[id];
+      const snap = this.hubSnapshots[id];
+      if (!hub || !snap) continue;
+
+      const sliderEntries = getHubMappings(id, this.mappings).filter(
+        (entry) => entry.role !== "hip" && Boolean(snap.motors[entry.port])
+      );
+      if (sliderEntries.length === 0) continue;
+
+      for (const entry of sliderEntries) {
+        this.sliderHoming.set(getPortKey(id, entry.port), "homing");
+      }
+
+      hubTasks.push(
+        (async () => {
+          const results = await Promise.all(
+            sliderEntries.map(async (entry): Promise<boolean> => {
+              const key = getPortKey(id, entry.port);
+              const spec = getActuatorCalibrationSpec(
+                this.config,
+                entry.legId,
+                entry.role
+              );
+              if (
+                spec.collapseDirection === null ||
+                spec.collapseStopAngleDeg === null
+              ) {
+                this.sliderHoming.set(key, "error");
+                return false;
+              }
+
+              try {
+                const motor = hub.motor(entry.port);
+                await motor.runUntilStalled(
+                  spec.collapseDirection * SLIDER_HOMING_SPEED_DEG_PER_SEC,
+                  "coast",
+                  SLIDER_HOMING_DUTY_LIMIT
+                );
+                if (generation !== this.homingGeneration) return false;
+                await motor.resetAngle(spec.collapseStopAngleDeg);
+                if (generation !== this.homingGeneration) return false;
+                this.sliderHoming.set(key, "homed");
+                return true;
+              } catch (error) {
+                if (generation !== this.homingGeneration) return false;
+                this.sliderHoming.set(
+                  key,
+                  error instanceof HubCommandCancelledError
+                    ? "unhomed"
+                    : "error"
+                );
+                return false;
+              } finally {
+                if (generation === this.homingGeneration) {
+                  this.emit();
+                }
+              }
+            })
+          );
+
+          if (generation !== this.homingGeneration) return;
+          if (results.every(Boolean)) {
+            await this.persistences[id]?.saveNow().catch(() => {});
+          }
+          this.emit();
+        })()
+      );
+    }
+
+    this.emit();
+    await Promise.all(hubTasks);
+  }
+
+  /**
+   * Clears persisted slider angles and marks sliders as unhomed.
+   * Works identically in both simulated and hardware modes.
+   */
+  public async clearHoming(hubId?: HubId): Promise<void> {
+    this.homingGeneration++;
+    this.targetMotorsByLeg = null;
+    const targetHubs = hubId ? [hubId] : HUB_IDS;
+
+    await Promise.all(
+      targetHubs.map(async (id) => {
+        this.setHubSlidersStatus(id, "unhomed");
+        const persistence = this.persistences[id];
+        if (persistence) {
+          await persistence.clear().catch(() => {});
+        } else {
+          const store =
+            this.mode === "simulated"
+              ? this.simulatedAngleStore
+              : this.hardwareAngleStore;
+          const storeKey =
+            this.mode === "simulated" ? `sim-${id}-hub` : `quadruped-${id}`;
+          await Promise.resolve(store.clear(storeKey)).catch(() => {});
+        }
+      })
+    );
+
+    this.emit();
   }
 
   public async connectSimulated(
@@ -295,12 +534,13 @@ export class DualHubController {
   ): Promise<void> {
     this.mode = "simulated";
     const generation = ++this.connectGeneration;
+    this.homingGeneration++;
     await this.disconnectHubsOnly();
     if (generation !== this.connectGeneration) return;
 
     await Promise.all(
       HUB_IDS.map((hubId) =>
-        this.connectSingleSimulatedHub(hubId, initialMotors, generation)
+        this.connectSingleSimulatedHub(hubId, initialMotors, generation, true)
       )
     );
   }
@@ -308,11 +548,20 @@ export class DualHubController {
   private async connectSingleSimulatedHub(
     hubId: HubId,
     initialMotors: Record<LegId, LegMotorAngles>,
-    generation: number
+    generation: number,
+    seedAsHomed: boolean
   ): Promise<void> {
     const hubMappings = getHubMappings(hubId, this.mappings);
     const initialAngles = hubMappings.map((entry) =>
       Math.round(getActuatorAngle(initialMotors, entry.legId, entry.role))
+    );
+    const motorDeviceIds = hubMappings.map((entry) =>
+      getSimulatedDeviceIdForRole(entry.role)
+    );
+    const motorMechanicalLimits = hubMappings.map((entry) =>
+      toSimulatedMechanicalLimits(
+        getActuatorCalibrationSpec(this.config, entry.legId, entry.role)
+      )
     );
 
     const transport = createSimulatedTransport({
@@ -320,7 +569,8 @@ export class DualHubController {
       name: hubId === "front" ? "Front Hub" : "Rear Hub",
       devices: [...SIMULATED_HUB_DEVICES],
       initialMotorAngles: initialAngles,
-      motorDeviceIds: SIMULATED_MOTOR_DEVICE_IDS,
+      motorDeviceIds,
+      motorMechanicalLimits,
       writeLatencyMs: 2,
     });
 
@@ -334,33 +584,116 @@ export class DualHubController {
       return;
     }
 
-    // Seed exact multi-turn angles because Pybricks resets encoders to [-180, 179] on boot.
-    await Promise.all(
-      hubMappings.map((entry, idx) =>
-        hub.motor(entry.port).resetAngle(initialAngles[idx])
-      )
-    );
+    const sliderPorts = getSliderPortsForHub(hubId, this.mappings);
 
-    if (generation !== this.connectGeneration) {
-      await hub.disconnect({ stopProgram: false }).catch(() => {});
-      return;
+    if (seedAsHomed) {
+      // Seed exact multi-turn angles so simulated mode starts ready to drive.
+      await Promise.all(
+        hubMappings.map((entry, idx) =>
+          hub.motor(entry.port).resetAngle(initialAngles[idx])
+        )
+      );
+      if (generation !== this.connectGeneration) {
+        await hub.disconnect({ stopProgram: false }).catch(() => {});
+        return;
+      }
     }
 
+    const persistence = attachAnglePersistence(hub, {
+      hubId: `sim-${hubId}-hub`,
+      store: this.simulatedAngleStore,
+      ports: sliderPorts,
+      policy: "all-motors",
+      toleranceDeg: ANGLE_PERSISTENCE_TOLERANCE_DEG,
+    });
+
     this.hubs[hubId] = hub;
+    this.persistences[hubId] = persistence;
     this.hubSnapshots[hubId] = hub.snapshot;
     this.unsubscribers[hubId] = hub.subscribe((next) => {
       if (generation !== this.connectGeneration) return;
       this.hubSnapshots[hubId] = next;
       this.syncFromTelemetry();
     });
+
+    if (seedAsHomed) {
+      await persistence.ready;
+      if (generation !== this.connectGeneration) return;
+      await persistence.saveNow().catch(() => {});
+      this.setHubSlidersStatus(hubId, "homed");
+    } else {
+      const result = await persistence.ready;
+      if (generation !== this.connectGeneration) return;
+      this.setHubSlidersStatus(
+        hubId,
+        result.status === "restored" ? "homed" : "unhomed"
+      );
+    }
+
     this.syncFromTelemetry();
+  }
+
+  private async connectSingleHardwareHub(hubId: HubId): Promise<void> {
+    const generation = this.connectGeneration;
+    await this.disconnectSingleHub(hubId);
+    if (generation !== this.connectGeneration) return;
+
+    this.connectingHubs[hubId] = true;
+    this.emit();
+
+    try {
+      const hub = await connectHub({
+        transport: webBluetoothTransport(),
+        fastStart: true,
+      });
+
+      if (generation !== this.connectGeneration) {
+        await hub.disconnect({ stopProgram: false }).catch(() => {});
+        return;
+      }
+
+      const sliderPorts = getSliderPortsForHub(hubId, this.mappings);
+      const persistence = attachAnglePersistence(hub, {
+        hubId: `quadruped-${hubId}`,
+        store: this.hardwareAngleStore,
+        ports: sliderPorts,
+        policy: "all-motors",
+        toleranceDeg: ANGLE_PERSISTENCE_TOLERANCE_DEG,
+      });
+
+      this.hubs[hubId] = hub;
+      this.persistences[hubId] = persistence;
+      this.hubSnapshots[hubId] = hub.snapshot;
+      this.unsubscribers[hubId] = hub.subscribe((next) => {
+        if (generation !== this.connectGeneration) return;
+        this.hubSnapshots[hubId] = next;
+        this.syncFromTelemetry();
+      });
+
+      const restore = await persistence.ready;
+      if (generation !== this.connectGeneration) return;
+
+      this.setHubSlidersStatus(
+        hubId,
+        restore.status === "restored" ? "homed" : "unhomed"
+      );
+      this.syncFromTelemetry();
+    } catch {
+      // User cancelled Web Bluetooth picker or connection failed; keep hub disconnected.
+      this.setHubSlidersStatus(hubId, "unhomed");
+    } finally {
+      if (generation === this.connectGeneration) {
+        this.connectingHubs[hubId] = false;
+        this.emit();
+      }
+    }
   }
 
   public moveToTargets(
     targetMotorsByLeg: Record<LegId, LegMotorAngles>,
     options?: CoordinatedMoveOptions
   ): CoordinatedMovePlan {
-    if (!this.snapshot.connected) {
+    if (!this.snapshot.connected || !this.snapshot.allSlidersHomed) {
       return { moves: [], durationSec: 0, maxDeltaDeg: 0 };
     }
 
@@ -399,10 +732,17 @@ export class DualHubController {
   }
 
   public emergencyStop(): void {
+    this.homingGeneration++;
     this.targetMotorsByLeg = null;
     for (const entry of this.mappings) {
+      if (entry.role !== "hip") {
+        const key = getPortKey(entry.hubId, entry.port);
+        if (this.sliderHoming.get(key) === "homing") {
+          this.sliderHoming.set(key, "unhomed");
+        }
+      }
       const hub = this.hubs[entry.hubId];
-      if (!hub) continue;
+      if (!hub || !this.hubSnapshots[entry.hubId]?.motors[entry.port]) continue;
       void hub
         .motor(entry.port)
         .stop("brake")
@@ -411,7 +751,24 @@ export class DualHubController {
     this.emit();
   }
 
+  private setHubSlidersStatus(hubId: HubId, status: SliderHomingStatus): void {
+    for (const entry of getHubMappings(hubId, this.mappings)) {
+      if (entry.role !== "hip") {
+        this.sliderHoming.set(getPortKey(hubId, entry.port), status);
+      }
+    }
+  }
+
+  private resetSliderHomingStates(): void {
+    for (const hubId of HUB_IDS) {
+      this.setHubSlidersStatus(hubId, "unhomed");
+    }
+  }
+
   private async disconnectSingleHub(hubId: HubId): Promise<void> {
+    this.connectingHubs[hubId] = false;
+    this.persistences[hubId]?.dispose();
+    this.persistences[hubId] = null;
     this.unsubscribers[hubId]?.();
     this.unsubscribers[hubId] = null;
     const hub = this.hubs[hubId];
@@ -428,13 +785,16 @@ export class DualHubController {
 
   public async disconnectAll(): Promise<void> {
     this.connectGeneration++;
+    this.homingGeneration++;
     await this.disconnectHubsOnly();
+    this.resetSliderHomingStates();
     this.targetMotorsByLeg = null;
     this.emit();
   }
 
   public dispose(): void {
     this.connectGeneration++;
+    this.homingGeneration++;
     this.listeners.clear();
     void this.disconnectHubsOnly();
   }
@@ -490,22 +850,38 @@ export class DualHubController {
     const managedHubs = {} as Record<HubId, ManagedHubSnapshot>;
     let connectedHubCount = 0;
     let isMoving = false;
+    let isHoming = false;
+    let homedSliderCount = 0;
+    let totalSliderCount = 0;
 
     for (const hubId of HUB_IDS) {
       const raw = this.hubSnapshots[hubId];
       const hubMappings = getHubMappings(hubId, this.mappings);
 
+      for (const entry of hubMappings) {
+        if (entry.role !== "hip") {
+          totalSliderCount++;
+          const status =
+            this.sliderHoming.get(getPortKey(hubId, entry.port)) ?? "unhomed";
+          if (status === "homed") homedSliderCount++;
+          if (status === "homing") isHoming = true;
+        }
+      }
+
       if (!raw) {
         managedHubs[hubId] = createEmptyHubSnapshot(
           hubId,
           this.mode,
+          this.connectingHubs[hubId] ? "connecting" : "disconnected",
           this.lastMotorAngles,
-          this.mappings
+          this.mappings,
+          this.sliderHoming
         );
         continue;
       }
 
-      if (raw.connectionState === "connected") {
+      const isHubConnected = raw.connectionState === "connected";
+      if (isHubConnected) {
         connectedHubCount++;
       }
 
@@ -524,6 +900,13 @@ export class DualHubController {
               getActuatorAngle(this.targetMotorsByLeg, entry.legId, entry.role)
             )
           : null;
+        const expectedSize = getActuatorMotorSize(entry.role);
+        const deviceMatch = checkMotorDeviceMatch(
+          expectedSize,
+          isHubConnected,
+          Boolean(motor),
+          motor?.deviceId
+        );
 
         return {
           port: entry.port,
@@ -536,7 +919,14 @@ export class DualHubController {
           load: motor?.load ?? 0,
           busy,
           stalled: motor?.stalled ?? false,
+          deviceId: motor?.deviceId ?? null,
           deviceName: motor?.deviceName ?? null,
+          deviceMatch,
+          homingStatus:
+            entry.role === "hip"
+              ? null
+              : (this.sliderHoming.get(getPortKey(hubId, entry.port)) ??
+                "unhomed"),
         };
       });
 
@@ -556,6 +946,10 @@ export class DualHubController {
       connected: connectedHubCount === HUB_IDS.length,
       connectedHubCount,
       isMoving,
+      isHoming,
+      allSlidersHomed:
+        totalSliderCount > 0 && homedSliderCount === totalSliderCount,
+      anySliderHomed: homedSliderCount > 0,
       lastTelemetryMs: this.lastTelemetryMs,
       hubs: managedHubs,
       motorsByLeg: cloneMotorsByLeg(this.lastMotorAngles),

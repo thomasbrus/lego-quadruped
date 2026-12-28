@@ -1,0 +1,142 @@
+import {
+  LEGO_DEVICE_TYPE_ID,
+  type SimulatedMotorMechanicalLimits,
+} from "pybricks-direct";
+
+import {
+  linearOutputToMotorDeg,
+  rotaryOutputToMotorDeg,
+  type LegId,
+  type RobotConfig,
+} from "@/robot";
+
+import {
+  getActuatorMotorSize,
+  type ActuatorRole,
+  type MotorSize,
+} from "./mapping";
+
+export type SliderHomingStatus = "unhomed" | "homing" | "homed" | "error";
+
+export type MotorDeviceMatch = "match" | "mismatch" | "missing" | "unknown";
+
+export interface ActuatorCalibrationSpec {
+  readonly minAngleDeg: number;
+  readonly maxAngleDeg: number;
+  /** Motor shaft angle (deg) at the collapsed (outer) rail stop for sliders. */
+  readonly collapseStopAngleDeg: number | null;
+  /** Signed direction (+1 or -1) to drive a slider motor toward its collapsed stop. */
+  readonly collapseDirection: 1 | -1 | null;
+}
+
+const MEDIUM_MOTOR_DEVICE_IDS = new Set<number>([
+  LEGO_DEVICE_TYPE_ID.SPIKE_M_MOTOR,
+  LEGO_DEVICE_TYPE_ID.TECHNIC_M_ANGULAR_MOTOR,
+  LEGO_DEVICE_TYPE_ID.LPF2_MMOTOR,
+]);
+
+const LARGE_MOTOR_DEVICE_IDS = new Set<number>([
+  LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR,
+  LEGO_DEVICE_TYPE_ID.SPIKE_L_MOTOR,
+  LEGO_DEVICE_TYPE_ID.TECHNIC_L_ANGULAR_MOTOR,
+  LEGO_DEVICE_TYPE_ID.TECHNIC_XL_MOTOR,
+]);
+
+export function getSimulatedDeviceIdForRole(role: ActuatorRole): number {
+  return getActuatorMotorSize(role) === "medium"
+    ? LEGO_DEVICE_TYPE_ID.SPIKE_M_MOTOR
+    : LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR;
+}
+
+export function checkMotorDeviceMatch(
+  expectedSize: MotorSize,
+  hubConnected: boolean,
+  hasMotorOnPort: boolean,
+  deviceId: number | undefined
+): MotorDeviceMatch {
+  if (!hubConnected) {
+    return "unknown";
+  }
+  if (!hasMotorOnPort) {
+    return "missing";
+  }
+  if (deviceId === undefined) {
+    return "unknown";
+  }
+  const allowed =
+    expectedSize === "medium"
+      ? MEDIUM_MOTOR_DEVICE_IDS
+      : LARGE_MOTOR_DEVICE_IDS;
+  return allowed.has(deviceId) ? "match" : "mismatch";
+}
+
+export function getActuatorCalibrationSpec(
+  config: RobotConfig,
+  legId: LegId,
+  role: ActuatorRole
+): ActuatorCalibrationSpec {
+  const mount = config.mounts[legId];
+
+  if (role === "hip") {
+    const sign = mount.invertHip ? -1 : 1;
+    const a = rotaryOutputToMotorDeg(
+      config.leg.hipRollRangeDeg[0],
+      config.drive.hip
+    );
+    const b = rotaryOutputToMotorDeg(
+      config.leg.hipRollRangeDeg[1],
+      config.drive.hip
+    );
+    const angleA = a * sign;
+    const angleB = b * sign;
+    return {
+      minAngleDeg: Math.round(Math.min(angleA, angleB)),
+      maxAngleDeg: Math.round(Math.max(angleA, angleB)),
+      collapseStopAngleDeg: null,
+      collapseDirection: null,
+    };
+  }
+
+  const isRear = role === "rearSlider";
+  const sign = (isRear ? mount.invertRearSlider : mount.invertFrontSlider)
+    ? -1
+    : 1;
+  const [rangeMin, rangeMax] = isRear
+    ? config.leg.rearSliderRange
+    : config.leg.frontSliderRange;
+
+  const angleMin =
+    linearOutputToMotorDeg(rangeMin, config.drive.wormSlider) * sign;
+  const angleMax =
+    linearOutputToMotorDeg(rangeMax, config.drive.wormSlider) * sign;
+
+  // Collapsing a leg moves both sliders outward: rearSlider toward rangeMin,
+  // frontSlider toward rangeMax.
+  const collapseJoint = isRear ? rangeMin : rangeMax;
+  const collapseStopAngleDeg = Math.round(
+    linearOutputToMotorDeg(collapseJoint, config.drive.wormSlider) * sign
+  );
+  const collapseDirection: 1 | -1 = isRear
+    ? sign > 0
+      ? -1
+      : 1
+    : sign > 0
+      ? 1
+      : -1;
+
+  return {
+    minAngleDeg: Math.round(Math.min(angleMin, angleMax)),
+    maxAngleDeg: Math.round(Math.max(angleMin, angleMax)),
+    collapseStopAngleDeg,
+    collapseDirection,
+  };
+}
+
+export function toSimulatedMechanicalLimits(
+  spec: ActuatorCalibrationSpec
+): SimulatedMotorMechanicalLimits {
+  return {
+    minAngle: spec.minAngleDeg,
+    maxAngle: spec.maxAngleDeg,
+  };
+}

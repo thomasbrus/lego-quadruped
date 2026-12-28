@@ -168,7 +168,7 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
     turntableRadius: 3.75,
     wormLength: WORM_LENGTH_STUDS,
     sliderThickness: WORM_SLIDER_THICKNESS_STUDS,
-    hipRollRangeDeg: [-35, 35],
+    hipRollRangeDeg: [-30, 30],
   },
   mounts: {
     FL: {

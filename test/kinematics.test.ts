@@ -328,6 +328,14 @@ describe("6-DOF body pose solver", () => {
         config.leg.hipRollRangeDeg[0],
         1
       );
+      expect(swayLeft.legs[id].joints.rearSlider).toBeCloseTo(
+        config.leg.rearSliderRange[1],
+        1
+      );
+      expect(swayLeft.legs[id].joints.frontSlider).toBeCloseTo(
+        config.leg.frontSliderRange[0],
+        1
+      );
     }
 
     const swayRight = solveRobotBodyPose(
@@ -339,6 +347,14 @@ describe("6-DOF body pose solver", () => {
     for (const id of LEG_IDS) {
       expect(swayRight.legs[id].joints.hipRollDeg).toBeCloseTo(
         config.leg.hipRollRangeDeg[1],
+        1
+      );
+      expect(swayRight.legs[id].joints.rearSlider).toBeCloseTo(
+        config.leg.rearSliderRange[1],
+        1
+      );
+      expect(swayRight.legs[id].joints.frontSlider).toBeCloseTo(
+        config.leg.frontSliderRange[0],
         1
       );
     }

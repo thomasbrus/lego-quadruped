@@ -135,12 +135,12 @@ export const BODY_POSE_PRESET_GROUPS: readonly BodyPosePresetGroup[] = [
       {
         id: "sway-left",
         group: "compound",
-        offset: { x: 0, y: 6.68, z: "min", roll: 0, pitch: 0, yaw: 0 },
+        offset: { x: 0, y: 6.09, z: -0.31, roll: 0, pitch: 0, yaw: 0 },
       },
       {
         id: "sway-right",
         group: "compound",
-        offset: { x: 0, y: -6.68, z: "min", roll: 0, pitch: 0, yaw: 0 },
+        offset: { x: 0, y: -6.09, z: -0.31, roll: 0, pitch: 0, yaw: 0 },
       },
       {
         id: "lean-forward",

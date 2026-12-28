@@ -1,8 +1,11 @@
+import { LEGO_DEVICE_TYPE_ID } from "pybricks-direct";
 import { describe, expect, it } from "vitest";
 
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import {
   DualHubController,
+  checkMotorDeviceMatch,
+  getActuatorCalibrationSpec,
   maxMotorAngleErrorDeg,
   planCoordinatedMotorMoves,
 } from "@/hubs";
@@ -157,5 +160,117 @@ describe("DualHubController with simulated transports", () => {
     } finally {
       await controller.disconnectAll();
     }
+  });
+
+  it("supports clearing homing, stall-homing sliders to collapsed limits, and zeroing hips", async () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const neutralMotors = extractMotors(
+      solveRobotBodyPose(config, createNeutralBodyPose(config), nominalFeet)
+    );
+    const nonZeroHipMotors: Record<LegId, LegMotorAngles> = {
+      FL: { ...neutralMotors.FL, hipDeg: 45 },
+      FR: { ...neutralMotors.FR, hipDeg: -45 },
+      RL: { ...neutralMotors.RL, hipDeg: 30 },
+      RR: { ...neutralMotors.RR, hipDeg: -30 },
+    };
+
+    const controller = new DualHubController(nonZeroHipMotors);
+    try {
+      await controller.connectSimulated(nonZeroHipMotors);
+
+      const initialSnap = controller.getSnapshot();
+      expect(initialSnap.allSlidersHomed).toBe(true);
+      for (const port of [
+        ...initialSnap.hubs.front.ports,
+        ...initialSnap.hubs.rear.ports,
+      ]) {
+        expect(port.deviceMatch).toBe("match");
+      }
+
+      // Clearing homing locks Pose Control moves until sliders are homed again
+      await controller.clearHoming();
+      expect(controller.getSnapshot().allSlidersHomed).toBe(false);
+      expect(controller.moveToTargets(neutralMotors).moves).toHaveLength(0);
+
+      // Zeroing hips drives medium motors to 0°
+      await controller.zeroHips();
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const afterZeroSnap = controller.getSnapshot();
+      for (const legId of LEG_IDS) {
+        expect(
+          Math.abs(afterZeroSnap.motorsByLeg[legId].hipDeg)
+        ).toBeLessThanOrEqual(1);
+      }
+
+      // Homing sliders drives all 8 large motors outward until stalled at mechanical stops
+      await controller.homeSliders();
+      const homedSnap = controller.getSnapshot();
+      expect(homedSnap.allSlidersHomed).toBe(true);
+      expect(homedSnap.isHoming).toBe(false);
+
+      for (const legId of LEG_IDS) {
+        const rearSpec = getActuatorCalibrationSpec(
+          config,
+          legId,
+          "rearSlider"
+        );
+        const frontSpec = getActuatorCalibrationSpec(
+          config,
+          legId,
+          "frontSlider"
+        );
+        expect(homedSnap.motorsByLeg[legId].rearSliderDeg).toBe(
+          rearSpec.collapseStopAngleDeg
+        );
+        expect(homedSnap.motorsByLeg[legId].frontSliderDeg).toBe(
+          frontSpec.collapseStopAngleDeg
+        );
+      }
+    } finally {
+      await controller.disconnectAll();
+    }
+  });
+});
+
+describe("calibration helpers", () => {
+  it("derives ±150° hip motor limits and outward slider collapse stops", () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const flHip = getActuatorCalibrationSpec(config, "FL", "hip");
+    expect(flHip.minAngleDeg).toBe(-150);
+    expect(flHip.maxAngleDeg).toBe(150);
+    expect(flHip.collapseStopAngleDeg).toBeNull();
+
+    const flRear = getActuatorCalibrationSpec(config, "FL", "rearSlider");
+    const flFront = getActuatorCalibrationSpec(config, "FL", "frontSlider");
+    expect(flRear.collapseDirection).toBe(-1);
+    expect(flRear.collapseStopAngleDeg).toBe(flRear.minAngleDeg);
+    expect(flFront.collapseDirection).toBe(1);
+    expect(flFront.collapseStopAngleDeg).toBe(flFront.maxAngleDeg);
+  });
+
+  it("detects expected, mismatched, and missing motor devices", () => {
+    expect(
+      checkMotorDeviceMatch(
+        "medium",
+        true,
+        true,
+        LEGO_DEVICE_TYPE_ID.SPIKE_M_MOTOR
+      )
+    ).toBe("match");
+    expect(
+      checkMotorDeviceMatch(
+        "medium",
+        true,
+        true,
+        LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR
+      )
+    ).toBe("mismatch");
+    expect(checkMotorDeviceMatch("large", true, false, undefined)).toBe(
+      "missing"
+    );
+    expect(checkMotorDeviceMatch("large", false, false, undefined)).toBe(
+      "unknown"
+    );
   });
 });

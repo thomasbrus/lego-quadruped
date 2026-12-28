@@ -1,4 +1,13 @@
 export {
+  checkMotorDeviceMatch,
+  getActuatorCalibrationSpec,
+  getSimulatedDeviceIdForRole,
+  toSimulatedMechanicalLimits,
+  type ActuatorCalibrationSpec,
+  type MotorDeviceMatch,
+  type SliderHomingStatus,
+} from "./calibration";
+export {
   DualHubController,
   type DualHubSnapshot,
   type HubTransportMode,

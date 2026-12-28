@@ -6,11 +6,14 @@ import {
   OctagonXIcon,
   PlugIcon,
   PlusIcon,
-  RotateCcwIcon,
   UnplugIcon,
 } from "lucide-react";
 import type { PortName } from "pybricks-direct";
 
+import {
+  CalibrationCards,
+  getHomingStatusLabel,
+} from "@/components/hubs/calibration-cards";
 import {
   getConnectionStatusLabel,
   getHubTitle,
@@ -49,23 +52,17 @@ interface MotorTestRowProps {
   hubConnected: boolean;
   port: PortTelemetryState;
   onJog: (port: PortName, deltaDeg: number) => void;
-  onZero: (port: PortName) => void;
 }
 
-function MotorTestRow({
-  hubConnected,
-  port,
-  onJog,
-  onZero,
-}: MotorTestRowProps) {
+function MotorTestRow({ hubConnected, port, onJog }: MotorTestRowProps) {
   const motorSize = getActuatorMotorSize(port.role);
   const showTarget =
     port.targetAngleDeg !== null &&
     Math.abs(port.targetAngleDeg - port.angleDeg) > 1;
-
-  // TODO: Compare port.deviceName against expected motorSize and show a
-  // mismatch badge when a different motor type or no motor is detected.
-  // TODO: Add per-motor direction invert toggle and mechanical limit calibration.
+  const unhomedBadgeStatus =
+    hubConnected && port.homingStatus && port.homingStatus !== "homed"
+      ? port.homingStatus
+      : null;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
@@ -86,6 +83,21 @@ function MotorTestRow({
         >
           {getMotorSizeLabel(motorSize)}
         </Text>
+        {port.deviceMatch === "mismatch" && (
+          <Badge variant="destructive">{m.hubs_port_mismatch()}</Badge>
+        )}
+        {port.deviceMatch === "missing" && (
+          <Badge variant="destructive">{m.hubs_port_missing()}</Badge>
+        )}
+        {unhomedBadgeStatus && (
+          <Badge
+            variant={
+              unhomedBadgeStatus === "error" ? "destructive" : "secondary"
+            }
+          >
+            {getHomingStatusLabel(unhomedBadgeStatus)}
+          </Badge>
+        )}
         {port.stalled && (
           <Badge variant="destructive">{m.hubs_port_stalled()}</Badge>
         )}
@@ -146,25 +158,6 @@ function MotorTestRow({
               {m.hubs_jog_positive({ degrees: JOG_STEP_DEG })}
             </TooltipContent>
           </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!hubConnected}
-                  onClick={() => onZero(port.port)}
-                />
-              }
-            >
-              <RotateCcwIcon className="size-3.5" />
-              {m.hubs_zero_button()}
-            </TooltipTrigger>
-            <TooltipContent side="bottom" align="end">
-              {m.hubs_zero_tooltip()}
-            </TooltipContent>
-          </Tooltip>
         </div>
       </div>
     </div>
@@ -176,7 +169,6 @@ interface HubSetupCardProps {
   onConnect: (hubId: HubId) => void;
   onDisconnect: (hubId: HubId) => void;
   onJogMotor: (hubId: HubId, port: PortName, deltaDeg: number) => void;
-  onZeroMotor: (hubId: HubId, port: PortName) => void;
 }
 
 function HubSetupCard({
@@ -184,7 +176,6 @@ function HubSetupCard({
   onConnect,
   onDisconnect,
   onJogMotor,
-  onZeroMotor,
 }: HubSetupCardProps) {
   const isConnected = hub.connectionState === "connected";
   const isBusy =
@@ -268,7 +259,6 @@ function HubSetupCard({
                   onJog={(portName, deltaDeg) =>
                     onJogMotor(hub.id, portName, deltaDeg)
                   }
-                  onZero={(portName) => onZeroMotor(hub.id, portName)}
                 />
               ))}
             </div>
@@ -303,6 +293,22 @@ function HubsPage() {
           </Button>
         </div>
 
+        <CalibrationCards
+          snapshot={snapshot}
+          onZeroHips={() => {
+            void controller.zeroHips();
+          }}
+          onReleaseHips={() => {
+            void controller.releaseHips();
+          }}
+          onHomeSliders={() => {
+            void controller.homeSliders();
+          }}
+          onClearHoming={() => {
+            void controller.clearHoming();
+          }}
+        />
+
         <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
           {HUB_IDS.map((hubId) => (
             <HubSetupCard
@@ -316,9 +322,6 @@ function HubsPage() {
               }}
               onJogMotor={(id, port, deltaDeg) => {
                 controller.jogMotor(id, port, deltaDeg);
-              }}
-              onZeroMotor={(id, port) => {
-                void controller.resetMotorAngle(id, port, 0);
               }}
             />
           ))}

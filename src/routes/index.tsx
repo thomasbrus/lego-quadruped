@@ -4,6 +4,7 @@ import {
   CheckIcon,
   ChevronRightIcon,
   CpuIcon,
+  HomeIcon,
   MenuIcon,
   OctagonXIcon,
   XIcon,
@@ -102,6 +103,54 @@ function HubsRequiredState() {
   );
 }
 
+function HomingRequiredState({
+  isHoming,
+  onHomeSliders,
+}: {
+  isHoming: boolean;
+  onHomeSliders: () => void;
+}) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+      <div className="flex size-10 items-center justify-center rounded-full bg-muted">
+        <HomeIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Text as="h3" variant="heading">
+          {m.controls_homing_required_title()}
+        </Text>
+        <Text variant="body" tone="muted">
+          {m.controls_homing_required_description()}
+        </Text>
+      </div>
+      <div className="flex w-full flex-col gap-2">
+        <Button
+          variant="default"
+          size="lg"
+          className="w-full"
+          disabled={isHoming}
+          onClick={onHomeSliders}
+        >
+          <HomeIcon className="size-4" aria-hidden="true" />
+          {isHoming
+            ? m.calibration_sliders_homing_button()
+            : m.controls_homing_required_action()}
+        </Button>
+        <Link
+          to="/hubs"
+          className={cn(
+            buttonVariants({ variant: "outline", size: "lg" }),
+            "w-full"
+          )}
+        >
+          {m.controls_homing_open_hubs()}
+          <ChevronRightIcon className="size-4" aria-hidden="true" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
 function RobotPage() {
   const config = DEFAULT_ROBOT_CONFIG;
   const nominalFeet = computeNominalWorldFeet(config);
@@ -175,11 +224,22 @@ function RobotPage() {
     : undefined;
 
   const executePose = (nextPose: BodyPose) => {
-    if (!hubSnapshot.connected) return;
+    if (!hubSnapshot.connected || !hubSnapshot.allSlidersHomed) return;
     setStagedPose(nextPose);
     setCommandedPose(nextPose);
     const nextSolution = solveRobotBodyPose(config, nextPose, nominalFeet);
     controller.moveToTargets(extractMotorsByLeg(nextSolution));
+  };
+
+  const handleHomeSliders = async () => {
+    await controller.homeSliders();
+    const homedSolution = solveRobotFromMotorAngles(
+      config,
+      controller.getSnapshot().motorsByLeg,
+      nominalFeet
+    );
+    setCommandedPose(homedSolution.bodyPose);
+    setStagedPose(homedSolution.bodyPose);
   };
 
   const handleSelectPreset = (preset: BodyPosePreset) => {
@@ -283,6 +343,14 @@ function RobotPage() {
                 <Badge variant="secondary">
                   {m.hubs_status_disconnected()}
                 </Badge>
+              ) : hubSnapshot.isHoming ? (
+                <Badge variant="secondary">
+                  {m.calibration_status_homing()}
+                </Badge>
+              ) : !hubSnapshot.allSlidersHomed ? (
+                <Badge variant="secondary">
+                  {m.calibration_status_unhomed()}
+                </Badge>
               ) : hasStagedChanges && !stagedSolution.feasible ? (
                 <Badge variant="destructive">{m.pose_status_limited()}</Badge>
               ) : hubSnapshot.isMoving ? (
@@ -355,18 +423,27 @@ function RobotPage() {
                   value="pose"
                   className="flex min-h-0 flex-1 flex-col data-hidden:hidden"
                 >
-                  <BodyPosePanel
-                    config={config}
-                    pose={stagedPose}
-                    hasStagedChanges={hasStagedChanges}
-                    isStagedFeasible={stagedSolution.feasible}
-                    connected={hubSnapshot.connected}
-                    onStagePose={setStagedPose}
-                    onSelectPreset={handleSelectPreset}
-                    onApplyPose={handleApplyPose}
-                    onCancelStagedPose={handleCancelStagedPose}
-                    onResetPose={handleResetPose}
-                  />
+                  {hubSnapshot.allSlidersHomed ? (
+                    <BodyPosePanel
+                      config={config}
+                      pose={stagedPose}
+                      hasStagedChanges={hasStagedChanges}
+                      isStagedFeasible={stagedSolution.feasible}
+                      connected={hubSnapshot.connected}
+                      onStagePose={setStagedPose}
+                      onSelectPreset={handleSelectPreset}
+                      onApplyPose={handleApplyPose}
+                      onCancelStagedPose={handleCancelStagedPose}
+                      onResetPose={handleResetPose}
+                    />
+                  ) : (
+                    <HomingRequiredState
+                      isHoming={hubSnapshot.isHoming}
+                      onHomeSliders={() => {
+                        void handleHomeSliders();
+                      }}
+                    />
+                  )}
                 </TabsContent>
 
                 <TabsContent
