@@ -13,16 +13,16 @@ const WHEEL_43X28_WIDTH_STUDS = 3.5;
 const TIRE_43X28_OUTER_RADIUS_STUDS = 2.7;
 /** Outer bead-flange radius of the 6580 wheel rim in studs (30.4 mm / 8 mm / 2). */
 const WHEEL_43X28_RIM_RADIUS_STUDS = 1.9;
-/** Outer radius of the recessed rim barrel where the tire seats. */
-const WHEEL_43X28_BARREL_OUTER_RADIUS_STUDS = 1.65;
+/** Outer radius of the narrow central barrel between the wheel flanges. */
+const WHEEL_43X28_BARREL_OUTER_RADIUS_STUDS = 1.22;
 /** Inner radius of the hollow rim barrel. */
-const WHEEL_43X28_BARREL_INNER_RADIUS_STUDS = 1.45;
-/** Axial thickness of each outer bead flange on the wheel rim. */
-const WHEEL_43X28_FLANGE_THICKNESS_STUDS = 0.2;
+const WHEEL_43X28_BARREL_INNER_RADIUS_STUDS = 1.06;
 /** Radial clearance between the tire inner seat and wheel rim to avoid z-fighting. */
 const TIRE_RIM_CLEARANCE_STUDS = 0.02;
 
 const RADIAL_SEGMENTS = 48;
+const TIRE_TREAD_COLUMNS = 20;
+const TIRE_TREAD_LUG_WIDTH_STUDS = 0.54;
 
 function addSchematicMesh(
   group: THREE.Group,
@@ -76,27 +76,32 @@ export function createWheel43x28Group(): THREE.Group {
   });
 
   const halfW = WHEEL_43X28_WIDTH_STUDS / 2;
-  const flangeInnerZ = halfW - WHEEL_43X28_FLANGE_THICKNESS_STUDS;
   const rInner = WHEEL_43X28_BARREL_INNER_RADIUS_STUDS;
   const rBarrel = WHEEL_43X28_BARREL_OUTER_RADIUS_STUDS;
   const rRim = WHEEL_43X28_RIM_RADIUS_STUDS;
 
   const rimGeom = createRevolvedYGeometry([
     [rInner, -halfW],
-    [rRim, -halfW],
-    [rRim, -flangeInnerZ],
-    [rBarrel, -flangeInnerZ],
-    [rBarrel, flangeInnerZ],
-    [rRim, flangeInnerZ],
-    [rRim, halfW],
+    [1.82, -halfW],
+    [1.82, -1.52],
+    [1.62, -1.52],
+    [1.62, -1.18],
+    [rRim, -1.18],
+    [rRim, -1.0],
+    [rBarrel, -1.0],
+    [rBarrel, 1.2],
+    [rRim, 1.2],
+    [rRim, 1.4],
+    [1.48, 1.4],
+    [1.48, halfW],
     [rInner, halfW],
     [rInner, -halfW],
   ]);
   addSchematicMesh(group, rimGeom, mat, edgeMat);
 
   const spokeHoleCount = 6;
-  const spokeOrbitRadius = 0.95;
-  const spokeHoleRadius = 0.22;
+  const spokeOrbitRadius = 0.78;
+  const spokeHoleRadius = 0.16;
   const webHoles: THREE.Path[] = [createAxleHolePath()];
   for (let i = 0; i < spokeHoleCount; i++) {
     const angle = (i * Math.PI * 2) / spokeHoleCount;
@@ -119,7 +124,7 @@ export function createWheel43x28Group(): THREE.Group {
   addSchematicMesh(group, webGeom, mat, edgeMat);
 
   const hubGeom = createExtrudedDiscGeometry({
-    radius: 0.55,
+    radius: 0.48,
     depth: 3.0,
     holes: [createAxleHolePath()],
     curveSegments: 24,
@@ -130,12 +135,43 @@ export function createWheel43x28Group(): THREE.Group {
   return group;
 }
 
+function createTireTreadColumnGeometry(): THREE.ExtrudeGeometry {
+  const rOuter = TIRE_43X28_OUTER_RADIUS_STUDS;
+  const shapes: THREE.Shape[] = [];
+
+  for (const sign of [-1, 1] as const) {
+    const innerLug = new THREE.Shape();
+    innerLug.moveTo(2.38, sign * 0.1);
+    innerLug.lineTo(rOuter, sign * 0.1);
+    innerLug.lineTo(rOuter - 0.03, sign * 0.72);
+    innerLug.lineTo(2.38, sign * 0.72);
+    innerLug.closePath();
+    shapes.push(innerLug);
+
+    const shoulderLug = new THREE.Shape();
+    shoulderLug.moveTo(2.22, sign * 0.88);
+    shoulderLug.lineTo(rOuter - 0.08, sign * 0.88);
+    shoulderLug.lineTo(rOuter - 0.28, sign * 1.48);
+    shoulderLug.lineTo(2.22, sign * 1.48);
+    shoulderLug.closePath();
+    shapes.push(shoulderLug);
+  }
+
+  const geom = new THREE.ExtrudeGeometry(shapes, {
+    depth: TIRE_TREAD_LUG_WIDTH_STUDS,
+    bevelEnabled: false,
+    curveSegments: 1,
+  });
+  geom.translate(0, 0, -TIRE_TREAD_LUG_WIDTH_STUDS / 2);
+  return geom;
+}
+
 /**
  * Part 6579 — Tire 43.2 x 28 S Balloon Small (Black).
  * 5.4 studs outer diameter (43.2 mm) by 3.5 studs wide (28 mm), centered at the
  * origin lying flat in the XZ plane with the rotation axis aligned to Y. Models
- * a schematic balloon profile with rounded shoulders, a subtle center groove,
- * and an inner seat sized to nest cleanly over part 6580.
+ * a schematic balloon profile with chunky 4-row tread lugs and an inner seat
+ * sized to nest cleanly over part 6580.
  */
 export function createTire43x28Group(): THREE.Group {
   const group = new THREE.Group();
@@ -154,34 +190,30 @@ export function createTire43x28Group(): THREE.Group {
   });
 
   const halfW = WHEEL_43X28_WIDTH_STUDS / 2;
-  const flangeInnerZ = halfW - WHEEL_43X28_FLANGE_THICKNESS_STUDS;
   const rRimSeat = WHEEL_43X28_RIM_RADIUS_STUDS + TIRE_RIM_CLEARANCE_STUDS;
-  const rBarrelSeat =
-    WHEEL_43X28_BARREL_OUTER_RADIUS_STUDS + TIRE_RIM_CLEARANCE_STUDS;
-  const rOuter = TIRE_43X28_OUTER_RADIUS_STUDS;
 
   const tireGeom = createRevolvedYGeometry([
-    // Outer balloon profile (bottom sidewall -> tread -> top sidewall)
     [rRimSeat, -halfW],
-    [2.32, -halfW],
-    [2.58, -1.55],
-    [rOuter, -1.25],
-    [rOuter, -0.16],
-    [rOuter - 0.06, -0.07],
-    [rOuter - 0.06, 0.07],
-    [rOuter, 0.16],
-    [rOuter, 1.25],
-    [2.58, 1.55],
-    [2.32, halfW],
+    [2.18, -halfW],
+    [2.38, -1.52],
+    [2.48, -1.05],
+    [2.54, 0],
+    [2.48, 1.05],
+    [2.38, 1.52],
+    [2.18, halfW],
     [rRimSeat, halfW],
-    // Inner rim seat (clears the 6580 bead flanges and barrel)
-    [rRimSeat, flangeInnerZ],
-    [rBarrelSeat, flangeInnerZ],
-    [rBarrelSeat, -flangeInnerZ],
-    [rRimSeat, -flangeInnerZ],
     [rRimSeat, -halfW],
   ]);
   addSchematicMesh(group, tireGeom, mat, edgeMat, 20);
+
+  const treadGeom = createTireTreadColumnGeometry();
+  const treadEdges = new THREE.EdgesGeometry(treadGeom, 25);
+  for (let i = 0; i < TIRE_TREAD_COLUMNS; i++) {
+    const lugMesh = new THREE.Mesh(treadGeom, mat);
+    lugMesh.rotation.y = (i * Math.PI * 2) / TIRE_TREAD_COLUMNS;
+    lugMesh.add(new THREE.LineSegments(treadEdges, edgeMat));
+    group.add(lugMesh);
+  }
 
   return group;
 }

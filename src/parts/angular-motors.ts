@@ -7,6 +7,8 @@ import {
   createPinHolePath,
 } from "./primitives";
 
+export const MOTOR_CABLE_EXIT_NAME = "cable-exit";
+
 export interface AngularMotorOptions {
   name: string;
   /** Box length along X in studs. */
@@ -86,6 +88,11 @@ export function createAngularMotorGroup({
     )
   );
   group.add(cylinderMesh);
+
+  const cableExit = new THREE.Object3D();
+  cableExit.name = MOTOR_CABLE_EXIT_NAME;
+  cableExit.position.set(-length / 2, 0, 0);
+  group.add(cableExit);
 
   return group;
 }

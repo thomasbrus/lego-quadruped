@@ -67,7 +67,7 @@ export function createPinHolePath(cx = 0, cy = 0): THREE.Path {
 }
 
 /**
- * Shared 2D simple spur gear outer profile with crisp rectangular teeth.
+ * Shared 2D simple spur gear outer profile with tapered LEGO-style teeth.
  */
 export function createSimpleGearShape(
   teeth: number,
@@ -75,31 +75,46 @@ export function createSimpleGearShape(
 ): THREE.Shape {
   const m = LEGO_GEAR_MODULE_STUDS;
   const pitchRadius = (teeth * m) / 2;
-  const outerRadius = pitchRadius + m * 0.85;
-  const rootRadius = pitchRadius - m * 0.85;
+  const outerRadius = pitchRadius + m * 1.0;
+  const rootRadius = pitchRadius - m * 1.2;
 
   const step = (Math.PI * 2) / teeth;
+  const rootHalfAngle = step * 0.27;
+  const tipHalfAngle = step * 0.07;
   const shape = new THREE.Shape();
 
   for (let i = 0; i < teeth; i++) {
-    const a0 = i * step;
-    const a1 = a0 + step * 0.25;
-    const a2 = a0 + step * 0.5;
-    const a3 = a0 + step * 0.75;
+    const valleyCenter = i * step;
+    const toothCenter = (i + 0.5) * step;
+    const rootLeft = toothCenter - rootHalfAngle;
+    const tipLeft = toothCenter - tipHalfAngle;
+    const tipRight = toothCenter + tipHalfAngle;
+    const rootRight = toothCenter + rootHalfAngle;
 
-    const x0 = Math.cos(a0) * rootRadius;
-    const y0 = Math.sin(a0) * rootRadius;
+    const x0 = Math.cos(valleyCenter) * rootRadius;
+    const y0 = Math.sin(valleyCenter) * rootRadius;
     if (i === 0) {
       shape.moveTo(x0, y0);
     } else {
       shape.lineTo(x0, y0);
     }
 
-    shape.lineTo(Math.cos(a1) * rootRadius, Math.sin(a1) * rootRadius);
-    shape.lineTo(Math.cos(a1) * outerRadius, Math.sin(a1) * outerRadius);
-    shape.lineTo(Math.cos(a2) * outerRadius, Math.sin(a2) * outerRadius);
-    shape.lineTo(Math.cos(a2) * rootRadius, Math.sin(a2) * rootRadius);
-    shape.lineTo(Math.cos(a3) * rootRadius, Math.sin(a3) * rootRadius);
+    shape.lineTo(
+      Math.cos(rootLeft) * rootRadius,
+      Math.sin(rootLeft) * rootRadius
+    );
+    shape.lineTo(
+      Math.cos(tipLeft) * outerRadius,
+      Math.sin(tipLeft) * outerRadius
+    );
+    shape.lineTo(
+      Math.cos(tipRight) * outerRadius,
+      Math.sin(tipRight) * outerRadius
+    );
+    shape.lineTo(
+      Math.cos(rootRight) * rootRadius,
+      Math.sin(rootRight) * rootRadius
+    );
   }
   shape.closePath();
 

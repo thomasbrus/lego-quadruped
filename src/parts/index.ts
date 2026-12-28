@@ -1,4 +1,5 @@
 export {
+  MOTOR_CABLE_EXIT_NAME,
   createAngularMotorGroup,
   createLargeAngularMotorGroup,
   createMediumAngularMotorGroup,
@@ -34,9 +35,12 @@ export {
   type SpurGearOptions,
 } from "./gears";
 export {
+  HUB_PORT_LETTERS,
   createRobotInventorHubGroup,
   createSpikePrimeHubGroup,
   createTechnicHubGroup,
+  getHubPortObjectName,
+  type HubPortLetter,
   type TechnicHubOptions,
 } from "./hubs";
 export {

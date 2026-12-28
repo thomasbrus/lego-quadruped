@@ -9,18 +9,19 @@ import {
 } from "./primitives";
 
 function createPlusBodyGeometry(): THREE.ExtrudeGeometry {
+  const r = 0.5;
   const shape = new THREE.Shape();
   shape.moveTo(-0.5, -1.5);
   shape.lineTo(0.5, -1.5);
   shape.lineTo(0.5, -0.5);
-  shape.lineTo(1.5, -0.5);
-  shape.lineTo(1.5, 0.5);
+  shape.lineTo(1, -0.5);
+  shape.absarc(1, 0, r, -Math.PI / 2, Math.PI / 2, false);
   shape.lineTo(0.5, 0.5);
   shape.lineTo(0.5, 1.5);
   shape.lineTo(-0.5, 1.5);
   shape.lineTo(-0.5, 0.5);
-  shape.lineTo(-1.5, 0.5);
-  shape.lineTo(-1.5, -0.5);
+  shape.lineTo(-1, 0.5);
+  shape.absarc(-1, 0, r, Math.PI / 2, (Math.PI * 3) / 2, false);
   shape.lineTo(-0.5, -0.5);
   shape.closePath();
 
@@ -42,11 +43,12 @@ function createPlusBodyGeometry(): THREE.ExtrudeGeometry {
   return geom;
 }
 
-function createUnitSquareHoleGeometry(): THREE.ExtrudeGeometry {
+function createRoundedCornerHoleGeometry(): THREE.ExtrudeGeometry {
+  const r = 0.5;
   const shape = new THREE.Shape();
   shape.moveTo(-0.5, -0.5);
-  shape.lineTo(0.5, -0.5);
-  shape.lineTo(0.5, 0.5);
+  shape.lineTo(0, -0.5);
+  shape.absarc(0, 0, r, -Math.PI / 2, Math.PI / 2, false);
   shape.lineTo(-0.5, 0.5);
   shape.closePath();
   shape.holes.push(createPinHolePath(0, 0));
@@ -64,7 +66,7 @@ function createUnitSquareHoleGeometry(): THREE.ExtrudeGeometry {
  * Part 39793 — Technic, Pin Connector Block, Liftarm 1 x 3 x 3 (Dark Bluish Gray).
  * Compact 3 (X) x 1 (Y) x 3 (Z) stud block ("biscuit") with 5 vertical pin holes
  * in a plus (+) pattern and 4 horizontal pin holes along Z (2 on each ±Z face,
- * none on the ±X faces).
+ * none on the ±X faces), with rounded outer ±X edges matching the real part.
  */
 export function createConnectorBlock3x3Group(): THREE.Group {
   const group = new THREE.Group();
@@ -82,9 +84,10 @@ export function createConnectorBlock3x3Group(): THREE.Group {
     opacity: 0.5,
   });
 
-  const addCell = (geom: THREE.BufferGeometry, x = 0, z = 0) => {
+  const addCell = (geom: THREE.BufferGeometry, x = 0, z = 0, rotationY = 0) => {
     const mesh = new THREE.Mesh(geom, meshMat);
     mesh.position.set(x, 0, z);
+    mesh.rotation.y = rotationY;
     mesh.add(
       new THREE.LineSegments(new THREE.EdgesGeometry(geom, 25), edgeMat)
     );
@@ -95,11 +98,11 @@ export function createConnectorBlock3x3Group(): THREE.Group {
   addCell(createPlusBodyGeometry(), 0, 0);
 
   // Four corner cells with horizontal pin holes along Z (2 on +Z, 2 on -Z)
-  const cornerHoleGeom = createUnitSquareHoleGeometry();
-  addCell(cornerHoleGeom, -1, -1);
-  addCell(cornerHoleGeom, 1, -1);
-  addCell(cornerHoleGeom, -1, 1);
-  addCell(cornerHoleGeom, 1, 1);
+  const cornerHoleGeom = createRoundedCornerHoleGeometry();
+  addCell(cornerHoleGeom, -1, -1, Math.PI);
+  addCell(cornerHoleGeom, 1, -1, 0);
+  addCell(cornerHoleGeom, -1, 1, Math.PI);
+  addCell(cornerHoleGeom, 1, 1, 0);
 
   return group;
 }
