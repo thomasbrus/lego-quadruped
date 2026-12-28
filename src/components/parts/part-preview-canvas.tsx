@@ -1,21 +1,11 @@
 import { cn } from "cn";
-import { MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type * as THREE from "three";
 
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { CameraProjectionControl } from "@/components/viewport/camera-projection-control";
-import {
-  CameraViewPopover,
-  type DirectionalCameraView,
-} from "@/components/viewport/camera-view-popover";
+import { CameraToolbar } from "@/components/viewport/camera-toolbar";
+import type { DirectionalCameraView } from "@/components/viewport/camera-view-popover";
+import { CameraZoomControls } from "@/components/viewport/camera-zoom-controls";
 import {
   clearHmrCameraState,
   readHmrCameraState,
@@ -30,38 +20,6 @@ import {
   type PreviewGridMode,
   type PreviewProjectionMode,
 } from "./part-preview-scene";
-
-interface CanvasActionButtonProps {
-  label: string;
-  onClick: () => void;
-  children: ReactNode;
-}
-
-function CanvasActionButton({
-  label,
-  onClick,
-  children,
-}: CanvasActionButtonProps) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label={label}
-            onClick={onClick}
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent side="bottom" align="end">
-        {label}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
 
 interface PartPreviewCanvasProps {
   cameraStorageKey?: string;
@@ -180,38 +138,20 @@ export function PartPreviewCanvas({
       )}
 
       {showViewControls && (
-        <div className="absolute top-2.5 left-2.5 flex items-center gap-1 rounded-lg border border-border bg-card/90 p-1">
-          <CameraViewPopover onSelectView={handleSelectView} />
-          <Separator
-            orientation="vertical"
-            className="mx-0.5 h-4 data-vertical:self-center"
-          />
-          <CameraProjectionControl
-            value={projectionMode}
-            onChange={handleChangeProjection}
-          />
-        </div>
+        <CameraToolbar
+          projectionMode={projectionMode}
+          onSelectView={handleSelectView}
+          onChangeProjection={handleChangeProjection}
+          className="absolute top-2.5 left-2.5"
+        />
       )}
 
       <div className="absolute top-2.5 right-2.5 flex items-center gap-1">
-        <CanvasActionButton
-          label={m.viewport_camera_zoom_out()}
-          onClick={() => sceneRef.current?.zoomOut()}
-        >
-          <MinusIcon className="size-3.5" />
-        </CanvasActionButton>
-        <CanvasActionButton
-          label={m.viewport_camera_zoom_in()}
-          onClick={() => sceneRef.current?.zoomIn()}
-        >
-          <PlusIcon className="size-3.5" />
-        </CanvasActionButton>
-        <CanvasActionButton
-          label={m.viewport_camera_reset()}
-          onClick={handleResetCamera}
-        >
-          <RotateCcwIcon className="size-3.5" />
-        </CanvasActionButton>
+        <CameraZoomControls
+          onZoomOut={() => sceneRef.current?.zoomOut()}
+          onZoomIn={() => sceneRef.current?.zoomIn()}
+          onReset={handleResetCamera}
+        />
       </div>
     </div>
   );

@@ -1,11 +1,4 @@
-import {
-  Axis3dIcon,
-  CpuIcon,
-  MinusIcon,
-  PlusIcon,
-  RotateCcwIcon,
-  XIcon,
-} from "lucide-react";
+import { CpuIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import {
@@ -13,15 +6,9 @@ import {
   getLegLabel,
   getRoleLabel,
 } from "@/components/hubs/hub-labels";
-
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
+import { PortBadge } from "@/components/hubs/hub-telemetry";
+import { IconButton } from "@/components/ui/icon-button";
 import { Text } from "@/components/ui/text";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import type { HardwareHighlight } from "@/hubs";
 import {
   clearHmrCameraState,
@@ -32,11 +19,10 @@ import {
 import { m } from "@/paraglide/messages";
 import type { RobotConfig, RobotPoseSolution } from "@/robot";
 
-import { CameraProjectionControl } from "./camera-projection-control";
-import {
-  CameraViewPopover,
-  type DirectionalCameraView,
-} from "./camera-view-popover";
+import { AxesToggleButton } from "./axes-toggle-button";
+import { CameraToolbar } from "./camera-toolbar";
+import type { DirectionalCameraView } from "./camera-view-popover";
+import { CameraZoomControls } from "./camera-zoom-controls";
 import {
   RobotScene,
   parseRobotCameraState,
@@ -44,38 +30,6 @@ import {
 } from "./robot-scene";
 
 const ROBOT_CAMERA_STORAGE_KEY = "robot-viewport";
-
-interface ViewportActionButtonProps {
-  label: string;
-  onClick: () => void;
-  children: ReactNode;
-}
-
-function ViewportActionButton({
-  label,
-  onClick,
-  children,
-}: ViewportActionButtonProps) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="secondary"
-            size="icon-sm"
-            aria-label={label}
-            onClick={onClick}
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent side="bottom" align="end">
-        {label}
-      </TooltipContent>
-    </Tooltip>
-  );
-}
 
 function ViewportHighlightPill({
   highlight,
@@ -99,13 +53,7 @@ function ViewportHighlightPill({
           </>
         ) : (
           <>
-            <Text
-              variant="mono"
-              weight="semibold"
-              className="inline-flex size-5 shrink-0 items-center justify-center rounded bg-muted"
-            >
-              {highlight.port}
-            </Text>
+            <PortBadge port={highlight.port} size="sm" />
             <Text variant="label" className="truncate">
               {m.viewport_highlight_port({
                 hub: getHubTitle(highlight.hubId),
@@ -116,23 +64,14 @@ function ViewportHighlightPill({
           </>
         )}
         {onClear && (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={m.viewport_highlight_clear()}
-                  onClick={onClear}
-                />
-              }
-            >
-              <XIcon className="size-3.5" />
-            </TooltipTrigger>
-            <TooltipContent side="top" align="center">
-              {m.viewport_highlight_clear()}
-            </TooltipContent>
-          </Tooltip>
+          <IconButton
+            side="top"
+            align="center"
+            label={m.viewport_highlight_clear()}
+            onClick={onClear}
+          >
+            <XIcon className="size-3.5" />
+          </IconButton>
         )}
       </div>
     </div>
@@ -262,50 +201,25 @@ export function RobotViewport({
       )}
 
       <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap items-start justify-between gap-2">
-        <div className="pointer-events-auto flex items-center gap-1 rounded-lg border border-border bg-card/90 p-1">
-          <CameraViewPopover onSelectView={handleSelectView} />
-          <Separator
-            orientation="vertical"
-            className="mx-0.5 h-4 data-vertical:self-center"
+        <CameraToolbar
+          projectionMode={projectionMode}
+          onSelectView={handleSelectView}
+          onChangeProjection={handleChangeProjection}
+          className="pointer-events-auto"
+        >
+          <AxesToggleButton
+            showAxes={showAxes}
+            onToggle={onToggleAxes}
+            inactiveVariant="ghost"
           />
-          <CameraProjectionControl
-            value={projectionMode}
-            onChange={handleChangeProjection}
-          />
-          <Separator
-            orientation="vertical"
-            className="mx-0.5 h-4 data-vertical:self-center"
-          />
-          <Button
-            variant={showAxes ? "secondary" : "ghost"}
-            size="sm"
-            aria-pressed={showAxes}
-            onClick={onToggleAxes}
-          >
-            <Axis3dIcon className="size-3.5" />
-            {m.parts_toggle_axes()}
-          </Button>
-        </div>
+        </CameraToolbar>
 
         <div className="pointer-events-auto ml-auto flex items-center gap-1">
-          <ViewportActionButton
-            label={m.viewport_camera_zoom_out()}
-            onClick={() => sceneRef.current?.zoomOut()}
-          >
-            <MinusIcon className="size-3.5" />
-          </ViewportActionButton>
-          <ViewportActionButton
-            label={m.viewport_camera_zoom_in()}
-            onClick={() => sceneRef.current?.zoomIn()}
-          >
-            <PlusIcon className="size-3.5" />
-          </ViewportActionButton>
-          <ViewportActionButton
-            label={m.viewport_camera_reset()}
-            onClick={handleResetCamera}
-          >
-            <RotateCcwIcon className="size-3.5" />
-          </ViewportActionButton>
+          <CameraZoomControls
+            onZoomOut={() => sceneRef.current?.zoomOut()}
+            onZoomIn={() => sceneRef.current?.zoomIn()}
+            onReset={handleResetCamera}
+          />
           {endControls}
         </div>
       </div>

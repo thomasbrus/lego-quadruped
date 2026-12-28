@@ -1,14 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ExternalLinkIcon } from "lucide-react";
 
 import {
   CatalogDetailView,
   CatalogNotFoundView,
 } from "@/components/catalog/catalog-detail-view";
 import type { CatalogSpecRow } from "@/components/catalog/catalog-specs";
+import { BricklinkLink } from "@/components/parts/bricklink-link";
 import { getPartCategoryLabel } from "@/components/parts/part-category-label";
 import { PartSubmodelsTable } from "@/components/parts/part-submodels-table";
-import { buttonVariants } from "@/components/ui/button";
 import {
   validateViewportDisplaySearch,
   type ViewportDisplaySearch,
@@ -72,16 +71,11 @@ function PartDetailPage() {
       onToggleAxes={() => updateSearch({ axes: showAxes ? false : undefined })}
       specs={specs}
       headerActions={
-        <a
+        <BricklinkLink
           href={part.bricklinkUrl}
-          target="_blank"
-          rel="noreferrer"
-          title={m.parts_bricklink_link()}
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          #{part.partNumber}
-          <ExternalLinkIcon className="size-3.5" />
-        </a>
+          partNumber={part.partNumber}
+          variant="outline"
+        />
       }
     >
       <PartSubmodelsTable part={part} />

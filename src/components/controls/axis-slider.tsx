@@ -1,13 +1,8 @@
 import { RotateCcwIcon } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Slider } from "@/components/ui/slider";
 import { Text } from "@/components/ui/text";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { m } from "@/paraglide/messages";
 
 interface AxisSliderProps {
@@ -48,24 +43,16 @@ export function AxisSlider({
             {unit ? ` ${unit}` : ""}
           </Text>
           {showReset && (
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    variant="ghost"
-                    size="icon-xs"
-                    disabled={disabled}
-                    aria-label={m.common_reset()}
-                    onClick={() => onChange(defaultValue)}
-                  />
-                }
-              >
-                <RotateCcwIcon className="size-3" />
-              </TooltipTrigger>
-              <TooltipContent side="left" align="center">
-                {m.common_reset()}
-              </TooltipContent>
-            </Tooltip>
+            <IconButton
+              size="icon-xs"
+              side="left"
+              align="center"
+              disabled={disabled}
+              label={m.common_reset()}
+              onClick={() => onChange(defaultValue)}
+            >
+              <RotateCcwIcon className="size-3" />
+            </IconButton>
           )}
         </div>
       </div>

@@ -17,21 +17,21 @@ import {
 import {
   getConnectionStatusLabel,
   getHubTitle,
-  getLegLabel,
-  getMotorSizeLabel,
   getRoleLabel,
   groupPortsByLeg,
 } from "@/components/hubs/hub-labels";
-import { AppHeader } from "@/components/layout/app-header";
+import {
+  LegPortGroup,
+  MotorAngleReadout,
+  MotorSizeChip,
+  PortBadge,
+} from "@/components/hubs/hub-telemetry";
+import { PageShell } from "@/components/layout/page-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import {
   HUB_IDS,
   getActuatorMotorSize,
@@ -56,9 +56,6 @@ interface MotorTestRowProps {
 
 function MotorTestRow({ hubConnected, port, onJog }: MotorTestRowProps) {
   const motorSize = getActuatorMotorSize(port.role);
-  const showTarget =
-    port.targetAngleDeg !== null &&
-    Math.abs(port.targetAngleDeg - port.angleDeg) > 1;
   const unhomedBadgeStatus =
     hubConnected && port.homingStatus && port.homingStatus !== "homed"
       ? port.homingStatus
@@ -67,22 +64,11 @@ function MotorTestRow({ hubConnected, port, onJog }: MotorTestRowProps) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
       <div className="flex min-w-0 items-center gap-2">
-        <Text
-          variant="mono"
-          weight="semibold"
-          className="inline-flex size-6 shrink-0 items-center justify-center rounded bg-muted"
-        >
-          {port.port}
-        </Text>
+        <PortBadge port={port.port} />
         <Text variant="body" weight="medium" className="truncate">
           {getRoleLabel(port.role)}
         </Text>
-        <Text
-          variant="caption"
-          className="shrink-0 rounded bg-muted/70 px-1.5 py-0.5"
-        >
-          {getMotorSizeLabel(motorSize)}
-        </Text>
+        <MotorSizeChip motorSize={motorSize} />
         {port.deviceMatch === "mismatch" && (
           <Badge variant="destructive">{m.hubs_port_mismatch()}</Badge>
         )}
@@ -105,59 +91,27 @@ function MotorTestRow({ hubConnected, port, onJog }: MotorTestRowProps) {
 
       <div className="flex shrink-0 items-center gap-2">
         <div className="flex min-w-20 items-center justify-end gap-1.5">
-          {!port.stalled && Math.abs(port.speedDegPerSec) >= 1 && (
-            <Text variant="mono" tone="primary">
-              {Math.round(port.speedDegPerSec)}
-              {m.common_deg_per_sec()}
-            </Text>
-          )}
-          <Text variant="mono">
-            {hubConnected
-              ? `${Math.round(port.angleDeg)}${m.common_deg()}${
-                  showTarget ? ` → ${port.targetAngleDeg}${m.common_deg()}` : ""
-                }`
-              : m.hubs_not_available()}
-          </Text>
+          <MotorAngleReadout port={port} connected={hubConnected} />
         </div>
 
         <div className="flex items-center gap-1">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  disabled={!hubConnected}
-                  aria-label={m.hubs_jog_negative({ degrees: JOG_STEP_DEG })}
-                  onClick={() => onJog(port.port, -JOG_STEP_DEG)}
-                />
-              }
-            >
-              <MinusIcon className="size-3.5" />
-            </TooltipTrigger>
-            <TooltipContent side="bottom" align="center">
-              {m.hubs_jog_negative({ degrees: JOG_STEP_DEG })}
-            </TooltipContent>
-          </Tooltip>
+          <IconButton
+            variant="outline"
+            disabled={!hubConnected}
+            label={m.hubs_jog_negative({ degrees: JOG_STEP_DEG })}
+            onClick={() => onJog(port.port, -JOG_STEP_DEG)}
+          >
+            <MinusIcon className="size-3.5" />
+          </IconButton>
 
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  variant="outline"
-                  size="icon-sm"
-                  disabled={!hubConnected}
-                  aria-label={m.hubs_jog_positive({ degrees: JOG_STEP_DEG })}
-                  onClick={() => onJog(port.port, JOG_STEP_DEG)}
-                />
-              }
-            >
-              <PlusIcon className="size-3.5" />
-            </TooltipTrigger>
-            <TooltipContent side="bottom" align="center">
-              {m.hubs_jog_positive({ degrees: JOG_STEP_DEG })}
-            </TooltipContent>
-          </Tooltip>
+          <IconButton
+            variant="outline"
+            disabled={!hubConnected}
+            label={m.hubs_jog_positive({ degrees: JOG_STEP_DEG })}
+            onClick={() => onJog(port.port, JOG_STEP_DEG)}
+          >
+            <PlusIcon className="size-3.5" />
+          </IconButton>
         </div>
       </div>
     </div>
@@ -246,23 +200,18 @@ function HubSetupCard({
 
       <div className="flex flex-col gap-4">
         {legGroups.map((group) => (
-          <div key={group.legId} className="flex flex-col gap-1.5">
-            <Text variant="label" tone="muted">
-              {getLegLabel(group.legId)}
-            </Text>
-            <div className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-md border border-border/70 bg-background/60">
-              {group.ports.map((port) => (
-                <MotorTestRow
-                  key={port.port}
-                  hubConnected={isConnected}
-                  port={port}
-                  onJog={(portName, deltaDeg) =>
-                    onJogMotor(hub.id, portName, deltaDeg)
-                  }
-                />
-              ))}
-            </div>
-          </div>
+          <LegPortGroup key={group.legId} legId={group.legId}>
+            {group.ports.map((port) => (
+              <MotorTestRow
+                key={port.port}
+                hubConnected={isConnected}
+                port={port}
+                onJog={(portName, deltaDeg) =>
+                  onJogMotor(hub.id, portName, deltaDeg)
+                }
+              />
+            ))}
+          </LegPortGroup>
         ))}
       </div>
     </section>
@@ -273,60 +222,56 @@ function HubsPage() {
   const { controller, snapshot } = useDualHub();
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <AppHeader />
+    <PageShell className="gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Text as="h2" variant="title">
+          {m.hubs_page_title()}
+        </Text>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <Text as="h2" variant="title">
-            {m.hubs_page_title()}
-          </Text>
+        <Button
+          variant="destructive"
+          size="sm"
+          disabled={snapshot.connectedHubCount === 0}
+          onClick={() => controller.emergencyStop()}
+        >
+          <OctagonXIcon className="size-4" />
+          {m.controls_emergency_stop()}
+        </Button>
+      </div>
 
-          <Button
-            variant="destructive"
-            size="sm"
-            disabled={snapshot.connectedHubCount === 0}
-            onClick={() => controller.emergencyStop()}
-          >
-            <OctagonXIcon className="size-4" />
-            {m.controls_emergency_stop()}
-          </Button>
-        </div>
+      <CalibrationCards
+        snapshot={snapshot}
+        onZeroHips={() => {
+          void controller.zeroHips();
+        }}
+        onReleaseHips={() => {
+          void controller.releaseHips();
+        }}
+        onHomeSliders={() => {
+          void controller.homeSliders();
+        }}
+        onClearHoming={() => {
+          void controller.clearHoming();
+        }}
+      />
 
-        <CalibrationCards
-          snapshot={snapshot}
-          onZeroHips={() => {
-            void controller.zeroHips();
-          }}
-          onReleaseHips={() => {
-            void controller.releaseHips();
-          }}
-          onHomeSliders={() => {
-            void controller.homeSliders();
-          }}
-          onClearHoming={() => {
-            void controller.clearHoming();
-          }}
-        />
-
-        <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          {HUB_IDS.map((hubId) => (
-            <HubSetupCard
-              key={hubId}
-              hub={snapshot.hubs[hubId]}
-              onConnect={(id) => {
-                void controller.connectHub(id);
-              }}
-              onDisconnect={(id) => {
-                void controller.disconnectHub(id);
-              }}
-              onJogMotor={(id, port, deltaDeg) => {
-                controller.jogMotor(id, port, deltaDeg);
-              }}
-            />
-          ))}
-        </section>
-      </main>
-    </div>
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {HUB_IDS.map((hubId) => (
+          <HubSetupCard
+            key={hubId}
+            hub={snapshot.hubs[hubId]}
+            onConnect={(id) => {
+              void controller.connectHub(id);
+            }}
+            onDisconnect={(id) => {
+              void controller.disconnectHub(id);
+            }}
+            onJogMotor={(id, port, deltaDeg) => {
+              controller.jogMotor(id, port, deltaDeg);
+            }}
+          />
+        ))}
+      </section>
+    </PageShell>
   );
 }

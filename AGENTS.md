@@ -18,6 +18,7 @@ All 3D geometry uses Three.js right-handed Y-up coordinates in LEGO studs (1 stu
 ## UI & Styling
 
 - Components use shadcn with the `base-rhea` style (`@base-ui/react`, Tailwind CSS v4, Lucide icons, Inter Variable font).
+- Reuse existing UI and feature components (`IconButton`, `EmptyState`, `Table`, `PageShell`, `CameraToolbar`, `CameraZoomControls`, `AxesToggleButton`, `CatalogCard`, `CatalogTableCard`, `BricklinkLink`, `hub-telemetry`) instead of duplicating markup and styles. When a non-trivial UI pattern is needed in two or more places, extract a shared component rather than copying it.
 - Do not add a colored left border to cards; it looks like AI slop.
 - Keep drawer, bottom-sheet, and dialog backdrops as a plain translucent scrim without `backdrop-blur` so the UI stays crisp and underlying context remains legible.
 
@@ -27,7 +28,7 @@ All 3D geometry uses Three.js right-handed Y-up coordinates in LEGO studs (1 stu
 - Never combine very small text (`text-xs`, `text-[11px]`, `text-[10px]`) with muted colors (`text-muted-foreground` or low opacity) — the combined size and low contrast makes text hard to read.
 - Use at least `text-sm` for body copy, checklists, descriptions, and any `text-muted-foreground` text.
 - When compact `text-xs` labels or metadata are needed, pair them with full-contrast `text-foreground`.
-- Give icon-only buttons a tooltip describing their action, and an accessible name.
+- Use `IconButton` from `@/components/ui/icon-button` for icon-only buttons so they always have a tooltip describing their action and an accessible name.
 - Keep tooltip text short: use an action such as "Rename", not "Rename <thing name>".
 
 ## Interactive Controls & Popups

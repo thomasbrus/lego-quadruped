@@ -1,7 +1,15 @@
 import { Link } from "@tanstack/react-router";
 
 import { getSubmodelUsage, QUADRUPED_ASSEMBLY } from "@/assembly";
-import { Separator } from "@/components/ui/separator";
+import { CatalogTableCard } from "@/components/catalog/catalog-table-card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { Text } from "@/components/ui/text";
 import { m } from "@/paraglide/messages";
 import type { PartDefinition } from "@/parts";
@@ -62,69 +70,49 @@ export function PartSubmodelsTable({ part }: PartSubmodelsTableProps) {
       : m.parts_submodels_count({ count: rows.length });
 
   return (
-    <section className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
-      <div className="flex items-center justify-between gap-2 px-4 py-3">
-        <Text as="h3" variant="heading">
-          {m.parts_submodels_heading()}
-        </Text>
-        <Text variant="mono" tone="default">
-          {countLabel}
-        </Text>
-      </div>
+    <CatalogTableCard
+      heading={m.parts_submodels_heading()}
+      countLabel={countLabel}
+    >
+      <Table>
+        <TableHeader>
+          <TableRow className="border-b border-border bg-muted/40">
+            <TableHead>{m.parts_submodels_col_submodel()}</TableHead>
+            <TableHead>{m.parts_submodels_col_usage()}</TableHead>
+            <TableHead className="text-right">
+              {m.parts_submodels_col_qty()}
+            </TableHead>
+          </TableRow>
+        </TableHeader>
 
-      <Separator />
-
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="border-b border-border bg-muted/40">
-              <th scope="col" className="px-4 py-2.5">
-                <Text as="span" variant="label" tone="muted">
-                  {m.parts_submodels_col_submodel()}
-                </Text>
-              </th>
-              <th scope="col" className="px-4 py-2.5">
-                <Text as="span" variant="label" tone="muted">
-                  {m.parts_submodels_col_usage()}
-                </Text>
-              </th>
-              <th scope="col" className="px-4 py-2.5 text-right">
-                <Text as="span" variant="label" tone="muted">
-                  {m.parts_submodels_col_qty()}
-                </Text>
-              </th>
-            </tr>
-          </thead>
-
-          <tbody className="divide-y divide-border">
-            {rows.map((row) => (
-              <tr key={row.submodelId}>
-                <td className="px-4 py-3">
-                  <Link
-                    to="/submodels/$submodelId"
-                    params={{ submodelId: row.submodelId }}
-                    className="rounded-sm text-sm font-medium text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                  >
-                    {row.name}
-                  </Link>
-                </td>
-                <td className="px-4 py-3">
-                  {row.usageLabel ? (
-                    <Text as="span" variant="body" tone="muted">
-                      {row.usageLabel}
-                    </Text>
-                  ) : null}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <Text as="span" variant="mono" tone="default">
-                    {row.count}
+        <TableBody>
+          {rows.map((row) => (
+            <TableRow key={row.submodelId}>
+              <TableCell>
+                <Link
+                  to="/submodels/$submodelId"
+                  params={{ submodelId: row.submodelId }}
+                  className="rounded-sm text-sm font-medium text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  {row.name}
+                </Link>
+              </TableCell>
+              <TableCell>
+                {row.usageLabel ? (
+                  <Text as="span" variant="body" tone="muted">
+                    {row.usageLabel}
                   </Text>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+                ) : null}
+              </TableCell>
+              <TableCell className="text-right">
+                <Text as="span" variant="mono" tone="default">
+                  {row.count}
+                </Text>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </CatalogTableCard>
   );
 }

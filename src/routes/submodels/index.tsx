@@ -1,10 +1,8 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
-import { ChevronRightIcon } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
 
+import { CatalogCard } from "@/components/catalog/catalog-card";
 import { CatalogListLayout } from "@/components/catalog/catalog-list-layout";
-import { PartPreviewCanvas } from "@/components/parts/part-preview-canvas";
-import { SubmodelSpecs } from "@/components/submodels/submodel-specs";
-import { Separator } from "@/components/ui/separator";
+import { getSubmodelSpecRows } from "@/components/submodels/submodel-specs";
 import { Text } from "@/components/ui/text";
 import {
   validateViewportDisplaySearch,
@@ -25,39 +23,19 @@ function SubmodelCard({
   submodel: SubmodelDefinition;
   showAxes: boolean;
 }) {
-  const name = submodel.getName();
-
   return (
-    <article className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
-      <PartPreviewCanvas
-        cameraStorageKey={`submodel-card:${submodel.id}`}
-        partName={name}
-        buildMesh={submodel.buildMesh}
-        showAxes={showAxes}
-        gridMode="stud-edges"
-      />
-
-      <Link
-        to="/submodels/$submodelId"
-        params={{ submodelId: submodel.id }}
-        className="group flex flex-1 flex-col gap-3 p-4 transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <Text
-            as="h3"
-            variant="heading"
-            className="transition-colors group-hover:text-primary"
-          >
-            {name}
-          </Text>
-          <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-        </div>
-
-        <Separator />
-
-        <SubmodelSpecs submodel={submodel} />
-      </Link>
-    </article>
+    <CatalogCard
+      name={submodel.getName()}
+      link={{
+        to: "/submodels/$submodelId",
+        params: { submodelId: submodel.id },
+      }}
+      cameraStorageKey={`submodel-card:${submodel.id}`}
+      buildMesh={submodel.buildMesh}
+      showAxes={showAxes}
+      gridMode="stud-edges"
+      specs={getSubmodelSpecRows(submodel)}
+    />
   );
 }
 

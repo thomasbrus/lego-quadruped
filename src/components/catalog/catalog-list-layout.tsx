@@ -1,10 +1,8 @@
-import { Axis3dIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-import { AppHeader } from "@/components/layout/app-header";
-import { Button } from "@/components/ui/button";
+import { PageShell } from "@/components/layout/page-shell";
 import { Text } from "@/components/ui/text";
-import { m } from "@/paraglide/messages";
+import { AxesToggleButton } from "@/components/viewport/axes-toggle-button";
 
 interface CatalogListLayoutProps {
   title: string;
@@ -20,30 +18,18 @@ export function CatalogListLayout({
   children,
 }: CatalogListLayoutProps) {
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <AppHeader />
+    <PageShell className="gap-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Text as="h2" variant="title">
+          {title}
+        </Text>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <Text as="h2" variant="title">
-            {title}
-          </Text>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant={showAxes ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={showAxes}
-              onClick={onToggleAxes}
-            >
-              <Axis3dIcon className="size-3.5" />
-              {m.parts_toggle_axes()}
-            </Button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <AxesToggleButton showAxes={showAxes} onToggle={onToggleAxes} />
         </div>
+      </div>
 
-        {children}
-      </main>
-    </div>
+      {children}
+    </PageShell>
   );
 }

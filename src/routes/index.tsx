@@ -17,13 +17,10 @@ import { HubsPanel } from "@/components/controls/hubs-panel";
 import { AppHeader } from "@/components/layout/app-header";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconButton } from "@/components/ui/icon-button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { RobotViewport } from "@/components/viewport/robot-viewport";
 import {
   validateViewportDisplaySearch,
@@ -77,18 +74,13 @@ function areBodyPosesEqual(a: BodyPose, b: BodyPose, epsilon = 1e-4): boolean {
 
 function HubsRequiredState() {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-      <div className="flex size-10 items-center justify-center rounded-full bg-muted">
+    <EmptyState
+      icon={
         <CpuIcon className="size-5 text-muted-foreground" aria-hidden="true" />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Text as="h3" variant="heading">
-          {m.controls_hubs_required_title()}
-        </Text>
-        <Text variant="body" tone="muted">
-          {m.controls_hubs_required_description()}
-        </Text>
-      </div>
+      }
+      title={m.controls_hubs_required_title()}
+      description={m.controls_hubs_required_description()}
+    >
       <Link
         to="/hubs"
         className={cn(
@@ -99,7 +91,7 @@ function HubsRequiredState() {
         {m.controls_hubs_required_action()}
         <ChevronRightIcon className="size-4" aria-hidden="true" />
       </Link>
-    </div>
+    </EmptyState>
   );
 }
 
@@ -111,18 +103,13 @@ function HomingRequiredState({
   onHomeSliders: () => void;
 }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
-      <div className="flex size-10 items-center justify-center rounded-full bg-muted">
+    <EmptyState
+      icon={
         <HomeIcon className="size-5 text-muted-foreground" aria-hidden="true" />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Text as="h3" variant="heading">
-          {m.controls_homing_required_title()}
-        </Text>
-        <Text variant="body" tone="muted">
-          {m.controls_homing_required_description()}
-        </Text>
-      </div>
+      }
+      title={m.controls_homing_required_title()}
+      description={m.controls_homing_required_description()}
+    >
       <div className="flex w-full flex-col gap-2">
         <Button
           variant="default"
@@ -147,7 +134,7 @@ function HomingRequiredState({
           <ChevronRightIcon className="size-4" aria-hidden="true" />
         </Link>
       </div>
-    </div>
+    </EmptyState>
   );
 }
 
@@ -292,26 +279,18 @@ function RobotPage() {
               updateSearch({ axes: showAxes ? false : undefined })
             }
             endControls={
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      variant="secondary"
-                      size="icon-sm"
-                      className="ml-1 md:hidden"
-                      aria-label={m.controls_drawer_toggle()}
-                      aria-expanded={drawerOpen}
-                      aria-controls="body-pose-drawer"
-                      onClick={() => setDrawerOpen((open) => !open)}
-                    />
-                  }
-                >
-                  <MenuIcon className="size-4" />
-                </TooltipTrigger>
-                <TooltipContent side="bottom" align="end">
-                  {m.controls_drawer_toggle()}
-                </TooltipContent>
-              </Tooltip>
+              <IconButton
+                variant="secondary"
+                side="bottom"
+                align="end"
+                className="ml-1 md:hidden"
+                label={m.controls_drawer_toggle()}
+                aria-expanded={drawerOpen}
+                aria-controls="body-pose-drawer"
+                onClick={() => setDrawerOpen((open) => !open)}
+              >
+                <MenuIcon className="size-4" />
+              </IconButton>
             }
           />
         </main>
@@ -369,24 +348,15 @@ function RobotPage() {
                     : m.pose_status_limited()}
                 </Badge>
               )}
-              <Tooltip>
-                <TooltipTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="md:hidden"
-                      aria-label={m.common_close()}
-                      onClick={() => setDrawerOpen(false)}
-                    />
-                  }
-                >
-                  <XIcon className="size-4" />
-                </TooltipTrigger>
-                <TooltipContent side="bottom" align="end">
-                  {m.common_close()}
-                </TooltipContent>
-              </Tooltip>
+              <IconButton
+                side="bottom"
+                align="end"
+                className="md:hidden"
+                label={m.common_close()}
+                onClick={() => setDrawerOpen(false)}
+              >
+                <XIcon className="size-4" />
+              </IconButton>
             </div>
           </div>
 

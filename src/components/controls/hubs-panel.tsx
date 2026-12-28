@@ -4,11 +4,15 @@ import { BatteryIcon, CpuIcon } from "lucide-react";
 import {
   getConnectionStatusLabel,
   getHubTitle,
-  getLegLabel,
-  getMotorSizeLabel,
   getRoleLabel,
   groupPortsByLeg,
 } from "@/components/hubs/hub-labels";
+import {
+  LegPortGroup,
+  MotorAngleReadout,
+  MotorSizeChip,
+  PortBadge,
+} from "@/components/hubs/hub-telemetry";
 import { Badge } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";
 import {
@@ -44,9 +48,6 @@ function PortRow({
     role: port.role,
   };
   const isSelected = isSameHardwareHighlight(selectedHighlight, target);
-  const showTarget =
-    port.targetAngleDeg !== null &&
-    Math.abs(port.targetAngleDeg - port.angleDeg) > 1;
   const motorSize = getActuatorMotorSize(port.role);
 
   return (
@@ -61,39 +62,18 @@ function PortRow({
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
-        <Text
-          variant="mono"
-          weight="semibold"
-          className="inline-flex size-5 shrink-0 items-center justify-center rounded bg-muted"
-        >
-          {port.port}
-        </Text>
+        <PortBadge port={port.port} size="sm" />
         <Text variant="caption" weight="medium" className="truncate">
           {getRoleLabel(port.role)}
         </Text>
-        <Text
-          variant="caption"
-          className="shrink-0 rounded bg-muted/70 px-1.5 py-0.5"
-        >
-          {getMotorSizeLabel(motorSize)}
-        </Text>
+        <MotorSizeChip motorSize={motorSize} />
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
         {port.stalled && (
           <Badge variant="destructive">{m.hubs_port_stalled()}</Badge>
         )}
-        {!port.stalled && Math.abs(port.speedDegPerSec) >= 1 && (
-          <Text variant="mono" tone="primary">
-            {Math.round(port.speedDegPerSec)}
-            {m.common_deg_per_sec()}
-          </Text>
-        )}
-        <Text variant="mono">
-          {Math.round(port.angleDeg)}
-          {m.common_deg()}
-          {showTarget ? ` → ${port.targetAngleDeg}${m.common_deg()}` : ""}
-        </Text>
+        <MotorAngleReadout port={port} />
       </div>
     </button>
   );
@@ -163,22 +143,17 @@ function HubCard({ hub, selectedHighlight, onToggleHighlight }: HubCardProps) {
 
       <div className="flex flex-col gap-2.5">
         {legGroups.map((group) => (
-          <div key={group.legId} className="flex flex-col gap-1">
-            <Text variant="label" tone="muted">
-              {getLegLabel(group.legId)}
-            </Text>
-            <div className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-md border border-border/70 bg-background/60">
-              {group.ports.map((port) => (
-                <PortRow
-                  key={port.port}
-                  hubId={hub.id}
-                  port={port}
-                  selectedHighlight={selectedHighlight}
-                  onToggleHighlight={onToggleHighlight}
-                />
-              ))}
-            </div>
-          </div>
+          <LegPortGroup key={group.legId} legId={group.legId} compact>
+            {group.ports.map((port) => (
+              <PortRow
+                key={port.port}
+                hubId={hub.id}
+                port={port}
+                selectedHighlight={selectedHighlight}
+                onToggleHighlight={onToggleHighlight}
+              />
+            ))}
+          </LegPortGroup>
         ))}
       </div>
     </section>
