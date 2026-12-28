@@ -19,6 +19,9 @@ import {
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import {
   clamp,
+  computeNominalWorldFeet,
+  createNeutralBodyPose,
+  solveRobotBodyPose,
   type LegId,
   type LegMotorAngles,
   type RobotConfig,
@@ -488,6 +491,33 @@ export class DualHubController {
 
           if (generation !== this.homingGeneration) return;
           if (results.every(Boolean)) {
+            const neutralSolution = solveRobotBodyPose(
+              this.config,
+              createNeutralBodyPose(this.config),
+              computeNominalWorldFeet(this.config)
+            );
+            const neutralByLeg: Record<LegId, LegMotorAngles> = {
+              FL: neutralSolution.legs.FL.motors,
+              FR: neutralSolution.legs.FR.motors,
+              RL: neutralSolution.legs.RL.motors,
+              RR: neutralSolution.legs.RR.motors,
+            };
+            await Promise.all(
+              sliderEntries.map(async (entry) => {
+                const neutralAngle = Math.round(
+                  getActuatorAngle(neutralByLeg, entry.legId, entry.role)
+                );
+                await hub
+                  .motor(entry.port)
+                  .runTarget(
+                    SLIDER_HOMING_SPEED_DEG_PER_SEC,
+                    neutralAngle,
+                    "hold"
+                  )
+                  .catch(() => {});
+              })
+            );
+            if (generation !== this.homingGeneration) return;
             await this.persistences[id]?.saveNow().catch(() => {});
           }
           this.emit();

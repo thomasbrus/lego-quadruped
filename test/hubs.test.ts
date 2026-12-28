@@ -203,29 +203,25 @@ describe("DualHubController with simulated transports", () => {
         ).toBeLessThanOrEqual(1);
       }
 
-      // Homing sliders drives all 8 large motors outward until stalled at mechanical stops
+      // Homing sliders drives all 8 large motors outward until stalled, then backs off to neutral
       await controller.homeSliders();
       const homedSnap = controller.getSnapshot();
       expect(homedSnap.allSlidersHomed).toBe(true);
       expect(homedSnap.isHoming).toBe(false);
 
       for (const legId of LEG_IDS) {
-        const rearSpec = getActuatorCalibrationSpec(
-          config,
-          legId,
-          "rearSlider"
-        );
-        const frontSpec = getActuatorCalibrationSpec(
-          config,
-          legId,
-          "frontSlider"
-        );
-        expect(homedSnap.motorsByLeg[legId].rearSliderDeg).toBe(
-          rearSpec.collapseStopAngleDeg
-        );
-        expect(homedSnap.motorsByLeg[legId].frontSliderDeg).toBe(
-          frontSpec.collapseStopAngleDeg
-        );
+        expect(
+          Math.abs(
+            homedSnap.motorsByLeg[legId].rearSliderDeg -
+              Math.round(neutralMotors[legId].rearSliderDeg)
+          )
+        ).toBeLessThanOrEqual(2);
+        expect(
+          Math.abs(
+            homedSnap.motorsByLeg[legId].frontSliderDeg -
+              Math.round(neutralMotors[legId].frontSliderDeg)
+          )
+        ).toBeLessThanOrEqual(2);
       }
     } finally {
       await controller.disconnectAll();
