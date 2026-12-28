@@ -18,9 +18,12 @@ import {
 
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import {
+  LEG_IDS,
   clamp,
   computeNominalWorldFeet,
   createNeutralBodyPose,
+  jointsToMotorAngles,
+  motorAnglesToJoints,
   solveRobotBodyPose,
   type LegId,
   type LegMotorAngles,
@@ -31,7 +34,7 @@ import {
   checkMotorDeviceMatch,
   getActuatorCalibrationSpec,
   getSimulatedDeviceIdForRole,
-  toSimulatedMechanicalLimits,
+  getSimulatedMechanicalLimits,
   type MotorDeviceMatch,
   type SliderHomingStatus,
 } from "./calibration";
@@ -329,6 +332,14 @@ export class DualHubController {
     this.emit();
   }
 
+  private getLegHipRollDeg(legId: LegId): number {
+    return motorAnglesToJoints(
+      this.lastMotorAngles[legId],
+      this.config.drive,
+      this.config.mounts[legId]
+    ).hipRollDeg;
+  }
+
   public jogMotor(hubId: HubId, port: PortName, deltaDeg: number): void {
     const hub = this.hubs[hubId];
     const hubSnap = this.hubSnapshots[hubId];
@@ -348,7 +359,8 @@ export class DualHubController {
         const spec = getActuatorCalibrationSpec(
           this.config,
           mapping.legId,
-          mapping.role
+          mapping.role,
+          this.getLegHipRollDeg(mapping.legId)
         );
         targetAngle = Math.round(
           clamp(targetAngle, spec.minAngleDeg, spec.maxAngleDeg)
@@ -431,12 +443,18 @@ export class DualHubController {
       createNeutralBodyPose(this.config),
       computeNominalWorldFeet(this.config)
     );
-    const neutralByLeg: Record<LegId, LegMotorAngles> = {
-      FL: neutralSolution.legs.FL.motors,
-      FR: neutralSolution.legs.FR.motors,
-      RL: neutralSolution.legs.RL.motors,
-      RR: neutralSolution.legs.RR.motors,
-    };
+    const neutralByLeg = {} as Record<LegId, LegMotorAngles>;
+    for (const legId of ["FL", "FR", "RL", "RR"] as const) {
+      const neutralJoints = neutralSolution.legs[legId].joints;
+      neutralByLeg[legId] = jointsToMotorAngles(
+        {
+          ...neutralJoints,
+          hipRollDeg: this.getLegHipRollDeg(legId),
+        },
+        this.config.drive,
+        this.config.mounts[legId]
+      );
+    }
 
     const hubTasks: Promise<void>[] = [];
 
@@ -462,7 +480,8 @@ export class DualHubController {
               const spec = getActuatorCalibrationSpec(
                 this.config,
                 entry.legId,
-                entry.role
+                entry.role,
+                this.getLegHipRollDeg(entry.legId)
               );
               if (
                 spec.collapseDirection === null ||
@@ -599,9 +618,7 @@ export class DualHubController {
       getSimulatedDeviceIdForRole(entry.role)
     );
     const motorMechanicalLimits = hubMappings.map((entry) =>
-      toSimulatedMechanicalLimits(
-        getActuatorCalibrationSpec(this.config, entry.legId, entry.role)
-      )
+      getSimulatedMechanicalLimits(this.config, entry.legId, entry.role)
     );
 
     const transport = createSimulatedTransport({
@@ -1005,4 +1022,75 @@ export class DualHubController {
       listener();
     }
   }
+}
+
+/**
+ * Returns motor angles suitable for 3D visualization: live hip roll is always
+ * preserved, while any slider that is not yet homed falls back to its neutral
+ * position (compensated for live hip roll) so unhomed single-turn encoder
+ * readings do not render impossible slider positions.
+ */
+export function resolveDisplayMotorsByLeg(
+  config: RobotConfig,
+  snapshot: Pick<DualHubSnapshot, "allSlidersHomed" | "hubs" | "motorsByLeg">,
+  motorsByLeg: Record<LegId, LegMotorAngles> = snapshot.motorsByLeg
+): Record<LegId, LegMotorAngles> {
+  if (snapshot.allSlidersHomed) {
+    return motorsByLeg;
+  }
+
+  const sliderHomed = new Set<string>();
+  for (const hubId of HUB_IDS) {
+    for (const port of snapshot.hubs[hubId].ports) {
+      if (port.role !== "hip" && port.homingStatus === "homed") {
+        sliderHomed.add(`${port.legId}:${port.role}`);
+      }
+    }
+  }
+
+  const neutralSolution = solveRobotBodyPose(
+    config,
+    createNeutralBodyPose(config),
+    computeNominalWorldFeet(config)
+  );
+
+  const result = {} as Record<LegId, LegMotorAngles>;
+  for (const legId of LEG_IDS) {
+    const isRearHomed = sliderHomed.has(`${legId}:rearSlider`);
+    const isFrontHomed = sliderHomed.has(`${legId}:frontSlider`);
+    const actual = motorsByLeg[legId];
+
+    if (isRearHomed && isFrontHomed) {
+      result[legId] = actual;
+      continue;
+    }
+
+    const hipRollDeg = motorAnglesToJoints(
+      actual,
+      config.drive,
+      config.mounts[legId]
+    ).hipRollDeg;
+    const neutralJoints = neutralSolution.legs[legId].joints;
+    const neutralMotors = jointsToMotorAngles(
+      {
+        hipRollDeg,
+        rearSlider: neutralJoints.rearSlider,
+        frontSlider: neutralJoints.frontSlider,
+      },
+      config.drive,
+      config.mounts[legId]
+    );
+
+    result[legId] = {
+      hipDeg: actual.hipDeg,
+      rearSliderDeg: isRearHomed
+        ? actual.rearSliderDeg
+        : neutralMotors.rearSliderDeg,
+      frontSliderDeg: isFrontHomed
+        ? actual.frontSliderDeg
+        : neutralMotors.frontSliderDeg,
+    };
+  }
+
+  return result;
 }

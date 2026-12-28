@@ -2,6 +2,7 @@ export {
   checkMotorDeviceMatch,
   getActuatorCalibrationSpec,
   getSimulatedDeviceIdForRole,
+  getSimulatedMechanicalLimits,
   toSimulatedMechanicalLimits,
   type ActuatorCalibrationSpec,
   type MotorDeviceMatch,
@@ -9,6 +10,7 @@ export {
 } from "./calibration";
 export {
   DualHubController,
+  resolveDisplayMotorsByLeg,
   type DualHubSnapshot,
   type HubTransportMode,
   type ManagedHubSnapshot,

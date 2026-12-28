@@ -4,6 +4,7 @@ import {
 } from "pybricks-direct";
 
 import {
+  computeHipSliderCouplingDeg,
   linearOutputToMotorDeg,
   rotaryOutputToMotorDeg,
   type LegId,
@@ -79,7 +80,8 @@ export function checkMotorDeviceMatch(
 export function getActuatorCalibrationSpec(
   config: RobotConfig,
   legId: LegId,
-  role: ActuatorRole
+  role: ActuatorRole,
+  hipRollDeg = 0
 ): ActuatorCalibrationSpec {
   const mount = config.mounts[legId];
 
@@ -113,17 +115,24 @@ export function getActuatorCalibrationSpec(
   const [rangeMin, rangeMax] = isRear
     ? config.leg.rearSliderRange
     : config.leg.frontSliderRange;
+  const hipCouplingDeg = computeHipSliderCouplingDeg(hipRollDeg, config.drive);
 
   const angleMin =
-    linearOutputToMotorDeg(rangeMin, config.drive.wormSlider) * sign;
+    (linearOutputToMotorDeg(rangeMin, config.drive.wormSlider) -
+      hipCouplingDeg) *
+    sign;
   const angleMax =
-    linearOutputToMotorDeg(rangeMax, config.drive.wormSlider) * sign;
+    (linearOutputToMotorDeg(rangeMax, config.drive.wormSlider) -
+      hipCouplingDeg) *
+    sign;
 
   // Collapsing a leg moves both sliders outward: rearSlider toward rangeMin,
   // frontSlider toward rangeMax.
   const collapseJoint = isRear ? rangeMin : rangeMax;
   const collapseStopAngleDeg = Math.round(
-    linearOutputToMotorDeg(collapseJoint, config.drive.wormSlider) * sign
+    (linearOutputToMotorDeg(collapseJoint, config.drive.wormSlider) -
+      hipCouplingDeg) *
+      sign
   );
   const collapseDirection: 1 | -1 = isRear
     ? sign > 0
@@ -148,5 +157,28 @@ export function toSimulatedMechanicalLimits(
   return {
     minAngle: spec.minAngleDeg,
     maxAngle: spec.maxAngleDeg,
+  };
+}
+
+/**
+ * Returns static simulated mechanical limits spanning the full reachable motor
+ * shaft range across the hip roll envelope (accounting for hip-slider coupling).
+ */
+export function getSimulatedMechanicalLimits(
+  config: RobotConfig,
+  legId: LegId,
+  role: ActuatorRole
+): SimulatedMotorMechanicalLimits {
+  if (role === "hip") {
+    return toSimulatedMechanicalLimits(
+      getActuatorCalibrationSpec(config, legId, role)
+    );
+  }
+  const [hipMin, hipMax] = config.leg.hipRollRangeDeg;
+  const atMinHip = getActuatorCalibrationSpec(config, legId, role, hipMin);
+  const atMaxHip = getActuatorCalibrationSpec(config, legId, role, hipMax);
+  return {
+    minAngle: Math.min(atMinHip.minAngleDeg, atMaxHip.minAngleDeg),
+    maxAngle: Math.max(atMinHip.maxAngleDeg, atMaxHip.maxAngleDeg),
   };
 }

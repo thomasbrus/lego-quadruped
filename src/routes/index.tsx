@@ -28,6 +28,7 @@ import {
 } from "@/components/viewport/viewport-search";
 import {
   isSameHardwareHighlight,
+  resolveDisplayMotorsByLeg,
   useDualHub,
   type HardwareHighlight,
 } from "@/hubs";
@@ -172,7 +173,7 @@ function RobotPage() {
 
   const actualSolution = solveRobotFromMotorAngles(
     config,
-    hubSnapshot.motorsByLeg,
+    resolveDisplayMotorsByLeg(config, hubSnapshot),
     nominalFeet
   );
   const stagedSolution = solveRobotBodyPose(config, stagedPose, nominalFeet);
@@ -190,7 +191,11 @@ function RobotPage() {
     ? () =>
         solveRobotFromMotorAngles(
           config,
-          controller.getInterpolatedMotors(),
+          resolveDisplayMotorsByLeg(
+            config,
+            hubSnapshot,
+            controller.getInterpolatedMotors()
+          ),
           nominalFeet
         )
     : undefined;

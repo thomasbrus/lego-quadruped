@@ -33,6 +33,7 @@ export {
   rotaryOutputToMotorDeg,
 } from "./gear-train";
 export {
+  computeHipSliderCouplingDeg,
   jointsToMotorAngles,
   motorAnglesToJoints,
   solveLegFk,

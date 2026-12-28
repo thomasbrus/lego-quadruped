@@ -153,6 +153,78 @@ describe("leg kinematics (FK / IK)", () => {
       expect(back.frontSlider).toBeCloseTo(joints.frontSlider, 9);
     }
   });
+
+  it("accounts for coaxial hip-turntable coupling on worm-gear sliders", () => {
+    const mount = mounts.FL;
+    const baseJoints = { hipRollDeg: 0, rearSlider: -4.5, frontSlider: 4.5 };
+    const rolledJoints = {
+      hipRollDeg: 30,
+      rearSlider: -4.5,
+      frontSlider: 4.5,
+    };
+
+    const baseMotors = jointsToMotorAngles(baseJoints, drive, mount);
+    const rolledMotors = jointsToMotorAngles(rolledJoints, drive, mount);
+
+    // Holding sliders fixed in the hip frame while rolling +30° requires both
+    // worm screws to co-rotate by +30° around +X (-30° rear motor, +30° front motor).
+    expect(rolledMotors.rearSliderDeg - baseMotors.rearSliderDeg).toBeCloseTo(
+      -30,
+      9
+    );
+    expect(rolledMotors.frontSliderDeg - baseMotors.frontSliderDeg).toBeCloseTo(
+      30,
+      9
+    );
+
+    // Holding worm motors stationary while rolling the hip +30° rotates both
+    // slider nuts relative to the stationary right-handed screws, shifting both
+    // sliders +1/3 stud along +X (30° / 360° * 4 studs/rev).
+    const hipOnlyMotors = {
+      ...baseMotors,
+      hipDeg: rolledMotors.hipDeg,
+    };
+    const driftedJoints = motorAnglesToJoints(hipOnlyMotors, drive, mount);
+    expect(driftedJoints.hipRollDeg).toBeCloseTo(30, 9);
+    expect(driftedJoints.rearSlider - baseJoints.rearSlider).toBeCloseTo(
+      4 / 12,
+      9
+    );
+    expect(driftedJoints.frontSlider - baseJoints.frontSlider).toBeCloseTo(
+      4 / 12,
+      9
+    );
+
+    // With a 2:1 worm gear reduction, motor compensation doubles (60°) while
+    // stationary-motor slider drift stays 1/3 stud (depends only on screw lead).
+    const gearedDrive = {
+      ...drive,
+      wormSlider: { gears: [[12, 24]] as const, leadStudsPerRev: 4 },
+    };
+    const gearedBase = jointsToMotorAngles(baseJoints, gearedDrive, mount);
+    const gearedRolled = jointsToMotorAngles(rolledJoints, gearedDrive, mount);
+    expect(gearedRolled.rearSliderDeg - gearedBase.rearSliderDeg).toBeCloseTo(
+      -60,
+      9
+    );
+    expect(gearedRolled.frontSliderDeg - gearedBase.frontSliderDeg).toBeCloseTo(
+      60,
+      9
+    );
+    const gearedDrifted = motorAnglesToJoints(
+      { ...gearedBase, hipDeg: gearedRolled.hipDeg },
+      gearedDrive,
+      mount
+    );
+    expect(gearedDrifted.rearSlider - baseJoints.rearSlider).toBeCloseTo(
+      4 / 12,
+      9
+    );
+    expect(gearedDrifted.frontSlider - baseJoints.frontSlider).toBeCloseTo(
+      4 / 12,
+      9
+    );
+  });
 });
 
 describe("6-DOF body pose solver", () => {
@@ -440,6 +512,34 @@ describe("6-DOF body pose solver", () => {
           `${preset.id}:${id}`
         ).toBeGreaterThanOrEqual(-1e-4);
       }
+    }
+  });
+
+  it("clamps impossible slider motor angles to mechanical rail limits", () => {
+    const rawZeroMotors: Record<LegId, LegMotorAngles> = {
+      FL: { hipDeg: 0, rearSliderDeg: 0, frontSliderDeg: 0 },
+      FR: { hipDeg: 0, rearSliderDeg: 0, frontSliderDeg: 0 },
+      RL: { hipDeg: 0, rearSliderDeg: 0, frontSliderDeg: 0 },
+      RR: { hipDeg: 0, rearSliderDeg: 0, frontSliderDeg: 0 },
+    };
+
+    const solution = solveRobotFromMotorAngles(
+      config,
+      rawZeroMotors,
+      nominalFeet
+    );
+
+    const [rearMin, rearMax] = config.leg.rearSliderRange;
+    const [frontMin, frontMax] = config.leg.frontSliderRange;
+    for (const id of LEG_IDS) {
+      const { rearSlider, frontSlider } = solution.legs[id].joints;
+      expect(rearSlider).toBeGreaterThanOrEqual(rearMin - 1e-6);
+      expect(rearSlider).toBeLessThanOrEqual(rearMax + 1e-6);
+      expect(frontSlider).toBeGreaterThanOrEqual(frontMin - 1e-6);
+      expect(frontSlider).toBeLessThanOrEqual(frontMax + 1e-6);
+      expect(frontSlider - rearSlider).toBeGreaterThanOrEqual(
+        config.leg.minSliderSeparation - 1e-6
+      );
     }
   });
 });

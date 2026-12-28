@@ -146,16 +146,9 @@ export function LegSliderGauge({
   frontFraction,
 }: LegSliderGaugeProps) {
   // Rail spans x = 8..92; rear slider travels x = 12..44, front slider travels x = 88..56.
+  const showSliderPositions = connected && status === "homed";
   const rearX = 12 + clamp(rearFraction, 0, 1) * 32;
   const frontX = 88 - clamp(frontFraction, 0, 1) * 32;
-
-  const dotClass = !connected
-    ? "text-muted-foreground/40"
-    : status === "homed"
-      ? "text-success"
-      : status === "error"
-        ? "text-destructive"
-        : "text-primary";
 
   return (
     <div className="flex flex-col gap-1.5 rounded-lg border border-border/70 bg-background/60 px-2.5 py-2.5">
@@ -216,20 +209,24 @@ export function LegSliderGauge({
           className="text-muted-foreground/60"
         />
         {/* Rear & front slider positions */}
-        <circle
-          cx={rearX}
-          cy="11"
-          r="4"
-          fill="currentColor"
-          className={dotClass}
-        />
-        <circle
-          cx={frontX}
-          cy="11"
-          r="4"
-          fill="currentColor"
-          className={dotClass}
-        />
+        {showSliderPositions && (
+          <>
+            <circle
+              cx={rearX}
+              cy={11}
+              r="4"
+              fill="currentColor"
+              className="text-success"
+            />
+            <circle
+              cx={frontX}
+              cy={11}
+              r="4"
+              fill="currentColor"
+              className="text-success"
+            />
+          </>
+        )}
       </svg>
     </div>
   );

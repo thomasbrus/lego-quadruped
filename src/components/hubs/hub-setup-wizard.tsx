@@ -22,6 +22,7 @@ import { RobotViewport } from "@/components/viewport/robot-viewport";
 import {
   HUB_IDS,
   getActuatorCalibrationSpec,
+  resolveDisplayMotorsByLeg,
   type DualHubController,
   type DualHubSnapshot,
   type HardwareHighlight,
@@ -146,14 +147,18 @@ export function HubSetupWizard({
   const hasConnectedHub = snapshot.connectedHubCount > 0;
   const actualSolution = solveRobotFromMotorAngles(
     config,
-    snapshot.motorsByLeg,
+    resolveDisplayMotorsByLeg(config, snapshot),
     nominalFeet
   );
   const sampleLiveSolution = snapshot.isMoving
     ? () =>
         solveRobotFromMotorAngles(
           config,
-          controller.getInterpolatedMotors(),
+          resolveDisplayMotorsByLeg(
+            config,
+            snapshot,
+            controller.getInterpolatedMotors()
+          ),
           nominalFeet
         )
     : undefined;
@@ -217,15 +222,22 @@ export function HubSetupWizard({
     ? (() => {
         const collapsedMotors = {} as Record<LegId, LegMotorAngles>;
         for (const legId of LEG_IDS) {
+          const hipRollDeg = motorAnglesToJoints(
+            snapshot.motorsByLeg[legId],
+            config.drive,
+            config.mounts[legId]
+          ).hipRollDeg;
           const rearSpec = getActuatorCalibrationSpec(
             config,
             legId,
-            "rearSlider"
+            "rearSlider",
+            hipRollDeg
           );
           const frontSpec = getActuatorCalibrationSpec(
             config,
             legId,
-            "frontSlider"
+            "frontSlider",
+            hipRollDeg
           );
           collapsedMotors[legId] = {
             hipDeg: snapshot.motorsByLeg[legId].hipDeg,

@@ -43,7 +43,8 @@ import {
 } from "@/hubs";
 import { m } from "@/paraglide/messages";
 
-const SLIDER_JOG_STEP_DEG = 90;
+// 4-start worm screw moves 4 studs/rev (450° total travel), so 25° is ~0.28 stud (~2.2 mm).
+const SLIDER_JOG_STEP_DEG = 25;
 const HIP_JOG_STEP_DEG = 50;
 
 export const Route = createFileRoute("/setup")({

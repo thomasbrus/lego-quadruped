@@ -1,4 +1,5 @@
 import {
+  computeGearTrainRatio,
   linearOutputToMotorDeg,
   motorDegToLinearOutput,
   motorDegToRotaryOutput,
@@ -40,6 +41,22 @@ function rolledPlaneToLegLocal(
   };
 }
 
+/**
+ * Computes the worm-motor angle offset (deg) induced by hip turntable roll.
+ *
+ * Because the large worm motors are chassis-mounted and drive the right-handed
+ * worm screws coaxially through the hip turntables, rotating the hip frame by
+ * `hipRollDeg` rotates both slider nuts relative to stationary screws by the
+ * same angle. Holding a slider fixed in the hip frame requires co-rotating its
+ * worm screw by `hipRollDeg` (`hipRollDeg * wormRatio` at the motor shaft).
+ */
+export function computeHipSliderCouplingDeg(
+  hipRollDeg: number,
+  drive: DriveConfig
+): number {
+  return hipRollDeg * computeGearTrainRatio(drive.wormSlider.gears);
+}
+
 /** Converts joint state (hip deg, slider studs) to motor shaft angles (deg). */
 export function jointsToMotorAngles(
   joints: LegJointState,
@@ -52,13 +69,18 @@ export function jointsToMotorAngles(
   const hipSign = mount?.invertHip ? -1 : 1;
   const rearSign = mount?.invertRearSlider ? -1 : 1;
   const frontSign = mount?.invertFrontSlider ? -1 : 1;
+  const hipCouplingDeg = computeHipSliderCouplingDeg(joints.hipRollDeg, drive);
 
   return {
     hipDeg: rotaryOutputToMotorDeg(joints.hipRollDeg, drive.hip) * hipSign,
     rearSliderDeg:
-      linearOutputToMotorDeg(joints.rearSlider, drive.wormSlider) * rearSign,
+      (linearOutputToMotorDeg(joints.rearSlider, drive.wormSlider) -
+        hipCouplingDeg) *
+      rearSign,
     frontSliderDeg:
-      linearOutputToMotorDeg(joints.frontSlider, drive.wormSlider) * frontSign,
+      (linearOutputToMotorDeg(joints.frontSlider, drive.wormSlider) -
+        hipCouplingDeg) *
+      frontSign,
   };
 }
 
@@ -74,14 +96,19 @@ export function motorAnglesToJoints(
   const hipSign = mount?.invertHip ? -1 : 1;
   const rearSign = mount?.invertRearSlider ? -1 : 1;
   const frontSign = mount?.invertFrontSlider ? -1 : 1;
+  const hipRollDeg = motorDegToRotaryOutput(motors.hipDeg, drive.hip) * hipSign;
+  const hipCouplingDeg = computeHipSliderCouplingDeg(hipRollDeg, drive);
 
   return {
-    hipRollDeg: motorDegToRotaryOutput(motors.hipDeg, drive.hip) * hipSign,
-    rearSlider:
-      motorDegToLinearOutput(motors.rearSliderDeg, drive.wormSlider) * rearSign,
-    frontSlider:
-      motorDegToLinearOutput(motors.frontSliderDeg, drive.wormSlider) *
-      frontSign,
+    hipRollDeg,
+    rearSlider: motorDegToLinearOutput(
+      motors.rearSliderDeg * rearSign + hipCouplingDeg,
+      drive.wormSlider
+    ),
+    frontSlider: motorDegToLinearOutput(
+      motors.frontSliderDeg * frontSign + hipCouplingDeg,
+      drive.wormSlider
+    ),
   };
 }
 
@@ -242,11 +269,11 @@ export function solveLegFk(
 /**
  * Clamps slider positions to mechanical rail travel and minimum separation.
  */
-function clampSliders(
+export function clampSliders(
   s1Raw: number,
   s2Raw: number,
   geom: LegGeometryConfig,
-  reasons: LegLimitReason[]
+  reasons: LegLimitReason[] = []
 ): [number, number] {
   const [rMin, rMax] = geom.rearSliderRange;
   const [fMin, fMax] = geom.frontSliderRange;

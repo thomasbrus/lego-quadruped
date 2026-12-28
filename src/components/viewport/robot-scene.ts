@@ -77,6 +77,7 @@ export class RobotScene {
   private readonly supportPolyLine: THREE.LineLoop;
   private inverted = false;
   private lastBodyHeight = 0;
+  private lastGhostSolution: RobotPoseSolution | null = null;
   private readonly resizeObserver: ResizeObserver;
   private liveSolutionSampler: (() => RobotPoseSolution | null) | null = null;
   private lastFrameTime = performance.now();
@@ -256,6 +257,7 @@ export class RobotScene {
     }
     toThreeVec3(solution.bodyPose.position, this.bodyGroup.position);
     toThreeQuaternion(solution.bodyPose.orientation, this.bodyGroup.quaternion);
+    this.syncGhostBodyTransform();
 
     for (const id of LEG_IDS) {
       updateLegVisuals(
@@ -284,7 +286,7 @@ export class RobotScene {
     bodyGroup.name = "robot-ghost-body";
     bodyGroup.add(buildChassisAssemblyGroup(this.assembly));
     bodyGroup.visible = false;
-    this.scene.add(bodyGroup);
+    this.robotRoot.add(bodyGroup);
 
     const legVisuals = {} as Record<LegId, LegVisuals>;
     for (const id of LEG_IDS) {
@@ -307,7 +309,25 @@ export class RobotScene {
     return this.ghostRig;
   }
 
+  private syncGhostBodyTransform() {
+    if (!this.ghostRig || !this.lastGhostSolution) return;
+    if (this.inverted) {
+      this.ghostRig.bodyGroup.position.copy(this.bodyGroup.position);
+      this.ghostRig.bodyGroup.quaternion.copy(this.bodyGroup.quaternion);
+    } else {
+      toThreeVec3(
+        this.lastGhostSolution.bodyPose.position,
+        this.ghostRig.bodyGroup.position
+      );
+      toThreeQuaternion(
+        this.lastGhostSolution.bodyPose.orientation,
+        this.ghostRig.bodyGroup.quaternion
+      );
+    }
+  }
+
   public updateGhost(solution: RobotPoseSolution | null) {
+    this.lastGhostSolution = solution;
     if (!solution) {
       this.ghostRig?.fade.hide();
       return;
@@ -315,11 +335,7 @@ export class RobotScene {
 
     const ghost = this.ensureGhostRig();
     ghost.fade.show(solution.feasible);
-    toThreeVec3(solution.bodyPose.position, ghost.bodyGroup.position);
-    toThreeQuaternion(
-      solution.bodyPose.orientation,
-      ghost.bodyGroup.quaternion
-    );
+    this.syncGhostBodyTransform();
 
     for (const id of LEG_IDS) {
       updateLegVisuals(
@@ -351,6 +367,7 @@ export class RobotScene {
       this.robotRoot.position.set(0, 0, 0);
       this.supportPolyLine.visible = true;
     }
+    this.syncGhostBodyTransform();
   }
 
   public hasCustomCameraState(): boolean {

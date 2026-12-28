@@ -1,4 +1,5 @@
 import {
+  clampSliders,
   solveLegFk,
   solveLegIk,
   jointsToMotorAngles,
@@ -406,7 +407,17 @@ export function solveRobotFromMotorAngles(
 
   for (const id of LEG_IDS) {
     const mount = config.mounts[id];
-    const joints = motorAnglesToJoints(motorsByLeg[id], config.drive, mount);
+    const rawJoints = motorAnglesToJoints(motorsByLeg[id], config.drive, mount);
+    const [rearSlider, frontSlider] = clampSliders(
+      rawJoints.rearSlider,
+      rawJoints.frontSlider,
+      config.leg
+    );
+    const joints: LegJointState = {
+      hipRollDeg: rawJoints.hipRollDeg,
+      rearSlider,
+      frontSlider,
+    };
     const pointsLocal = solveLegFk(joints, config.leg);
     const legToBody = eulerDegToMat3(mount.orientation);
 

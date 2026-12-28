@@ -6,14 +6,17 @@ import {
   DualHubController,
   checkMotorDeviceMatch,
   getActuatorCalibrationSpec,
+  getSimulatedMechanicalLimits,
   maxMotorAngleErrorDeg,
   planCoordinatedMotorMoves,
+  resolveDisplayMotorsByLeg,
 } from "@/hubs";
 import {
   BODY_POSE_PRESETS,
   LEG_IDS,
   computeNominalWorldFeet,
   createNeutralBodyPose,
+  motorAnglesToJoints,
   resolveBodyPosePreset,
   solveRobotBodyPose,
   type LegId,
@@ -249,6 +252,35 @@ describe("calibration helpers", () => {
     expect(flFront.collapseDirection).toBe(-1);
     expect(flFront.outwardDirection).toBe(-1);
     expect(flFront.collapseStopAngleDeg).toBe(flFront.minAngleDeg);
+
+    // Non-zero hip roll shifts slider rail-stop motor angles by ∓hipRollDeg
+    const flRearRolled = getActuatorCalibrationSpec(
+      config,
+      "FL",
+      "rearSlider",
+      30
+    );
+    const flFrontRolled = getActuatorCalibrationSpec(
+      config,
+      "FL",
+      "frontSlider",
+      30
+    );
+    expect(flRearRolled.minAngleDeg).toBe(flRear.minAngleDeg - 30);
+    expect(flRearRolled.maxAngleDeg).toBe(flRear.maxAngleDeg - 30);
+    expect(flRearRolled.collapseStopAngleDeg).toBe(flRearRolled.minAngleDeg);
+    expect(flFrontRolled.minAngleDeg).toBe(flFront.minAngleDeg + 30);
+    expect(flFrontRolled.maxAngleDeg).toBe(flFront.maxAngleDeg + 30);
+    expect(flFrontRolled.collapseStopAngleDeg).toBe(flFrontRolled.minAngleDeg);
+
+    // Simulated mechanical limits cover the full hip-coupled motor envelope
+    const rearSimLimits = getSimulatedMechanicalLimits(
+      config,
+      "FL",
+      "rearSlider"
+    );
+    expect(rearSimLimits.minAngle).toBe(flRear.minAngleDeg - 30);
+    expect(rearSimLimits.maxAngle).toBe(flRear.maxAngleDeg + 30);
   });
 
   it("detects expected, mismatched, and missing motor devices", () => {
@@ -274,5 +306,44 @@ describe("calibration helpers", () => {
     expect(checkMotorDeviceMatch("large", false, false, undefined)).toBe(
       "unknown"
     );
+  });
+
+  it("falls back unhomed sliders to neutral while preserving live hip roll", () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const neutralSolution = solveRobotBodyPose(
+      config,
+      createNeutralBodyPose(config),
+      nominalFeet
+    );
+    const controller = new DualHubController(extractMotors(neutralSolution));
+    const snapshot = controller.getSnapshot();
+
+    // Simulate raw unhomed single-turn slider angles near 0° alongside a live tilted hip
+    const rawMotors: Record<LegId, LegMotorAngles> = {
+      FL: { hipDeg: 50, rearSliderDeg: 10, frontSliderDeg: -15 },
+      FR: { hipDeg: -50, rearSliderDeg: 0, frontSliderDeg: 0 },
+      RL: { hipDeg: 0, rearSliderDeg: 25, frontSliderDeg: -20 },
+      RR: { hipDeg: 0, rearSliderDeg: -5, frontSliderDeg: 5 },
+    };
+
+    const display = resolveDisplayMotorsByLeg(config, snapshot, rawMotors);
+
+    for (const legId of LEG_IDS) {
+      expect(display[legId].hipDeg).toBe(rawMotors[legId].hipDeg);
+      const displayJoints = motorAnglesToJoints(
+        display[legId],
+        config.drive,
+        config.mounts[legId]
+      );
+      const neutralJoints = neutralSolution.legs[legId].joints;
+      expect(displayJoints.rearSlider).toBeCloseTo(neutralJoints.rearSlider, 4);
+      expect(displayJoints.frontSlider).toBeCloseTo(
+        neutralJoints.frontSlider,
+        4
+      );
+    }
+
+    controller.dispose();
   });
 });
