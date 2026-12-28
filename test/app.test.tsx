@@ -109,13 +109,13 @@ describe("RobotPage", () => {
     await user.click(firstPortButton);
     expect(firstPortButton).toHaveAttribute("aria-pressed", "true");
     expect(
-      within(viewport).getByText("Front Hub · Front Left Hip")
+      within(viewport).getByText("Front Hub · Front Right Hip")
     ).toBeInTheDocument();
 
     // Switching back to Pose keeps the highlight active until cleared
     await user.click(within(drawer).getByRole("tab", { name: "Pose" }));
     expect(
-      within(viewport).getByText("Front Hub · Front Left Hip")
+      within(viewport).getByText("Front Hub · Front Right Hip")
     ).toBeInTheDocument();
 
     // Clearing via the viewport pill dismisses the highlight
