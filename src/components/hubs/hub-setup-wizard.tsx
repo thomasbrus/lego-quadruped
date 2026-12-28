@@ -44,11 +44,13 @@ import {
 } from "./calibration-gauges";
 import { getConnectionStatusLabel, getHubTitle } from "./hub-labels";
 
-type SetupStepId = "connect" | "hips" | "home";
+type CalibrationStepId = "connect" | "hips" | "home";
 
 interface HubSetupWizardProps {
   controller: DualHubController;
   snapshot: DualHubSnapshot;
+  externalHighlight: HardwareHighlight | null;
+  onClearExternalHighlight: () => void;
 }
 
 function summarizeLegSliderStatus(
@@ -91,7 +93,7 @@ function StepButton({
         className={cn(
           "inline-flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
           done
-            ? "text-success-foreground bg-success"
+            ? "bg-success/15 text-success"
             : active
               ? "bg-primary text-primary-foreground"
               : "bg-muted text-foreground"
@@ -113,17 +115,26 @@ function StepButton({
   );
 }
 
-export function HubSetupWizard({ controller, snapshot }: HubSetupWizardProps) {
+export function HubSetupWizard({
+  controller,
+  snapshot,
+  externalHighlight,
+  onClearExternalHighlight,
+}: HubSetupWizardProps) {
   const config = DEFAULT_ROBOT_CONFIG;
   const nominalFeet = computeNominalWorldFeet(config);
 
-  const [activeStep, setActiveStep] = useState<SetupStepId>(() => {
-    if (!snapshot.connected) return "connect";
-    return "home";
-  });
-  const [selectedConnectHub, setSelectedConnectHub] = useState<HubId | null>(
+  const [manualStep, setManualStep] = useState<CalibrationStepId | null>(null);
+  const [hoveredConnectHub, setHoveredConnectHub] = useState<HubId | null>(
     null
   );
+
+  const isRobotReady = snapshot.connected && snapshot.allSlidersHomed;
+
+  const activeStep: CalibrationStepId =
+    manualStep ?? (!snapshot.connected ? "connect" : "home");
+
+  const isInvertedView = activeStep === "hips" || activeStep === "home";
 
   const hasConnectedHub = snapshot.connectedHubCount > 0;
   const actualSolution = solveRobotFromMotorAngles(
@@ -140,7 +151,6 @@ export function HubSetupWizard({ controller, snapshot }: HubSetupWizardProps) {
         )
     : undefined;
 
-  // Gather per-leg connection, hip roll, and slider statuses
   const hipConnectedByLeg = new Map<LegId, boolean>();
   const slidersByLeg = new Map<LegId, SliderHomingStatus[]>();
   const sliderConnectedByLeg = new Map<LegId, boolean>();
@@ -183,9 +193,10 @@ export function HubSetupWizard({ controller, snapshot }: HubSetupWizardProps) {
         : "unhomed";
 
   const previewHighlight: HardwareHighlight | null =
-    activeStep === "connect" && selectedConnectHub
-      ? { kind: "hub", hubId: selectedConnectHub }
-      : null;
+    externalHighlight ??
+    (activeStep === "connect" && hoveredConnectHub
+      ? { kind: "hub", hubId: hoveredConnectHub }
+      : null);
 
   const [rearMin, rearMax] = config.leg.rearSliderRange;
   const [frontMin, frontMax] = config.leg.frontSliderRange;
@@ -193,7 +204,22 @@ export function HubSetupWizard({ controller, snapshot }: HubSetupWizardProps) {
   const frontSpan = Math.max(1e-6, frontMax - frontMin);
 
   return (
-    <div className="flex flex-col gap-5">
+    <section
+      aria-label={m.calibration_section_title()}
+      className="flex flex-col gap-4"
+    >
+      <div className="flex items-center justify-between gap-2">
+        <Text as="h3" variant="heading">
+          {m.calibration_section_title()}
+        </Text>
+        {isRobotReady && (
+          <Badge variant="success">
+            <CheckIcon data-icon="inline-start" aria-hidden="true" />
+            {m.setup_ready_badge()}
+          </Badge>
+        )}
+      </div>
+
       <nav
         aria-label={m.calibration_section_title()}
         className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
@@ -203,52 +229,55 @@ export function HubSetupWizard({ controller, snapshot }: HubSetupWizardProps) {
           label={m.setup_step_connect()}
           active={activeStep === "connect"}
           done={snapshot.connected}
-          onClick={() => setActiveStep("connect")}
+          onClick={() => setManualStep("connect")}
         />
         <StepButton
           index={1}
           label={m.setup_step_hips()}
           active={activeStep === "hips"}
           done={allConnectedHipsCentered}
-          onClick={() => setActiveStep("hips")}
+          onClick={() => setManualStep("hips")}
         />
         <StepButton
           index={2}
           label={m.setup_step_home()}
           active={activeStep === "home"}
           done={snapshot.allSlidersHomed}
-          onClick={() => setActiveStep("home")}
+          onClick={() => setManualStep("home")}
         />
       </nav>
 
-      <section className="grid grid-cols-1 overflow-hidden rounded-lg border border-border bg-card lg:grid-cols-12">
+      <div className="grid grid-cols-1 overflow-hidden rounded-lg border border-border bg-card lg:grid-cols-12">
         {/* Live 3D Visual Stage */}
-        <div className="relative flex h-72 min-h-0 flex-col border-b border-border bg-[#141518] lg:col-span-7 lg:h-[430px] lg:border-r lg:border-b-0">
+        <div className="relative flex h-72 min-h-0 flex-col border-b border-border bg-[#141518] lg:col-span-7 lg:h-[420px] lg:border-r lg:border-b-0">
           <RobotViewport
             config={config}
             solution={actualSolution}
             sampleLiveSolution={sampleLiveSolution}
             highlight={previewHighlight}
-            onClearHighlight={() => setSelectedConnectHub(null)}
+            onClearHighlight={() => {
+              setHoveredConnectHub(null);
+              onClearExternalHighlight();
+            }}
             showAxes={false}
-            inverted={activeStep === "hips"}
+            inverted={isInvertedView}
             persistCamera={false}
             showToolbar={false}
           />
-          {activeStep === "hips" && (
+          {isInvertedView && (
             <div className="pointer-events-none absolute top-3 left-3">
               <Badge variant="secondary">{m.setup_hips_badge_inverted()}</Badge>
             </div>
           )}
         </div>
 
-        {/* Focused Step Controls */}
+        {/* Focused Calibration Controls */}
         <div className="flex flex-col justify-between gap-5 p-5 lg:col-span-5">
-          {activeStep === "connect" && (
+          {activeStep === "connect" ? (
             <>
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-2">
-                  <Text as="h3" variant="heading">
+                  <Text as="h4" variant="heading">
                     {m.setup_step_connect()}
                   </Text>
                   <Badge variant={snapshot.connected ? "success" : "secondary"}>
@@ -270,13 +299,13 @@ export function HubSetupWizard({ controller, snapshot }: HubSetupWizardProps) {
                     const isBusy =
                       hub.connectionState === "connecting" ||
                       hub.connectionState === "flashing";
-                    const isSelected = selectedConnectHub === hubId;
+                    const isSelected = hoveredConnectHub === hubId;
 
                     return (
                       <div
                         key={hubId}
-                        onMouseEnter={() => setSelectedConnectHub(hubId)}
-                        onMouseLeave={() => setSelectedConnectHub(null)}
+                        onMouseEnter={() => setHoveredConnectHub(hubId)}
+                        onMouseLeave={() => setHoveredConnectHub(null)}
                         className={cn(
                           "flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-background/60 p-3 transition-colors",
                           isSelected && "border-primary/60 bg-primary/5"
@@ -342,22 +371,18 @@ export function HubSetupWizard({ controller, snapshot }: HubSetupWizardProps) {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="default"
-                  size="lg"
-                  className="flex-1"
-                  disabled={!hasConnectedHub}
-                  onClick={() => setActiveStep("hips")}
-                >
-                  {m.setup_step_next_hips()}
-                  <ArrowRightIcon className="size-4" aria-hidden="true" />
-                </Button>
-              </div>
+              <Button
+                variant="default"
+                size="lg"
+                className="w-full"
+                disabled={!hasConnectedHub}
+                onClick={() => setManualStep("hips")}
+              >
+                {m.setup_step_next_hips()}
+                <ArrowRightIcon className="size-4" aria-hidden="true" />
+              </Button>
             </>
-          )}
-
-          {activeStep === "hips" && (
+          ) : activeStep === "hips" ? (
             <>
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-2">
@@ -366,7 +391,7 @@ export function HubSetupWizard({ controller, snapshot }: HubSetupWizardProps) {
                       className="size-4 text-muted-foreground"
                       aria-hidden="true"
                     />
-                    <Text as="h3" variant="heading">
+                    <Text as="h4" variant="heading">
                       {m.calibration_hips_title()}
                     </Text>
                   </div>
@@ -433,16 +458,14 @@ export function HubSetupWizard({ controller, snapshot }: HubSetupWizardProps) {
                   variant="ghost"
                   size="lg"
                   className="w-full"
-                  onClick={() => setActiveStep("home")}
+                  onClick={() => setManualStep("home")}
                 >
                   {m.setup_step_next_home()}
                   <ArrowRightIcon className="size-4" aria-hidden="true" />
                 </Button>
               </div>
             </>
-          )}
-
-          {activeStep === "home" && (
+          ) : (
             <>
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-2">
@@ -451,7 +474,7 @@ export function HubSetupWizard({ controller, snapshot }: HubSetupWizardProps) {
                       className="size-4 text-muted-foreground"
                       aria-hidden="true"
                     />
-                    <Text as="h3" variant="heading">
+                    <Text as="h4" variant="heading">
                       {m.calibration_sliders_title()}
                     </Text>
                   </div>
@@ -532,7 +555,7 @@ export function HubSetupWizard({ controller, snapshot }: HubSetupWizardProps) {
                       "w-full"
                     )}
                   >
-                    {m.setup_open_robot()}
+                    {m.setup_control_robot()}
                     <ArrowRightIcon className="size-4" aria-hidden="true" />
                   </Link>
                 )}
@@ -540,7 +563,7 @@ export function HubSetupWizard({ controller, snapshot }: HubSetupWizardProps) {
             </>
           )}
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
   );
 }

@@ -82,26 +82,20 @@ function HubsRequiredState() {
       description={m.controls_hubs_required_description()}
     >
       <Link
-        to="/hubs"
+        to="/setup"
         className={cn(
           buttonVariants({ variant: "default", size: "lg" }),
           "w-full"
         )}
       >
-        {m.controls_hubs_required_action()}
+        {m.controls_go_to_setup()}
         <ChevronRightIcon className="size-4" aria-hidden="true" />
       </Link>
     </EmptyState>
   );
 }
 
-function HomingRequiredState({
-  isHoming,
-  onHomeSliders,
-}: {
-  isHoming: boolean;
-  onHomeSliders: () => void;
-}) {
+function HomingRequiredState() {
   return (
     <EmptyState
       icon={
@@ -110,30 +104,16 @@ function HomingRequiredState({
       title={m.controls_homing_required_title()}
       description={m.controls_homing_required_description()}
     >
-      <div className="flex w-full flex-col gap-2">
-        <Button
-          variant="default"
-          size="lg"
-          className="w-full"
-          disabled={isHoming}
-          onClick={onHomeSliders}
-        >
-          <HomeIcon className="size-4" aria-hidden="true" />
-          {isHoming
-            ? m.calibration_sliders_homing_button()
-            : m.controls_homing_required_action()}
-        </Button>
-        <Link
-          to="/hubs"
-          className={cn(
-            buttonVariants({ variant: "outline", size: "lg" }),
-            "w-full"
-          )}
-        >
-          {m.controls_homing_open_hubs()}
-          <ChevronRightIcon className="size-4" aria-hidden="true" />
-        </Link>
-      </div>
+      <Link
+        to="/setup"
+        className={cn(
+          buttonVariants({ variant: "default", size: "lg" }),
+          "w-full"
+        )}
+      >
+        {m.controls_go_to_setup()}
+        <ChevronRightIcon className="size-4" aria-hidden="true" />
+      </Link>
     </EmptyState>
   );
 }
@@ -216,17 +196,6 @@ function RobotPage() {
     setCommandedPose(nextPose);
     const nextSolution = solveRobotBodyPose(config, nextPose, nominalFeet);
     controller.moveToTargets(extractMotorsByLeg(nextSolution));
-  };
-
-  const handleHomeSliders = async () => {
-    await controller.homeSliders();
-    const homedSolution = solveRobotFromMotorAngles(
-      config,
-      controller.getSnapshot().motorsByLeg,
-      nominalFeet
-    );
-    setCommandedPose(homedSolution.bodyPose);
-    setStagedPose(homedSolution.bodyPose);
   };
 
   const handleSelectPreset = (preset: BodyPosePreset) => {
@@ -407,12 +376,7 @@ function RobotPage() {
                       onResetPose={handleResetPose}
                     />
                   ) : (
-                    <HomingRequiredState
-                      isHoming={hubSnapshot.isHoming}
-                      onHomeSliders={() => {
-                        void handleHomeSliders();
-                      }}
-                    />
+                    <HomingRequiredState />
                   )}
                 </TabsContent>
 

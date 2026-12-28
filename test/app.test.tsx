@@ -262,7 +262,7 @@ describe("RobotPage", () => {
     ).not.toBeInTheDocument();
     expect(within(drawer).getByText("Pose feasible")).toBeInTheDocument();
 
-    // Switching to Hardware disconnects hubs and replaces control tabs with an Open Hubs gate
+    // Switching to Hardware disconnects hubs and replaces control tabs with a Go to Setup gate
     const header = screen.getByRole("banner");
     const hardwareBtn = within(header).getByRole("button", {
       name: "Hardware",
@@ -278,8 +278,8 @@ describe("RobotPage", () => {
       within(drawer).getByText("Connect both hubs to control the robot.")
     ).toBeInTheDocument();
     expect(
-      within(drawer).getByRole("link", { name: "Connect Hubs" })
-    ).toHaveAttribute("href", "/hubs");
+      within(drawer).getByRole("link", { name: "Go to Setup" })
+    ).toHaveAttribute("href", "/setup");
     expect(
       within(drawer).queryByRole("button", { name: "Emergency Stop" })
     ).not.toBeInTheDocument();
@@ -302,7 +302,7 @@ describe("RobotPage", () => {
     const navLinks = within(nav).getAllByRole("link");
     expect(navLinks.map((link) => link.getAttribute("href"))).toEqual([
       "/",
-      "/hubs",
+      "/setup",
       "/submodels",
       "/parts",
     ]);
@@ -727,29 +727,22 @@ describe("SubmodelsPage", () => {
   });
 });
 
-describe("HubsPage", () => {
-  it("renders the /hubs Setup and Diagnostics tabs and switches between Simulated and Hardware mode", async () => {
+describe("SetupPage", () => {
+  it("renders the /setup Calibration stepper and Hub cards and switches between Simulated and Hardware mode", async () => {
     const user = userEvent.setup();
-    renderApp("/hubs");
+    renderApp("/setup");
 
     expect(
-      await screen.findByRole("heading", { name: "Hubs" })
-    ).toBeInTheDocument();
-
-    // Setup tab is active by default with 3-step stepper
-    expect(screen.getByRole("tab", { name: "Setup" })).toHaveAttribute(
-      "aria-selected",
-      "true"
-    );
-    const stepper = screen.getByRole("navigation", { name: "Calibration" });
-    expect(
-      within(stepper).getByRole("button", { name: /Connect/ })
+      await screen.findByRole("heading", { name: "Setup" })
     ).toBeInTheDocument();
     expect(
-      within(stepper).getByRole("button", { name: /Align Hips/ })
+      screen.getByRole("heading", { name: "Calibration" })
     ).toBeInTheDocument();
     expect(
-      within(stepper).getByRole("button", { name: /Home Legs/ })
+      screen.getByRole("heading", { name: "Front Hub" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Rear Hub" })
     ).toBeInTheDocument();
 
     const header = screen.getByRole("banner");
@@ -764,22 +757,21 @@ describe("HubsPage", () => {
     expect(simulatedBtn).toHaveAttribute("aria-pressed", "true");
     expect(hardwareBtn).toHaveAttribute("aria-pressed", "false");
 
-    // Switch to Diagnostics tab to inspect per-port motor controls
-    await user.click(screen.getByRole("tab", { name: "Diagnostics" }));
+    // Stepper is always visible with Connect, Align Hips, and Home Legs
+    const stepper = screen.getByRole("navigation", { name: "Calibration" });
     expect(
-      screen.getByRole("heading", { name: "Front Hub" })
+      within(stepper).getByRole("button", { name: /Connect/ })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Rear Hub" })
+      within(stepper).getByRole("button", { name: /Align Hips/ })
+    ).toBeInTheDocument();
+    expect(
+      within(stepper).getByRole("button", { name: /Home Legs/ })
     ).toBeInTheDocument();
 
-    // Wait for simulated hubs to connect
     await waitFor(() => {
-      expect(
-        screen.getAllByRole("button", { name: "Disconnect" })
-      ).toHaveLength(2);
+      expect(within(header).getByText("2/2")).toBeInTheDocument();
     });
-    expect(within(header).getByText("2/2")).toBeInTheDocument();
 
     expect(
       screen.getAllByRole("button", { name: "Jog -15°" })[0]
@@ -788,7 +780,7 @@ describe("HubsPage", () => {
       screen.getAllByRole("button", { name: "Jog +15°" })[0]
     ).toBeEnabled();
 
-    // Disconnecting one hub updates header count to 1/2 while keeping Emergency Stop active
+    // Disconnecting one hub updates header count to 1/2
     await user.click(screen.getAllByRole("button", { name: "Disconnect" })[0]!);
     await waitFor(() => {
       expect(within(header).getByText("1/2")).toBeInTheDocument();
@@ -797,17 +789,14 @@ describe("HubsPage", () => {
       screen.getByRole("button", { name: "Emergency Stop" })
     ).toBeEnabled();
 
-    // Switching to Hardware disconnects simulated hubs and keeps the same card layout
+    // Switching to Hardware disconnects simulated hubs
     await user.click(hardwareBtn);
     expect(hardwareBtn).toHaveAttribute("aria-pressed", "true");
     expect(simulatedBtn).toHaveAttribute("aria-pressed", "false");
 
     await waitFor(() => {
-      expect(screen.getAllByRole("button", { name: "Connect" })).toHaveLength(
-        2
-      );
+      expect(within(header).getByText("0/2")).toBeInTheDocument();
     });
-    expect(within(header).getByText("0/2")).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Emergency Stop" })
     ).toBeDisabled();
@@ -816,14 +805,15 @@ describe("HubsPage", () => {
     ).toBeDisabled();
   });
 
-  it("supports stepping through Setup on /hubs, gating Pose Control on /, and re-homing legs", async () => {
+  it("supports upside-down calibration steps on /setup and links back from the / unhomed gate", async () => {
     const user = userEvent.setup();
-    renderApp("/hubs");
+    renderApp("/setup");
 
-    // Step 2: Align Hips shows inverted visual indicator and Align & Lock action
     const stepper = await screen.findByRole("navigation", {
       name: "Calibration",
     });
+
+    // Align Hips shows the upside-down view and Hip Assembly controls
     await user.click(
       within(stepper).getByRole("button", { name: /Align Hips/ })
     );
@@ -832,13 +822,14 @@ describe("HubsPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("Upside down")).toBeInTheDocument();
 
-    // Step 3: Home Legs allows resetting homing
+    // Home Legs keeps the robot upside down and allows resetting homing
     await user.click(
       within(stepper).getByRole("button", { name: /Home Legs/ })
     );
     expect(
       screen.getByRole("heading", { name: "Leg Homing" })
     ).toBeInTheDocument();
+    expect(screen.getByText("Upside down")).toBeInTheDocument();
 
     const resetHomingBtn = screen.getByRole("button", {
       name: "Reset",
@@ -852,7 +843,7 @@ describe("HubsPage", () => {
       expect(resetHomingBtn).toBeDisabled();
     });
 
-    // Navigating to / shows the unhomed gate in the Pose tab
+    // Navigating to / shows the simple unhomed gate linking back to /setup (no inline Home Legs button)
     const nav = screen.getByRole("navigation", { name: "Primary navigation" });
     await user.click(within(nav).getByRole("link", { name: "Robot" }));
 
@@ -862,19 +853,29 @@ describe("HubsPage", () => {
     expect(
       within(drawer).getByRole("heading", { name: "Legs not homed" })
     ).toBeInTheDocument();
+    expect(
+      within(drawer).queryByRole("button", { name: "Home Legs" })
+    ).not.toBeInTheDocument();
 
-    await user.click(within(drawer).getByRole("button", { name: "Home Legs" }));
+    const goToSetupLink = within(drawer).getByRole("link", {
+      name: "Go to Setup",
+    });
+    expect(goToSetupLink).toHaveAttribute("href", "/setup");
 
+    // Following Go to Setup returns to /setup where homing completes cleanly
+    await user.click(goToSetupLink);
+    expect(
+      await screen.findByRole("heading", { name: "Leg Homing" })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Home Legs" }));
     await waitFor(
       () => {
         expect(
-          within(drawer).queryByRole("heading", { name: "Legs not homed" })
-        ).not.toBeInTheDocument();
+          screen.getByRole("link", { name: "Control Robot" })
+        ).toBeInTheDocument();
       },
       { timeout: 5000 }
     );
-    expect(
-      within(drawer).getByRole("button", { name: "Reset Pose" })
-    ).toBeInTheDocument();
   });
 });

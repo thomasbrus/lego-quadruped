@@ -83,12 +83,12 @@ export function AppHeader() {
             {m.nav_robot()}
           </Link>
           <Link
-            to="/hubs"
+            to="/setup"
             activeOptions={{ includeSearch: false }}
             className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground [&.active]:bg-accent [&.active]:text-foreground"
           >
             <CpuIcon className="size-3.5" />
-            {m.nav_hubs()}
+            {m.nav_setup()}
             <Badge
               variant={snapshot.connected ? "success" : "secondary"}
               className="px-1.5 py-0 text-xs tabular-nums"

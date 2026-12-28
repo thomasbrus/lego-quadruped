@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { cn } from "cn";
 import {
   BatteryIcon,
   CpuIcon,
@@ -9,6 +10,7 @@ import {
   UnplugIcon,
 } from "lucide-react";
 import type { PortName } from "pybricks-direct";
+import { useState } from "react";
 
 import { getHomingStatusLabel } from "@/components/hubs/calibration-gauges";
 import {
@@ -29,12 +31,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
 import {
   HUB_IDS,
   getActuatorMotorSize,
+  isSameHardwareHighlight,
   useDualHub,
+  type HardwareHighlight,
   type HubId,
   type ManagedHubSnapshot,
   type PortTelemetryState,
@@ -43,26 +46,54 @@ import { m } from "@/paraglide/messages";
 
 const JOG_STEP_DEG = 15;
 
-export const Route = createFileRoute("/hubs")({
-  component: HubsPage,
+export const Route = createFileRoute("/setup")({
+  component: SetupPage,
 });
 
 interface MotorTestRowProps {
+  hubId: HubId;
   hubConnected: boolean;
   port: PortTelemetryState;
+  selectedHighlight: HardwareHighlight | null;
+  onToggleHighlight: (highlight: HardwareHighlight) => void;
   onJog: (port: PortName, deltaDeg: number) => void;
 }
 
-function MotorTestRow({ hubConnected, port, onJog }: MotorTestRowProps) {
+function MotorTestRow({
+  hubId,
+  hubConnected,
+  port,
+  selectedHighlight,
+  onToggleHighlight,
+  onJog,
+}: MotorTestRowProps) {
   const motorSize = getActuatorMotorSize(port.role);
   const unhomedBadgeStatus =
     hubConnected && port.homingStatus && port.homingStatus !== "homed"
       ? port.homingStatus
       : null;
+  const target: HardwareHighlight = {
+    kind: "port",
+    hubId,
+    port: port.port,
+    legId: port.legId,
+    role: port.role,
+  };
+  const isSelected = isSameHardwareHighlight(selectedHighlight, target);
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
-      <div className="flex min-w-0 items-center gap-2">
+    <div
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-2 px-3 py-2 transition-colors",
+        isSelected && "bg-primary/15 ring-1 ring-primary/60 ring-inset"
+      )}
+    >
+      <button
+        type="button"
+        aria-pressed={isSelected}
+        onClick={() => onToggleHighlight(target)}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded text-left focus-visible:outline-2 focus-visible:outline-ring"
+      >
         <PortBadge port={port.port} />
         <Text variant="body" weight="medium" className="truncate">
           {getRoleLabel(port.role)}
@@ -86,7 +117,7 @@ function MotorTestRow({ hubConnected, port, onJog }: MotorTestRowProps) {
         {port.stalled && (
           <Badge variant="destructive">{m.hubs_port_stalled()}</Badge>
         )}
-      </div>
+      </button>
 
       <div className="flex shrink-0 items-center gap-2">
         <div className="flex min-w-20 items-center justify-end gap-1.5">
@@ -119,6 +150,8 @@ function MotorTestRow({ hubConnected, port, onJog }: MotorTestRowProps) {
 
 interface HubSetupCardProps {
   hub: ManagedHubSnapshot;
+  selectedHighlight: HardwareHighlight | null;
+  onToggleHighlight: (highlight: HardwareHighlight) => void;
   onConnect: (hubId: HubId) => void;
   onDisconnect: (hubId: HubId) => void;
   onJogMotor: (hubId: HubId, port: PortName, deltaDeg: number) => void;
@@ -126,6 +159,8 @@ interface HubSetupCardProps {
 
 function HubSetupCard({
   hub,
+  selectedHighlight,
+  onToggleHighlight,
   onConnect,
   onDisconnect,
   onJogMotor,
@@ -134,11 +169,21 @@ function HubSetupCard({
   const isBusy =
     hub.connectionState === "connecting" || hub.connectionState === "flashing";
   const legGroups = groupPortsByLeg(hub.ports);
+  const hubTarget: HardwareHighlight = { kind: "hub", hubId: hub.id };
+  const isHubSelected = isSameHardwareHighlight(selectedHighlight, hubTarget);
 
   return (
     <section className="flex flex-col gap-4 rounded-lg border border-border bg-card p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-pressed={isHubSelected}
+          onClick={() => onToggleHighlight(hubTarget)}
+          className={cn(
+            "-mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring",
+            isHubSelected && "bg-primary/15 ring-1 ring-primary/60"
+          )}
+        >
           <CpuIcon
             className="size-4 text-muted-foreground"
             aria-hidden="true"
@@ -149,7 +194,7 @@ function HubSetupCard({
           <Badge variant={isConnected ? "success" : "secondary"}>
             {getConnectionStatusLabel(hub.connectionState)}
           </Badge>
-        </div>
+        </button>
 
         {isConnected ? (
           <Button
@@ -203,8 +248,11 @@ function HubSetupCard({
             {group.ports.map((port) => (
               <MotorTestRow
                 key={port.port}
+                hubId={hub.id}
                 hubConnected={isConnected}
                 port={port}
+                selectedHighlight={selectedHighlight}
+                onToggleHighlight={onToggleHighlight}
                 onJog={(portName, deltaDeg) =>
                   onJogMotor(hub.id, portName, deltaDeg)
                 }
@@ -217,61 +265,61 @@ function HubSetupCard({
   );
 }
 
-function HubsPage() {
+function SetupPage() {
   const { controller, snapshot } = useDualHub();
+  const [selectedHighlight, setSelectedHighlight] =
+    useState<HardwareHighlight | null>(null);
+
+  const handleToggleHighlight = (target: HardwareHighlight) => {
+    setSelectedHighlight((prev) =>
+      isSameHardwareHighlight(prev, target) ? null : target
+    );
+  };
 
   return (
     <PageShell className="gap-6">
-      <Tabs defaultValue="setup" className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-4">
-            <Text as="h2" variant="title">
-              {m.hubs_page_title()}
-            </Text>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Text as="h2" variant="title">
+          {m.setup_page_title()}
+        </Text>
 
-            <TabsList>
-              <TabsTrigger value="setup">{m.hubs_tab_setup()}</TabsTrigger>
-              <TabsTrigger value="diagnostics">
-                {m.hubs_tab_diagnostics()}
-              </TabsTrigger>
-            </TabsList>
-          </div>
+        <Button
+          variant="destructive"
+          size="sm"
+          disabled={snapshot.connectedHubCount === 0}
+          onClick={() => controller.emergencyStop()}
+        >
+          <OctagonXIcon className="size-4" />
+          {m.controls_emergency_stop()}
+        </Button>
+      </div>
 
-          <Button
-            variant="destructive"
-            size="sm"
-            disabled={snapshot.connectedHubCount === 0}
-            onClick={() => controller.emergencyStop()}
-          >
-            <OctagonXIcon className="size-4" />
-            {m.controls_emergency_stop()}
-          </Button>
-        </div>
+      <HubSetupWizard
+        controller={controller}
+        snapshot={snapshot}
+        externalHighlight={selectedHighlight}
+        onClearExternalHighlight={() => setSelectedHighlight(null)}
+      />
 
-        <TabsContent value="setup" className="data-hidden:hidden">
-          <HubSetupWizard controller={controller} snapshot={snapshot} />
-        </TabsContent>
-
-        <TabsContent value="diagnostics" className="data-hidden:hidden">
-          <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-            {HUB_IDS.map((hubId) => (
-              <HubSetupCard
-                key={hubId}
-                hub={snapshot.hubs[hubId]}
-                onConnect={(id) => {
-                  void controller.connectHub(id);
-                }}
-                onDisconnect={(id) => {
-                  void controller.disconnectHub(id);
-                }}
-                onJogMotor={(id, port, deltaDeg) => {
-                  controller.jogMotor(id, port, deltaDeg);
-                }}
-              />
-            ))}
-          </section>
-        </TabsContent>
-      </Tabs>
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        {HUB_IDS.map((hubId) => (
+          <HubSetupCard
+            key={hubId}
+            hub={snapshot.hubs[hubId]}
+            selectedHighlight={selectedHighlight}
+            onToggleHighlight={handleToggleHighlight}
+            onConnect={(id) => {
+              void controller.connectHub(id);
+            }}
+            onDisconnect={(id) => {
+              void controller.disconnectHub(id);
+            }}
+            onJogMotor={(id, port, deltaDeg) => {
+              controller.jogMotor(id, port, deltaDeg);
+            }}
+          />
+        ))}
+      </section>
     </PageShell>
   );
 }
