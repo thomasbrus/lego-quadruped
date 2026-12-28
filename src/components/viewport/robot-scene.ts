@@ -45,6 +45,7 @@ export const parseRobotCameraState = parseCameraState;
 export interface RobotSceneOptions {
   assembly?: RobotAssembly;
   showAxes?: boolean;
+  inverted?: boolean;
   initialCameraState?: RobotCameraState;
   onCameraChange?: (state: RobotCameraState) => void;
 }
@@ -64,12 +65,14 @@ export class RobotScene {
   private readonly cameraRig: CameraRig;
   private readonly assembly: RobotAssembly;
   private readonly centerPivotVerticalOffset: number;
+  private readonly robotRoot: THREE.Group;
   private readonly bodyGroup: THREE.Group;
   private ghostRig: GhostRig | null = null;
   private readonly highlighter = new HardwareHighlighter();
   private readonly axesGroup: THREE.Group;
   private readonly legVisuals: Record<LegId, LegVisuals>;
   private readonly supportPolyLine: THREE.LineLoop;
+  private inverted = false;
   private readonly resizeObserver: ResizeObserver;
   private liveSolutionSampler: (() => RobotPoseSolution | null) | null = null;
   private lastFrameTime = performance.now();
@@ -131,10 +134,14 @@ export class RobotScene {
     this.addLights();
     this.addGround();
 
+    this.robotRoot = new THREE.Group();
+    this.robotRoot.name = "robot-root";
+    this.scene.add(this.robotRoot);
+
     this.bodyGroup = new THREE.Group();
     this.bodyGroup.name = "robot-body";
     this.bodyGroup.add(buildChassisAssemblyGroup(this.assembly));
-    this.scene.add(this.bodyGroup);
+    this.robotRoot.add(this.bodyGroup);
 
     const bodySize = new THREE.Box3()
       .setFromObject(this.bodyGroup)
@@ -169,7 +176,11 @@ export class RobotScene {
     for (const id of LEG_IDS) {
       const leg = createLegVisuals(id, config, this.assembly, this.bodyGroup);
       this.legVisuals[id] = leg;
-      this.scene.add(leg.linkageGroup);
+      this.robotRoot.add(leg.linkageGroup);
+    }
+
+    if (options.inverted) {
+      this.setInverted(true);
     }
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
@@ -307,6 +318,20 @@ export class RobotScene {
 
   public setAxesVisible(visible: boolean) {
     this.axesGroup.visible = visible;
+  }
+
+  public setInverted(inverted: boolean) {
+    if (this.inverted === inverted) return;
+    this.inverted = inverted;
+    if (inverted) {
+      this.robotRoot.rotation.set(Math.PI, 0, 0);
+      this.robotRoot.position.set(0, this.config.body.nominalHeight + 4, 0);
+      this.supportPolyLine.visible = false;
+    } else {
+      this.robotRoot.rotation.set(0, 0, 0);
+      this.robotRoot.position.set(0, 0, 0);
+      this.supportPolyLine.visible = true;
+    }
   }
 
   public hasCustomCameraState(): boolean {

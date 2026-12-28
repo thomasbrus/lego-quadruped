@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { getLegLabel, getMotorSizeLabel } from "@/components/hubs/hub-labels";
 import { Text } from "@/components/ui/text";
-import type { ActuatorMotorSize, PortTelemetryState } from "@/hubs";
+import type { MotorSize, PortTelemetryState } from "@/hubs";
 import { m } from "@/paraglide/messages";
 import type { LegId } from "@/robot";
 
@@ -28,7 +28,7 @@ export function PortBadge({ port, size = "md" }: PortBadgeProps) {
 }
 
 interface MotorSizeChipProps {
-  motorSize: ActuatorMotorSize;
+  motorSize: MotorSize;
 }
 
 export function MotorSizeChip({ motorSize }: MotorSizeChipProps) {

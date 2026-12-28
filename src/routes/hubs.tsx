@@ -10,16 +10,14 @@ import {
 } from "lucide-react";
 import type { PortName } from "pybricks-direct";
 
-import {
-  CalibrationCards,
-  getHomingStatusLabel,
-} from "@/components/hubs/calibration-cards";
+import { getHomingStatusLabel } from "@/components/hubs/calibration-gauges";
 import {
   getConnectionStatusLabel,
   getHubTitle,
   getRoleLabel,
   groupPortsByLeg,
 } from "@/components/hubs/hub-labels";
+import { HubSetupWizard } from "@/components/hubs/hub-setup-wizard";
 import {
   LegPortGroup,
   MotorAngleReadout,
@@ -31,6 +29,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
 import {
   HUB_IDS,
@@ -223,55 +222,56 @@ function HubsPage() {
 
   return (
     <PageShell className="gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <Text as="h2" variant="title">
-          {m.hubs_page_title()}
-        </Text>
+      <Tabs defaultValue="setup" className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-4">
+            <Text as="h2" variant="title">
+              {m.hubs_page_title()}
+            </Text>
 
-        <Button
-          variant="destructive"
-          size="sm"
-          disabled={snapshot.connectedHubCount === 0}
-          onClick={() => controller.emergencyStop()}
-        >
-          <OctagonXIcon className="size-4" />
-          {m.controls_emergency_stop()}
-        </Button>
-      </div>
+            <TabsList>
+              <TabsTrigger value="setup">{m.hubs_tab_setup()}</TabsTrigger>
+              <TabsTrigger value="diagnostics">
+                {m.hubs_tab_diagnostics()}
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
-      <CalibrationCards
-        snapshot={snapshot}
-        onZeroHips={() => {
-          void controller.zeroHips();
-        }}
-        onReleaseHips={() => {
-          void controller.releaseHips();
-        }}
-        onHomeSliders={() => {
-          void controller.homeSliders();
-        }}
-        onClearHoming={() => {
-          void controller.clearHoming();
-        }}
-      />
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={snapshot.connectedHubCount === 0}
+            onClick={() => controller.emergencyStop()}
+          >
+            <OctagonXIcon className="size-4" />
+            {m.controls_emergency_stop()}
+          </Button>
+        </div>
 
-      <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {HUB_IDS.map((hubId) => (
-          <HubSetupCard
-            key={hubId}
-            hub={snapshot.hubs[hubId]}
-            onConnect={(id) => {
-              void controller.connectHub(id);
-            }}
-            onDisconnect={(id) => {
-              void controller.disconnectHub(id);
-            }}
-            onJogMotor={(id, port, deltaDeg) => {
-              controller.jogMotor(id, port, deltaDeg);
-            }}
-          />
-        ))}
-      </section>
+        <TabsContent value="setup" className="data-hidden:hidden">
+          <HubSetupWizard controller={controller} snapshot={snapshot} />
+        </TabsContent>
+
+        <TabsContent value="diagnostics" className="data-hidden:hidden">
+          <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {HUB_IDS.map((hubId) => (
+              <HubSetupCard
+                key={hubId}
+                hub={snapshot.hubs[hubId]}
+                onConnect={(id) => {
+                  void controller.connectHub(id);
+                }}
+                onDisconnect={(id) => {
+                  void controller.disconnectHub(id);
+                }}
+                onJogMotor={(id, port, deltaDeg) => {
+                  controller.jogMotor(id, port, deltaDeg);
+                }}
+              />
+            ))}
+          </section>
+        </TabsContent>
+      </Tabs>
     </PageShell>
   );
 }

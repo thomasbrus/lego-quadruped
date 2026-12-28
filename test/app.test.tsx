@@ -728,18 +728,28 @@ describe("SubmodelsPage", () => {
 });
 
 describe("HubsPage", () => {
-  it("renders the /hubs setup page and switches between Simulated and Hardware mode", async () => {
+  it("renders the /hubs Setup and Diagnostics tabs and switches between Simulated and Hardware mode", async () => {
     const user = userEvent.setup();
     renderApp("/hubs");
 
     expect(
       await screen.findByRole("heading", { name: "Hubs" })
     ).toBeInTheDocument();
+
+    // Setup tab is active by default with 3-step stepper
+    expect(screen.getByRole("tab", { name: "Setup" })).toHaveAttribute(
+      "aria-selected",
+      "true"
+    );
+    const stepper = screen.getByRole("navigation", { name: "Calibration" });
     expect(
-      screen.getByRole("heading", { name: "Front Hub" })
+      within(stepper).getByRole("button", { name: /Connect/ })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Rear Hub" })
+      within(stepper).getByRole("button", { name: /Align Hips/ })
+    ).toBeInTheDocument();
+    expect(
+      within(stepper).getByRole("button", { name: /Home Legs/ })
     ).toBeInTheDocument();
 
     const header = screen.getByRole("banner");
@@ -753,6 +763,15 @@ describe("HubsPage", () => {
 
     expect(simulatedBtn).toHaveAttribute("aria-pressed", "true");
     expect(hardwareBtn).toHaveAttribute("aria-pressed", "false");
+
+    // Switch to Diagnostics tab to inspect per-port motor controls
+    await user.click(screen.getByRole("tab", { name: "Diagnostics" }));
+    expect(
+      screen.getByRole("heading", { name: "Front Hub" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Rear Hub" })
+    ).toBeInTheDocument();
 
     // Wait for simulated hubs to connect
     await waitFor(() => {
@@ -797,13 +816,26 @@ describe("HubsPage", () => {
     ).toBeDisabled();
   });
 
-  it("supports clearing homing on /hubs, gating Pose Control on /, and re-homing legs", async () => {
+  it("supports stepping through Setup on /hubs, gating Pose Control on /, and re-homing legs", async () => {
     const user = userEvent.setup();
     renderApp("/hubs");
 
+    // Step 2: Align Hips shows inverted visual indicator and Align & Lock action
+    const stepper = await screen.findByRole("navigation", {
+      name: "Calibration",
+    });
+    await user.click(
+      within(stepper).getByRole("button", { name: /Align Hips/ })
+    );
     expect(
-      await screen.findByRole("heading", { name: "Hip Assembly" })
+      screen.getByRole("heading", { name: "Hip Assembly" })
     ).toBeInTheDocument();
+    expect(screen.getByText("Upside down")).toBeInTheDocument();
+
+    // Step 3: Home Legs allows resetting homing
+    await user.click(
+      within(stepper).getByRole("button", { name: /Home Legs/ })
+    );
     expect(
       screen.getByRole("heading", { name: "Leg Homing" })
     ).toBeInTheDocument();

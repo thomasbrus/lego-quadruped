@@ -85,8 +85,11 @@ interface RobotViewportProps {
   sampleLiveSolution?: () => RobotPoseSolution | null;
   highlight?: HardwareHighlight | null;
   onClearHighlight?: () => void;
-  showAxes: boolean;
-  onToggleAxes: () => void;
+  showAxes?: boolean;
+  onToggleAxes?: () => void;
+  inverted?: boolean;
+  persistCamera?: boolean;
+  showToolbar?: boolean;
   endControls?: ReactNode;
 }
 
@@ -97,8 +100,11 @@ export function RobotViewport({
   sampleLiveSolution,
   highlight = null,
   onClearHighlight,
-  showAxes,
+  showAxes = true,
   onToggleAxes,
+  inverted = false,
+  persistCamera = true,
+  showToolbar = true,
   endControls,
 }: RobotViewportProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -120,24 +126,27 @@ export function RobotViewport({
   const handleResetCamera = () => {
     sceneRef.current?.resetCamera();
     setProjectionMode("perspective");
-    clearHmrCameraState(ROBOT_CAMERA_STORAGE_KEY);
+    if (persistCamera) {
+      clearHmrCameraState(ROBOT_CAMERA_STORAGE_KEY);
+    }
   };
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
-    const savedCameraState = readHmrCameraState(
-      ROBOT_CAMERA_STORAGE_KEY,
-      parseRobotCameraState
-    );
+    const savedCameraState = persistCamera
+      ? readHmrCameraState(ROBOT_CAMERA_STORAGE_KEY, parseRobotCameraState)
+      : null;
 
     try {
       const scene = new RobotScene(el, config, {
         showAxes,
+        inverted,
         initialCameraState: savedCameraState ?? undefined,
-        onCameraChange: (state) =>
-          writeHmrCameraState(ROBOT_CAMERA_STORAGE_KEY, state),
+        onCameraChange: persistCamera
+          ? (state) => writeHmrCameraState(ROBOT_CAMERA_STORAGE_KEY, state)
+          : undefined,
       });
       sceneRef.current = scene;
       setProjectionMode(savedCameraState?.projectionMode ?? "perspective");
@@ -147,7 +156,7 @@ export function RobotViewport({
       scene.setHardwareHighlight(highlight);
 
       const persistCurrentState = () => {
-        if (scene.hasCustomCameraState()) {
+        if (persistCamera && scene.hasCustomCameraState()) {
           writeHmrCameraState(ROBOT_CAMERA_STORAGE_KEY, scene.getCameraState());
         }
       };
@@ -183,6 +192,10 @@ export function RobotViewport({
   }, [showAxes]);
 
   useEffect(() => {
+    sceneRef.current?.setInverted(inverted);
+  }, [inverted]);
+
+  useEffect(() => {
     sceneRef.current?.setHardwareHighlight(highlight);
   }, [highlight]);
 
@@ -200,29 +213,33 @@ export function RobotViewport({
         </div>
       )}
 
-      <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap items-start justify-between gap-2">
-        <CameraToolbar
-          projectionMode={projectionMode}
-          onSelectView={handleSelectView}
-          onChangeProjection={handleChangeProjection}
-          className="pointer-events-auto"
-        >
-          <AxesToggleButton
-            showAxes={showAxes}
-            onToggle={onToggleAxes}
-            inactiveVariant="ghost"
-          />
-        </CameraToolbar>
+      {showToolbar && (
+        <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap items-start justify-between gap-2">
+          <CameraToolbar
+            projectionMode={projectionMode}
+            onSelectView={handleSelectView}
+            onChangeProjection={handleChangeProjection}
+            className="pointer-events-auto"
+          >
+            {onToggleAxes && (
+              <AxesToggleButton
+                showAxes={showAxes}
+                onToggle={onToggleAxes}
+                inactiveVariant="ghost"
+              />
+            )}
+          </CameraToolbar>
 
-        <div className="pointer-events-auto ml-auto flex items-center gap-1">
-          <CameraZoomControls
-            onZoomOut={() => sceneRef.current?.zoomOut()}
-            onZoomIn={() => sceneRef.current?.zoomIn()}
-            onReset={handleResetCamera}
-          />
-          {endControls}
+          <div className="pointer-events-auto ml-auto flex items-center gap-1">
+            <CameraZoomControls
+              onZoomOut={() => sceneRef.current?.zoomOut()}
+              onZoomIn={() => sceneRef.current?.zoomIn()}
+              onReset={handleResetCamera}
+            />
+            {endControls}
+          </div>
         </div>
-      </div>
+      )}
 
       {highlight && (
         <ViewportHighlightPill
