@@ -6,9 +6,9 @@ import {
   CheckIcon,
   CpuIcon,
   CrosshairIcon,
-  HomeIcon,
   PlugIcon,
   RotateCcwIcon,
+  UnfoldHorizontalIcon,
   UnlockIcon,
   UnplugIcon,
 } from "lucide-react";
@@ -27,6 +27,7 @@ import {
   type HubId,
   type SliderHomingStatus,
 } from "@/hubs";
+import type { Vec3Tuple } from "@/lib/hmr-camera-state";
 import { m } from "@/paraglide/messages";
 import {
   LEG_IDS,
@@ -45,6 +46,9 @@ import {
 import { getConnectionStatusLabel, getHubTitle } from "./hub-labels";
 
 type CalibrationStepId = "connect" | "hips" | "home";
+
+const SETUP_CAMERA_TARGET: Vec3Tuple = [0, 11, 0];
+const SETUP_CAMERA_POS: Vec3Tuple = [28, 28, -58];
 
 interface HubSetupWizardProps {
   controller: DualHubController;
@@ -249,7 +253,7 @@ export function HubSetupWizard({
 
       <div className="grid grid-cols-1 overflow-hidden rounded-lg border border-border bg-card lg:grid-cols-12">
         {/* Live 3D Visual Stage */}
-        <div className="relative flex h-72 min-h-0 flex-col border-b border-border bg-[#141518] lg:col-span-7 lg:h-[420px] lg:border-r lg:border-b-0">
+        <div className="relative flex h-72 min-h-0 flex-col border-b border-border bg-[#141518] lg:col-span-7 lg:h-full lg:min-h-[420px] lg:border-r lg:border-b-0">
           <RobotViewport
             config={config}
             solution={actualSolution}
@@ -261,14 +265,11 @@ export function HubSetupWizard({
             }}
             showAxes={false}
             inverted={isInvertedView}
+            defaultTarget={SETUP_CAMERA_TARGET}
+            defaultCameraPos={SETUP_CAMERA_POS}
             persistCamera={false}
             showToolbar={false}
           />
-          {isInvertedView && (
-            <div className="pointer-events-none absolute top-3 left-3">
-              <Badge variant="secondary">{m.setup_hips_badge_inverted()}</Badge>
-            </div>
-          )}
         </div>
 
         {/* Focused Calibration Controls */}
@@ -372,13 +373,13 @@ export function HubSetupWizard({
               </div>
 
               <Button
-                variant="default"
+                variant={snapshot.connected ? "default" : "outline"}
                 size="lg"
                 className="w-full"
                 disabled={!hasConnectedHub}
                 onClick={() => setManualStep("hips")}
               >
-                {m.setup_step_next_hips()}
+                {m.setup_step_next()}
                 <ArrowRightIcon className="size-4" aria-hidden="true" />
               </Button>
             </>
@@ -430,7 +431,7 @@ export function HubSetupWizard({
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
-                    variant="default"
+                    variant={allConnectedHipsCentered ? "outline" : "default"}
                     size="lg"
                     className="flex-1"
                     disabled={!hasConnectedHub || snapshot.isHoming}
@@ -455,12 +456,12 @@ export function HubSetupWizard({
                 </div>
 
                 <Button
-                  variant="ghost"
+                  variant={allConnectedHipsCentered ? "default" : "outline"}
                   size="lg"
                   className="w-full"
                   onClick={() => setManualStep("home")}
                 >
-                  {m.setup_step_next_home()}
+                  {m.setup_step_next()}
                   <ArrowRightIcon className="size-4" aria-hidden="true" />
                 </Button>
               </div>
@@ -470,7 +471,7 @@ export function HubSetupWizard({
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <HomeIcon
+                    <UnfoldHorizontalIcon
                       className="size-4 text-muted-foreground"
                       aria-hidden="true"
                     />
@@ -521,7 +522,7 @@ export function HubSetupWizard({
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
-                    variant="default"
+                    variant={isRobotReady ? "outline" : "default"}
                     size="lg"
                     className="flex-1"
                     disabled={!hasConnectedHub || snapshot.isHoming}
@@ -529,7 +530,10 @@ export function HubSetupWizard({
                       void controller.homeSliders();
                     }}
                   >
-                    <HomeIcon className="size-4" aria-hidden="true" />
+                    <UnfoldHorizontalIcon
+                      className="size-4"
+                      aria-hidden="true"
+                    />
                     {snapshot.isHoming
                       ? m.calibration_sliders_homing_button()
                       : m.calibration_sliders_home_button()}
@@ -547,11 +551,11 @@ export function HubSetupWizard({
                   </Button>
                 </div>
 
-                {snapshot.allSlidersHomed && snapshot.connected && (
+                {isRobotReady && (
                   <Link
                     to="/"
                     className={cn(
-                      buttonVariants({ variant: "outline", size: "lg" }),
+                      buttonVariants({ variant: "default", size: "lg" }),
                       "w-full"
                     )}
                   >

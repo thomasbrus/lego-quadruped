@@ -15,6 +15,7 @@ import {
   readHmrCameraState,
   subscribeBeforeReload,
   writeHmrCameraState,
+  type Vec3Tuple,
 } from "@/lib/hmr-camera-state";
 import { m } from "@/paraglide/messages";
 import type { RobotConfig, RobotPoseSolution } from "@/robot";
@@ -88,6 +89,8 @@ interface RobotViewportProps {
   showAxes?: boolean;
   onToggleAxes?: () => void;
   inverted?: boolean;
+  defaultTarget?: Vec3Tuple;
+  defaultCameraPos?: Vec3Tuple;
   persistCamera?: boolean;
   showToolbar?: boolean;
   endControls?: ReactNode;
@@ -103,6 +106,8 @@ export function RobotViewport({
   showAxes = true,
   onToggleAxes,
   inverted = false,
+  defaultTarget,
+  defaultCameraPos,
   persistCamera = true,
   showToolbar = true,
   endControls,
@@ -143,6 +148,8 @@ export function RobotViewport({
       const scene = new RobotScene(el, config, {
         showAxes,
         inverted,
+        defaultTarget,
+        defaultCameraPos,
         initialCameraState: savedCameraState ?? undefined,
         onCameraChange: persistCamera
           ? (state) => writeHmrCameraState(ROBOT_CAMERA_STORAGE_KEY, state)

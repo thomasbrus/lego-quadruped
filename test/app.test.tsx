@@ -813,23 +813,23 @@ describe("SetupPage", () => {
       name: "Calibration",
     });
 
-    // Align Hips shows the upside-down view and Hip Assembly controls
+    // Align Hips shows Hip Assembly controls without a redundant upside-down badge
     await user.click(
       within(stepper).getByRole("button", { name: /Align Hips/ })
     );
     expect(
       screen.getByRole("heading", { name: "Hip Assembly" })
     ).toBeInTheDocument();
-    expect(screen.getByText("Upside down")).toBeInTheDocument();
+    expect(screen.queryByText("Upside down")).not.toBeInTheDocument();
 
-    // Home Legs keeps the robot upside down and allows resetting homing
+    // Home Legs shows Leg Homing controls and allows resetting homing
     await user.click(
       within(stepper).getByRole("button", { name: /Home Legs/ })
     );
     expect(
       screen.getByRole("heading", { name: "Leg Homing" })
     ).toBeInTheDocument();
-    expect(screen.getByText("Upside down")).toBeInTheDocument();
+    expect(screen.queryByText("Upside down")).not.toBeInTheDocument();
 
     const resetHomingBtn = screen.getByRole("button", {
       name: "Reset",

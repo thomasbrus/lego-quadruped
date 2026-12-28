@@ -7,6 +7,7 @@ import {
 } from "@/assembly";
 import { createAxisArrowsGroup } from "@/components/parts/axis-arrows";
 import type { HardwareHighlight } from "@/hubs";
+import type { Vec3Tuple } from "@/lib/hmr-camera-state";
 import { disposeObject3D } from "@/parts";
 import {
   LEG_IDS,
@@ -46,6 +47,8 @@ export interface RobotSceneOptions {
   assembly?: RobotAssembly;
   showAxes?: boolean;
   inverted?: boolean;
+  defaultTarget?: Vec3Tuple;
+  defaultCameraPos?: Vec3Tuple;
   initialCameraState?: RobotCameraState;
   onCameraChange?: (state: RobotCameraState) => void;
 }
@@ -108,6 +111,13 @@ export class RobotScene {
     this.renderer.toneMappingExposure = 1.1;
     container.appendChild(this.renderer.domElement);
 
+    const defaultTarget = options.defaultTarget
+      ? new THREE.Vector3(...options.defaultTarget)
+      : new THREE.Vector3(0, 11, 0);
+    const defaultCameraPos = options.defaultCameraPos
+      ? new THREE.Vector3(...options.defaultCameraPos)
+      : new THREE.Vector3(68, 42, -66);
+
     this.cameraRig = new CameraRig({
       domElement: this.renderer.domElement,
       fovDeg: RobotScene.PERSPECTIVE_FOV,
@@ -116,8 +126,8 @@ export class RobotScene {
       orthoNear: -500,
       orthoFar: 500,
       aspect: width / height,
-      defaultTarget: new THREE.Vector3(0, 11, 0),
-      defaultCameraPos: new THREE.Vector3(68, 42, -66),
+      defaultTarget,
+      defaultCameraPos,
       minDistance: 16,
       maxDistance: 180,
       minZoom: 0.4,

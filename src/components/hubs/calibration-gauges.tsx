@@ -55,19 +55,29 @@ export function HipAngleGauge({
   const needleAngleDeg = (clamped / maxRollDeg) * 65;
 
   return (
-    <div className="flex flex-col items-center gap-1 rounded-lg border border-border/70 bg-background/60 px-2.5 py-2.5">
-      <Text variant="caption" weight="medium">
-        {getLegLabel(legId)}
-      </Text>
+    <div className="flex flex-col items-center gap-1.5 rounded-lg border border-border/70 bg-background/60 px-3 py-2.5">
+      <div className="flex w-full items-center justify-between gap-1.5">
+        <Text variant="caption" weight="medium" className="truncate">
+          {getLegLabel(legId)}
+        </Text>
+        <Text
+          variant="mono"
+          className={cn("shrink-0", isCentered && "text-success")}
+        >
+          {connected
+            ? `${Math.round(hipRollDeg)}${m.common_deg()}`
+            : m.hubs_not_available()}
+        </Text>
+      </div>
 
       <svg
-        viewBox="0 0 80 46"
-        className="h-10 w-20 overflow-visible"
+        viewBox="0 0 80 42"
+        className="h-11 w-[84px] overflow-visible"
         aria-hidden="true"
       >
         {/* Outer arc track */}
         <path
-          d="M 10 40 A 30 30 0 0 1 70 40"
+          d="M 10 38 A 30 30 0 0 1 70 38"
           fill="none"
           stroke="currentColor"
           strokeWidth="3"
@@ -77,9 +87,9 @@ export function HipAngleGauge({
         {/* Center neutral tick at 0° */}
         <line
           x1="40"
-          y1="6"
+          y1="4"
           x2="40"
-          y2="14"
+          y2="12"
           stroke="currentColor"
           strokeWidth="2"
           strokeLinecap="round"
@@ -87,12 +97,12 @@ export function HipAngleGauge({
         />
         {/* Needle */}
         {connected && (
-          <g transform={`rotate(${needleAngleDeg} 40 40)`}>
+          <g transform={`rotate(${needleAngleDeg} 40 38)`}>
             <line
               x1="40"
-              y1="40"
+              y1="38"
               x2="40"
-              y2="13"
+              y2="11"
               stroke="currentColor"
               strokeWidth="2.5"
               strokeLinecap="round"
@@ -102,7 +112,7 @@ export function HipAngleGauge({
         )}
         <circle
           cx="40"
-          cy="40"
+          cy="38"
           r="3"
           fill="currentColor"
           className={
@@ -114,12 +124,6 @@ export function HipAngleGauge({
           }
         />
       </svg>
-
-      <Text variant="mono" className={cn(isCentered && "text-success")}>
-        {connected
-          ? `${Math.round(hipRollDeg)}${m.common_deg()}`
-          : m.hubs_not_available()}
-      </Text>
     </div>
   );
 }

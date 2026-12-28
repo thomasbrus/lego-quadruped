@@ -4,9 +4,9 @@ import {
   CheckIcon,
   ChevronRightIcon,
   CpuIcon,
-  HomeIcon,
   MenuIcon,
   OctagonXIcon,
+  UnfoldHorizontalIcon,
   XIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -99,7 +99,10 @@ function HomingRequiredState() {
   return (
     <EmptyState
       icon={
-        <HomeIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+        <UnfoldHorizontalIcon
+          className="size-5 text-muted-foreground"
+          aria-hidden="true"
+        />
       }
       title={m.controls_homing_required_title()}
       description={m.controls_homing_required_description()}
