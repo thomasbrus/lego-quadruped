@@ -1,16 +1,15 @@
 import { Link, createFileRoute } from "@tanstack/react-router";
-import { Axis3dIcon, ChevronRightIcon } from "lucide-react";
+import { ChevronRightIcon } from "lucide-react";
 
-import { AppHeader } from "@/components/layout/app-header";
+import { CatalogListLayout } from "@/components/catalog/catalog-list-layout";
 import { PartPreviewCanvas } from "@/components/parts/part-preview-canvas";
+import { SubmodelSpecs } from "@/components/submodels/submodel-specs";
+import { Separator } from "@/components/ui/separator";
+import { Text } from "@/components/ui/text";
 import {
   validateViewportDisplaySearch,
   type ViewportDisplaySearch,
 } from "@/components/viewport/viewport-search";
-import { SubmodelSpecs } from "@/components/submodels/submodel-specs";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { Text } from "@/components/ui/text";
 import { m } from "@/paraglide/messages";
 import { SUBMODELS_CATALOG, type SubmodelDefinition } from "@/submodels";
 
@@ -76,51 +75,31 @@ function SubmodelsPage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <AppHeader />
-
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-6 py-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <Text as="h2" variant="title">
-            {m.submodels_page_title()}
+    <CatalogListLayout
+      title={m.submodels_page_title()}
+      showAxes={showAxes}
+      onToggleAxes={() => updateSearch({ axes: showAxes ? false : undefined })}
+    >
+      {SUBMODELS_CATALOG.length === 0 ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-12 text-center">
+          <Text as="h3" variant="heading">
+            {m.submodels_empty_title()}
           </Text>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant={showAxes ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={showAxes}
-              onClick={() =>
-                updateSearch({ axes: showAxes ? false : undefined })
-              }
-            >
-              <Axis3dIcon className="size-3.5" />
-              {m.parts_toggle_axes()}
-            </Button>
-          </div>
+          <Text variant="body" tone="muted">
+            {m.submodels_empty_description()}
+          </Text>
         </div>
-
-        {SUBMODELS_CATALOG.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border p-12 text-center">
-            <Text as="h3" variant="heading">
-              {m.submodels_empty_title()}
-            </Text>
-            <Text variant="body" tone="muted">
-              {m.submodels_empty_description()}
-            </Text>
-          </div>
-        ) : (
-          <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {SUBMODELS_CATALOG.map((submodel) => (
-              <SubmodelCard
-                key={submodel.id}
-                submodel={submodel}
-                showAxes={showAxes}
-              />
-            ))}
-          </section>
-        )}
-      </main>
-    </div>
+      ) : (
+        <section className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {SUBMODELS_CATALOG.map((submodel) => (
+            <SubmodelCard
+              key={submodel.id}
+              submodel={submodel}
+              showAxes={showAxes}
+            />
+          ))}
+        </section>
+      )}
+    </CatalogListLayout>
   );
 }

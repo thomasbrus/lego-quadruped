@@ -595,3 +595,7 @@ export const PARTS_CATALOG: readonly PartDefinition[] = RAW_PARTS_CATALOG.map(
     buildMesh: createCachedPartMeshBuilder(part.buildMesh),
   })
 );
+
+export function getPartById(id: string): PartDefinition | undefined {
+  return PARTS_CATALOG.find((part) => part.id === id);
+}

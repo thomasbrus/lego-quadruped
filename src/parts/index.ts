@@ -13,6 +13,7 @@ export {
   type AxleOptions,
 } from "./axles";
 export {
+  getPartById,
   PARTS_CATALOG,
   type PartCategory,
   type PartDefinition,

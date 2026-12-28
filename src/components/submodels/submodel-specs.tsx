@@ -1,21 +1,18 @@
 import { getSubmodelUsage, QUADRUPED_ASSEMBLY } from "@/assembly";
-import { Text } from "@/components/ui/text";
+import {
+  CatalogSpecs,
+  type CatalogSpecRow,
+} from "@/components/catalog/catalog-specs";
 import { m } from "@/paraglide/messages";
 import { getSubmodelDimensions, type SubmodelDefinition } from "@/submodels";
 
-interface SubmodelSpecsProps {
-  submodel: SubmodelDefinition;
-  layout?: "list" | "grid";
-}
-
-export function SubmodelSpecs({
-  submodel,
-  layout = "list",
-}: SubmodelSpecsProps) {
+export function getSubmodelSpecRows(
+  submodel: SubmodelDefinition
+): CatalogSpecRow[] {
   const usage = getSubmodelUsage(QUADRUPED_ASSEMBLY, submodel.id);
   const [x, y, z] = getSubmodelDimensions(submodel);
 
-  const rows: Array<{ id: string; label: string; value: string }> = [
+  const rows: CatalogSpecRow[] = [
     {
       id: "parts",
       label: m.submodels_spec_parts(),
@@ -40,35 +37,17 @@ export function SubmodelSpecs({
     value: m.submodels_dimensions_value({ x, y, z }),
   });
 
-  if (layout === "grid") {
-    return (
-      <dl className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {rows.map((row) => (
-          <div key={row.id} className="flex flex-col gap-0.5">
-            <Text as="dt" variant="body" tone="muted">
-              {row.label}
-            </Text>
-            <Text as="dd" variant="mono" tone="default">
-              {row.value}
-            </Text>
-          </div>
-        ))}
-      </dl>
-    );
-  }
+  return rows;
+}
 
-  return (
-    <dl className="flex flex-col gap-1.5">
-      {rows.map((row) => (
-        <div key={row.id} className="flex items-center justify-between gap-2">
-          <Text as="dt" variant="body" tone="muted">
-            {row.label}
-          </Text>
-          <Text as="dd" variant="mono" tone="default">
-            {row.value}
-          </Text>
-        </div>
-      ))}
-    </dl>
-  );
+interface SubmodelSpecsProps {
+  submodel: SubmodelDefinition;
+  layout?: "list" | "grid";
+}
+
+export function SubmodelSpecs({
+  submodel,
+  layout = "list",
+}: SubmodelSpecsProps) {
+  return <CatalogSpecs rows={getSubmodelSpecRows(submodel)} layout={layout} />;
 }

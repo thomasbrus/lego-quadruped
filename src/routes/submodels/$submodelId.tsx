@@ -1,17 +1,15 @@
-import { Link, createFileRoute } from "@tanstack/react-router";
-import { ArrowLeftIcon, Axis3dIcon } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
 
-import { AppHeader } from "@/components/layout/app-header";
-import { PartPreviewCanvas } from "@/components/parts/part-preview-canvas";
+import {
+  CatalogDetailView,
+  CatalogNotFoundView,
+} from "@/components/catalog/catalog-detail-view";
+import { SubmodelPartsTable } from "@/components/submodels/submodel-parts-table";
+import { getSubmodelSpecRows } from "@/components/submodels/submodel-specs";
 import {
   validateViewportDisplaySearch,
   type ViewportDisplaySearch,
 } from "@/components/viewport/viewport-search";
-import { SubmodelPartsTable } from "@/components/submodels/submodel-parts-table";
-import { SubmodelSpecs } from "@/components/submodels/submodel-specs";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { Text } from "@/components/ui/text";
 import { m } from "@/paraglide/messages";
 import { getSubmodelById } from "@/submodels";
 
@@ -37,87 +35,28 @@ function SubmodelDetailPage() {
 
   if (!submodel) {
     return (
-      <div className="flex min-h-screen flex-col bg-background text-foreground">
-        <AppHeader />
-
-        <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
-          <Text as="h2" variant="title">
-            {m.submodels_not_found_title()}
-          </Text>
-          <Text variant="body" tone="muted">
-            {m.submodels_not_found_description()}
-          </Text>
-          <Link
-            to="/submodels"
-            className={buttonVariants({ variant: "outline", size: "default" })}
-          >
-            <ArrowLeftIcon className="size-4" />
-            {m.submodels_back_to_list()}
-          </Link>
-        </main>
-      </div>
+      <CatalogNotFoundView
+        title={m.submodels_not_found_title()}
+        description={m.submodels_not_found_description()}
+        backTo="/submodels"
+        backLabel={m.submodels_back_to_list()}
+      />
     );
   }
 
-  const name = submodel.getName();
-
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <AppHeader />
-
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-5 px-6 py-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <Link
-              to="/submodels"
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              <ArrowLeftIcon className="size-3.5" />
-              {m.submodels_back_to_list()}
-            </Link>
-
-            <Text as="h2" variant="title">
-              {name}
-            </Text>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant={showAxes ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={showAxes}
-              onClick={() =>
-                updateSearch({ axes: showAxes ? false : undefined })
-              }
-            >
-              <Axis3dIcon className="size-3.5" />
-              {m.parts_toggle_axes()}
-            </Button>
-          </div>
-        </div>
-
-        <section className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
-          <PartPreviewCanvas
-            cameraStorageKey={`submodel-detail:${submodel.id}`}
-            partName={name}
-            buildMesh={submodel.buildMesh}
-            showAxes={showAxes}
-            gridMode="stud-edges"
-            showViewControls
-            enableZoom
-            enablePan
-            className="h-[60vh] max-h-[760px] min-h-96"
-          />
-
-          <Separator />
-
-          <div className="p-4">
-            <SubmodelSpecs submodel={submodel} layout="grid" />
-          </div>
-        </section>
-
-        <SubmodelPartsTable submodel={submodel} />
-      </main>
-    </div>
+    <CatalogDetailView
+      name={submodel.getName()}
+      backTo="/submodels"
+      backLabel={m.submodels_back_to_list()}
+      cameraStorageKey={`submodel-detail:${submodel.id}`}
+      buildMesh={submodel.buildMesh}
+      gridMode="stud-edges"
+      showAxes={showAxes}
+      onToggleAxes={() => updateSearch({ axes: showAxes ? false : undefined })}
+      specs={getSubmodelSpecRows(submodel)}
+    >
+      <SubmodelPartsTable submodel={submodel} />
+    </CatalogDetailView>
   );
 }

@@ -1,42 +1,18 @@
+import { Link } from "@tanstack/react-router";
 import { ExternalLinkIcon } from "lucide-react";
 
+import { getPartCategoryLabel } from "@/components/parts/part-category-label";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { m } from "@/paraglide/messages";
-import { PARTS_CATALOG, type PartCategory } from "@/parts";
+import { PARTS_CATALOG } from "@/parts";
 import type { SubmodelDefinition } from "@/submodels";
 
 const PARTS_BY_ID = new Map(PARTS_CATALOG.map((part) => [part.id, part]));
 
-function getPartCategoryLabel(category: PartCategory): string {
-  switch (category) {
-    case "axle":
-      return m.parts_category_axle();
-    case "pin":
-      return m.parts_category_pin();
-    case "liftarm":
-      return m.parts_category_liftarm();
-    case "frame":
-      return m.parts_category_frame();
-    case "gear":
-      return m.parts_category_gear();
-    case "motor":
-      return m.parts_category_motor();
-    case "hub":
-      return m.parts_category_hub();
-    case "turntable":
-      return m.parts_category_turntable();
-    case "connector":
-      return m.parts_category_connector();
-    case "wheel":
-      return m.parts_category_wheel();
-    case "tire":
-      return m.parts_category_tire();
-  }
-}
-
 interface SubmodelPartRow {
   partId: string;
+  hasPartDetail: boolean;
   name: string;
   categoryLabel: string | null;
   partNumber: string;
@@ -56,6 +32,7 @@ function summarizeSubmodelParts(
     const part = PARTS_BY_ID.get(partId);
     return {
       partId,
+      hasPartDetail: Boolean(part),
       name: part ? part.getName() : partId,
       categoryLabel: part ? getPartCategoryLabel(part.category) : null,
       partNumber: part ? part.partNumber : partId,
@@ -120,9 +97,19 @@ export function SubmodelPartsTable({ submodel }: SubmodelPartsTableProps) {
             {rows.map((row) => (
               <tr key={row.partId}>
                 <td className="px-4 py-3">
-                  <Text as="span" variant="body" tone="default">
-                    {row.name}
-                  </Text>
+                  {row.hasPartDetail ? (
+                    <Link
+                      to="/parts/$partId"
+                      params={{ partId: row.partId }}
+                      className="rounded-sm text-sm font-medium text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    >
+                      {row.name}
+                    </Link>
+                  ) : (
+                    <Text as="span" variant="body" tone="default">
+                      {row.name}
+                    </Text>
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   {row.categoryLabel ? (

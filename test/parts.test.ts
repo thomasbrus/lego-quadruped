@@ -7,6 +7,7 @@ import {
   AXLE_SPAN_STUDS,
   LEGO_COLORS,
   PARTS_CATALOG,
+  getPartById,
   createAxle3LGroup,
   createAxle4LGroup,
   createAxle8LWithStopGroup,
@@ -67,6 +68,8 @@ describe("parts schematic models", () => {
       "27940",
       "11478",
     ]);
+    expect(getPartById("69779")?.partNumber).toBe("69779");
+    expect(getPartById("does-not-exist")).toBeUndefined();
   });
 
   it("maps LEGO colors to Tailwind schematic equivalents", () => {

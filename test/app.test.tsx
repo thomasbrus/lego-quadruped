@@ -347,6 +347,98 @@ describe("PartsPage", () => {
     expect(
       screen.queryByRole("button", { name: "1-stud grid" })
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "View" })
+    ).not.toBeInTheDocument();
+  });
+
+  it("navigates to a standalone part page with view controls and submodel usage when clicking a part", async () => {
+    const user = userEvent.setup();
+    renderApp("/parts");
+
+    const gearLink = await screen.findByRole("link", {
+      name: "Technic Gear 20 Tooth",
+    });
+    await user.click(gearLink);
+
+    expect(
+      await screen.findByRole("heading", { name: "Technic Gear 20 Tooth" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All parts" })).toHaveAttribute(
+      "href",
+      "/parts"
+    );
+    expect(screen.getByRole("link", { name: "#69779" })).toHaveAttribute(
+      "href",
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=69779"
+    );
+    expect(screen.getByText("Gear")).toBeInTheDocument();
+    expect(screen.getByText("20T")).toBeInTheDocument();
+    expect(screen.getByText("2.5 studs (20 mm)")).toBeInTheDocument();
+
+    const submodelsTable = screen.getByRole("table");
+    expect(
+      within(submodelsTable).getByRole("columnheader", { name: "Submodel" })
+    ).toBeInTheDocument();
+    expect(
+      within(submodelsTable).getByRole("columnheader", { name: "Used in" })
+    ).toBeInTheDocument();
+    expect(
+      within(submodelsTable).getByRole("columnheader", { name: "Qty" })
+    ).toBeInTheDocument();
+    expect(
+      within(submodelsTable).getByRole("link", { name: "Medium Motor" })
+    ).toHaveAttribute("href", "/submodels/medium-motor");
+    expect(
+      within(submodelsTable).getByText("Chassis (4×)")
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 submodel")).toBeInTheDocument();
+
+    const orthoBtn = screen.getByRole("button", { name: "Ortho" });
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+
+    const viewMenuBtn = screen.getByRole("button", { name: "View" });
+    await user.click(viewMenuBtn);
+    await user.click(screen.getByRole("button", { name: "Front" }));
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
+
+    const resetBtn = screen.getByRole("button", { name: "Reset camera" });
+    await user.click(resetBtn);
+    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+
+    const axesBtn = screen.getByRole("button", { name: "Axes" });
+    expect(axesBtn).toHaveAttribute("aria-pressed", "true");
+    await user.click(axesBtn);
+    expect(axesBtn).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("renders a not-found state for unknown part IDs", async () => {
+    renderApp("/parts/does-not-exist");
+
+    expect(
+      await screen.findByRole("heading", { name: "Part not found" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "All parts" })).toHaveAttribute(
+      "href",
+      "/parts"
+    );
+  });
+
+  it("persists display toggles in URL search params on part detail pages", async () => {
+    const user = userEvent.setup();
+    const { router } = renderApp("/parts/69779?axes=false");
+
+    expect(
+      await screen.findByRole("heading", { name: "Technic Gear 20 Tooth" })
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Axes" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+
+    await user.click(screen.getByRole("button", { name: "Axes" }));
+
+    expect(router.state.location.search).toEqual({});
   });
 });
 
@@ -458,11 +550,13 @@ describe("SubmodelsPage", () => {
       within(partsTable).getByRole("columnheader", { name: "Qty" })
     ).toBeInTheDocument();
     expect(
-      within(partsTable).getByText("Robot Inventor Hub")
-    ).toBeInTheDocument();
+      within(partsTable).getByRole("link", { name: "Robot Inventor Hub" })
+    ).toHaveAttribute("href", "/parts/51515");
     expect(
-      within(partsTable).getByText("Technic Frame 5 × 11 Open Center")
-    ).toBeInTheDocument();
+      within(partsTable).getByRole("link", {
+        name: "Technic Frame 5 × 11 Open Center",
+      })
+    ).toHaveAttribute("href", "/parts/64178");
     expect(
       within(partsTable).getByRole("link", { name: "#64178" })
     ).toHaveAttribute(
