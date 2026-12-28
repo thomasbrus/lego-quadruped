@@ -171,13 +171,16 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
     hipRollRangeDeg: [-30, 30],
   },
   mounts: {
+    // Rear slider motors point +X into the hip, front slider motors point -X into the hip.
+    // With right-handed worm screws, positive (CW) motor rotation pushes every slider inward
+    // away from its motor, so front sliders (+X = outward) are inverted relative to +X.
     FL: {
       id: "FL",
       position: [14, 0, -11],
       side: 1,
       invertHip: false,
       invertRearSlider: false,
-      invertFrontSlider: false,
+      invertFrontSlider: true,
     },
     FR: {
       id: "FR",
@@ -185,7 +188,7 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
       side: -1,
       invertHip: true,
       invertRearSlider: false,
-      invertFrontSlider: false,
+      invertFrontSlider: true,
     },
     RL: {
       id: "RL",
@@ -193,7 +196,7 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
       side: 1,
       invertHip: false,
       invertRearSlider: false,
-      invertFrontSlider: false,
+      invertFrontSlider: true,
     },
     RR: {
       id: "RR",
@@ -201,7 +204,7 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
       side: -1,
       invertHip: true,
       invertRearSlider: false,
-      invertFrontSlider: false,
+      invertFrontSlider: true,
     },
   },
   stance: {

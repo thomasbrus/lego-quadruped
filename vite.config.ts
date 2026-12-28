@@ -42,6 +42,9 @@ function customLocalhostUrl(host: string): Plugin {
 
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
+  optimizeDeps: {
+    exclude: ["pybricks-direct"],
+  },
   server: {
     host: "127.0.0.1",
     port: 3000,

@@ -203,7 +203,7 @@ describe("DualHubController with simulated transports", () => {
         ).toBeLessThanOrEqual(1);
       }
 
-      // Homing sliders drives all 8 large motors outward until stalled, then backs off to neutral
+      // Homing sliders drives all 8 large motors outward until stalled, then returns to neutral
       await controller.homeSliders();
       const homedSnap = controller.getSnapshot();
       expect(homedSnap.allSlidersHomed).toBe(true);
@@ -241,8 +241,8 @@ describe("calibration helpers", () => {
     const flFront = getActuatorCalibrationSpec(config, "FL", "frontSlider");
     expect(flRear.collapseDirection).toBe(-1);
     expect(flRear.collapseStopAngleDeg).toBe(flRear.minAngleDeg);
-    expect(flFront.collapseDirection).toBe(1);
-    expect(flFront.collapseStopAngleDeg).toBe(flFront.maxAngleDeg);
+    expect(flFront.collapseDirection).toBe(-1);
+    expect(flFront.collapseStopAngleDeg).toBe(flFront.minAngleDeg);
   });
 
   it("detects expected, mismatched, and missing motor devices", () => {

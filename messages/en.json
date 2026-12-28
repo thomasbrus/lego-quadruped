@@ -145,7 +145,7 @@
   "calibration_hips_zero_button": "Align & Lock",
   "calibration_hips_release_button": "Release",
   "calibration_sliders_title": "Leg Homing",
-  "calibration_sliders_description": "Collapse the legs to their stops, then move to neutral.",
+  "calibration_sliders_description": "Collapse the legs outward to their end-stops, then return to neutral.",
   "calibration_sliders_home_button": "Home Legs",
   "calibration_sliders_homing_button": "Homing…",
   "calibration_sliders_clear_button": "Reset",

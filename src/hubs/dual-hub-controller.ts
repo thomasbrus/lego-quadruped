@@ -419,12 +419,24 @@ export class DualHubController {
 
   /**
    * Runs connected large slider motors outward until stalled to collapse the legs,
-   * resets each encoder to its known outer-stop angle, and saves the baseline.
+   * resets each encoder to its known outer-stop angle, returns to neutral, and saves the baseline.
    */
   public async homeSliders(hubId?: HubId): Promise<void> {
     const targetHubs = hubId ? [hubId] : HUB_IDS;
     const generation = ++this.homingGeneration;
     this.targetMotorsByLeg = null;
+
+    const neutralSolution = solveRobotBodyPose(
+      this.config,
+      createNeutralBodyPose(this.config),
+      computeNominalWorldFeet(this.config)
+    );
+    const neutralByLeg: Record<LegId, LegMotorAngles> = {
+      FL: neutralSolution.legs.FL.motors,
+      FR: neutralSolution.legs.FR.motors,
+      RL: neutralSolution.legs.RL.motors,
+      RR: neutralSolution.legs.RR.motors,
+    };
 
     const hubTasks: Promise<void>[] = [];
 
@@ -470,7 +482,6 @@ export class DualHubController {
                 if (generation !== this.homingGeneration) return false;
                 await motor.resetAngle(spec.collapseStopAngleDeg);
                 if (generation !== this.homingGeneration) return false;
-                this.sliderHoming.set(key, "homed");
                 return true;
               } catch (error) {
                 if (generation !== this.homingGeneration) return false;
@@ -490,18 +501,8 @@ export class DualHubController {
           );
 
           if (generation !== this.homingGeneration) return;
+
           if (results.every(Boolean)) {
-            const neutralSolution = solveRobotBodyPose(
-              this.config,
-              createNeutralBodyPose(this.config),
-              computeNominalWorldFeet(this.config)
-            );
-            const neutralByLeg: Record<LegId, LegMotorAngles> = {
-              FL: neutralSolution.legs.FL.motors,
-              FR: neutralSolution.legs.FR.motors,
-              RL: neutralSolution.legs.RL.motors,
-              RR: neutralSolution.legs.RR.motors,
-            };
             await Promise.all(
               sliderEntries.map(async (entry) => {
                 const neutralAngle = Math.round(
@@ -518,7 +519,16 @@ export class DualHubController {
               })
             );
             if (generation !== this.homingGeneration) return;
+            for (const entry of sliderEntries) {
+              this.sliderHoming.set(getPortKey(id, entry.port), "homed");
+            }
             await this.persistences[id]?.saveNow().catch(() => {});
+          } else {
+            sliderEntries.forEach((entry, idx) => {
+              if (results[idx]) {
+                this.sliderHoming.set(getPortKey(id, entry.port), "homed");
+              }
+            });
           }
           this.emit();
         })()

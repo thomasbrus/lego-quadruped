@@ -128,12 +128,14 @@ function RobotPage() {
 
   const { controller, snapshot: hubSnapshot } = useDualHub();
 
-  const [commandedPose, setCommandedPose] = useState<BodyPose>(() =>
-    createNeutralBodyPose(config)
-  );
-  const [stagedPose, setStagedPose] = useState<BodyPose>(() =>
-    createNeutralBodyPose(config)
-  );
+  const getInitialPose = (): BodyPose =>
+    hubSnapshot.connected && hubSnapshot.allSlidersHomed
+      ? solveRobotFromMotorAngles(config, hubSnapshot.motorsByLeg, nominalFeet)
+          .bodyPose
+      : createNeutralBodyPose(config);
+
+  const [commandedPose, setCommandedPose] = useState<BodyPose>(getInitialPose);
+  const [stagedPose, setStagedPose] = useState<BodyPose>(getInitialPose);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedHighlight, setSelectedHighlight] =
     useState<HardwareHighlight | null>(null);
