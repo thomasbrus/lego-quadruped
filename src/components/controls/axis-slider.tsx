@@ -19,6 +19,7 @@ interface AxisSliderProps {
   unit: string;
   defaultValue?: number;
   precision?: number;
+  disabled?: boolean;
   onChange: (value: number) => void;
 }
 
@@ -31,6 +32,7 @@ export function AxisSlider({
   unit,
   defaultValue,
   precision = 2,
+  disabled = false,
   onChange,
 }: AxisSliderProps) {
   const showReset =
@@ -38,7 +40,7 @@ export function AxisSlider({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex min-h-6 items-center justify-between gap-2">
         <Text variant="label">{label}</Text>
         <div className="flex items-center gap-1">
           <Text variant="mono" tone="default">
@@ -52,6 +54,7 @@ export function AxisSlider({
                   <Button
                     variant="ghost"
                     size="icon-xs"
+                    disabled={disabled}
                     aria-label={m.common_reset()}
                     onClick={() => onChange(defaultValue)}
                   />
@@ -72,6 +75,7 @@ export function AxisSlider({
         min={min}
         max={max}
         step={step}
+        disabled={disabled}
         onValueChange={(next) => {
           const val = Array.isArray(next) ? next[0] : next;
           if (typeof val === "number") {

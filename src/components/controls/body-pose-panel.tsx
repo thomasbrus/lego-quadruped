@@ -1,4 +1,3 @@
-import { cn } from "cn";
 import { CheckIcon, RotateCcwIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -20,21 +19,17 @@ import { AxisSlider } from "./axis-slider";
 
 function getPresetGroupLabel(groupId: BodyPosePresetGroupId): string {
   switch (groupId) {
-    case "stance":
-      return m.pose_group_stance();
     case "shift":
       return m.pose_group_shift();
     case "rotate":
       return m.pose_group_rotate();
-    case "lean-look":
-      return m.pose_group_lean_look();
+    case "compound":
+      return m.pose_group_compound();
   }
 }
 
 function getPresetLabel(presetId: BodyPosePresetId): string {
   switch (presetId) {
-    case "neutral":
-      return m.pose_preset_neutral();
     case "up":
       return m.pose_preset_up();
     case "down":
@@ -59,6 +54,14 @@ function getPresetLabel(presetId: BodyPosePresetId): string {
       return m.pose_preset_turn_left();
     case "turn-right":
       return m.pose_preset_turn_right();
+    case "sway-forward":
+      return m.pose_preset_sway_forward();
+    case "sway-back":
+      return m.pose_preset_sway_back();
+    case "sway-left":
+      return m.pose_preset_sway_left();
+    case "sway-right":
+      return m.pose_preset_sway_right();
     case "lean-forward":
       return m.pose_preset_lean_forward();
     case "lean-back":
@@ -77,12 +80,14 @@ function getPresetLabel(presetId: BodyPosePresetId): string {
 interface PosePresetGroupsProps {
   config: RobotConfig;
   pose: BodyPose;
+  disabled: boolean;
   onSelectPreset: (preset: BodyPosePreset) => void;
 }
 
 function PosePresetGroups({
   config,
   pose,
+  disabled,
   onSelectPreset,
 }: PosePresetGroupsProps) {
   return (
@@ -92,12 +97,7 @@ function PosePresetGroups({
           <Text variant="label" tone="muted">
             {getPresetGroupLabel(group.id)}
           </Text>
-          <div
-            className={cn(
-              "grid gap-1.5",
-              group.presets.length === 3 ? "grid-cols-3" : "grid-cols-2"
-            )}
-          >
+          <div className="grid grid-cols-2 gap-1.5">
             {group.presets.map((preset) => {
               const isActive = isBodyPoseMatchingPreset(config, pose, preset);
               return (
@@ -105,6 +105,7 @@ function PosePresetGroups({
                   key={preset.id}
                   variant={isActive ? "secondary" : "outline"}
                   size="sm"
+                  disabled={disabled}
                   aria-pressed={isActive}
                   onClick={() => onSelectPreset(preset)}
                 >
@@ -162,98 +163,107 @@ export function BodyPosePanel({
   };
 
   return (
-    <div className="flex flex-col gap-5">
-      <section className="flex flex-col gap-2.5">
-        <Text variant="eyebrow" tone="default">
-          {m.pose_presets_heading()}
-        </Text>
-        <PosePresetGroups
-          config={config}
-          pose={pose}
-          onSelectPreset={onSelectPreset}
-        />
-      </section>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+        <section className="flex flex-col gap-2.5">
+          <Text variant="eyebrow" tone="default">
+            {m.pose_presets_heading()}
+          </Text>
+          <PosePresetGroups
+            config={config}
+            pose={pose}
+            disabled={!connected}
+            onSelectPreset={onSelectPreset}
+          />
+        </section>
 
-      <Separator />
+        <Separator />
 
-      <section className="flex flex-col gap-3.5">
-        <Text variant="eyebrow" tone="default">
-          {m.pose_translation_heading()}
-        </Text>
-        <AxisSlider
-          label={m.pose_axis_x()}
-          value={pose.position.x}
-          min={-4}
-          max={4}
-          step={0.1}
-          unit={m.common_studs()}
-          defaultValue={0}
-          onChange={(v) => updatePosition("x", v)}
-        />
-        <AxisSlider
-          label={m.pose_axis_y()}
-          value={pose.position.y}
-          min={-4}
-          max={4}
-          step={0.1}
-          unit={m.common_studs()}
-          defaultValue={0}
-          onChange={(v) => updatePosition("y", v)}
-        />
-        <AxisSlider
-          label={m.pose_axis_z()}
-          value={pose.position.z}
-          min={standingHeightRange.min}
-          max={standingHeightRange.max}
-          step={0.01}
-          unit={m.common_studs()}
-          defaultValue={nominalZ}
-          onChange={(v) => updatePosition("z", v)}
-        />
-      </section>
+        <section className="flex flex-col gap-3.5">
+          <Text variant="eyebrow" tone="default">
+            {m.pose_translation_heading()}
+          </Text>
+          <AxisSlider
+            label={m.pose_axis_x()}
+            value={pose.position.x}
+            min={-4}
+            max={4}
+            step={0.1}
+            unit={m.common_studs()}
+            defaultValue={0}
+            disabled={!connected}
+            onChange={(v) => updatePosition("x", v)}
+          />
+          <AxisSlider
+            label={m.pose_axis_y()}
+            value={pose.position.y}
+            min={-7}
+            max={7}
+            step={0.1}
+            unit={m.common_studs()}
+            defaultValue={0}
+            disabled={!connected}
+            onChange={(v) => updatePosition("y", v)}
+          />
+          <AxisSlider
+            label={m.pose_axis_z()}
+            value={pose.position.z}
+            min={standingHeightRange.min}
+            max={standingHeightRange.max}
+            step={0.01}
+            unit={m.common_studs()}
+            defaultValue={nominalZ}
+            disabled={!connected}
+            onChange={(v) => updatePosition("z", v)}
+          />
+        </section>
 
-      <Separator />
+        <Separator />
 
-      <section className="flex flex-col gap-3.5">
-        <Text variant="eyebrow" tone="default">
-          {m.pose_rotation_heading()}
-        </Text>
-        <AxisSlider
-          label={m.pose_axis_roll()}
-          value={pose.orientation.roll}
-          min={-15}
-          max={15}
-          step={0.5}
-          precision={1}
-          unit={m.common_deg()}
-          defaultValue={0}
-          onChange={(v) => updateOrientation("roll", v)}
-        />
-        <AxisSlider
-          label={m.pose_axis_pitch()}
-          value={pose.orientation.pitch}
-          min={-15}
-          max={15}
-          step={0.5}
-          precision={1}
-          unit={m.common_deg()}
-          defaultValue={0}
-          onChange={(v) => updateOrientation("pitch", v)}
-        />
-        <AxisSlider
-          label={m.pose_axis_yaw()}
-          value={pose.orientation.yaw}
-          min={-15}
-          max={15}
-          step={0.5}
-          precision={1}
-          unit={m.common_deg()}
-          defaultValue={0}
-          onChange={(v) => updateOrientation("yaw", v)}
-        />
-      </section>
+        <section className="flex flex-col gap-3.5">
+          <Text variant="eyebrow" tone="default">
+            {m.pose_rotation_heading()}
+          </Text>
+          <AxisSlider
+            label={m.pose_axis_roll()}
+            value={pose.orientation.roll}
+            min={-15}
+            max={15}
+            step={0.5}
+            precision={1}
+            unit={m.common_deg()}
+            defaultValue={0}
+            disabled={!connected}
+            onChange={(v) => updateOrientation("roll", v)}
+          />
+          <AxisSlider
+            label={m.pose_axis_pitch()}
+            value={pose.orientation.pitch}
+            min={-15}
+            max={15}
+            step={0.5}
+            precision={1}
+            unit={m.common_deg()}
+            defaultValue={0}
+            disabled={!connected}
+            onChange={(v) => updateOrientation("pitch", v)}
+          />
+          <AxisSlider
+            label={m.pose_axis_yaw()}
+            value={pose.orientation.yaw}
+            min={-15}
+            max={15}
+            step={0.5}
+            precision={1}
+            unit={m.common_deg()}
+            defaultValue={0}
+            disabled={!connected}
+            onChange={(v) => updateOrientation("yaw", v)}
+          />
+        </section>
+      </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="shrink-0 border-t border-border px-4 py-3">
         {hasStagedChanges ? (
           <div className="flex items-center gap-2">
             <Button
@@ -271,7 +281,13 @@ export function BodyPosePanel({
             </Button>
           </div>
         ) : (
-          <Button variant="secondary" size="lg" onClick={onResetPose}>
+          <Button
+            variant="secondary"
+            size="lg"
+            className="w-full"
+            disabled={!connected}
+            onClick={onResetPose}
+          >
             <RotateCcwIcon className="size-4" />
             {m.pose_reset_button()}
           </Button>

@@ -275,13 +275,10 @@ describe("6-DOF body pose solver", () => {
     }
   });
 
-  it("aligns stance, shift, rotate, and lean presets with neutral and limit heights", () => {
+  it("aligns shift, rotate, and compound presets with nominal and mechanical limits", () => {
     const range = computeStandingHeightRange(config);
     const byId = new Map(BODY_POSE_PRESETS.map((p) => [p.id, p]));
 
-    expect(
-      resolveBodyPosePreset(config, byId.get("neutral")!).position.z
-    ).toBeCloseTo((range.min + range.max) / 2, 8);
     expect(
       resolveBodyPosePreset(config, byId.get("down")!).position.z
     ).toBeCloseTo(range.min, 8);
@@ -290,12 +287,60 @@ describe("6-DOF body pose solver", () => {
     ).toBeCloseTo(range.max, 8);
 
     for (const preset of BODY_POSE_PRESETS) {
-      if (preset.group === "shift" || preset.group === "rotate") {
+      if (
+        (preset.group === "shift" &&
+          preset.id !== "up" &&
+          preset.id !== "down") ||
+        preset.group === "rotate"
+      ) {
         expect(
           resolveBodyPosePreset(config, preset).position.z,
           preset.id
         ).toBeCloseTo(config.body.nominalHeight, 8);
       }
+    }
+
+    const swayForward = solveRobotBodyPose(
+      config,
+      resolveBodyPosePreset(config, byId.get("sway-forward")!),
+      nominalFeet
+    );
+    expect(swayForward.feasible).toBe(true);
+    for (const id of LEG_IDS) {
+      expect(swayForward.legs[id].joints.rearSlider).toBeCloseTo(
+        config.leg.rearSliderRange[0],
+        1
+      );
+      expect(swayForward.legs[id].joints.frontSlider).toBeCloseTo(
+        config.leg.frontSliderRange[0],
+        1
+      );
+    }
+
+    const swayLeft = solveRobotBodyPose(
+      config,
+      resolveBodyPosePreset(config, byId.get("sway-left")!),
+      nominalFeet
+    );
+    expect(swayLeft.feasible).toBe(true);
+    for (const id of LEG_IDS) {
+      expect(swayLeft.legs[id].joints.hipRollDeg).toBeCloseTo(
+        config.leg.hipRollRangeDeg[0],
+        1
+      );
+    }
+
+    const swayRight = solveRobotBodyPose(
+      config,
+      resolveBodyPosePreset(config, byId.get("sway-right")!),
+      nominalFeet
+    );
+    expect(swayRight.feasible).toBe(true);
+    for (const id of LEG_IDS) {
+      expect(swayRight.legs[id].joints.hipRollDeg).toBeCloseTo(
+        config.leg.hipRollRangeDeg[1],
+        1
+      );
     }
 
     const leanForward = solveRobotBodyPose(

@@ -50,32 +50,33 @@ describe("RobotPage", () => {
     );
 
     // Grouped pose presets
-    expect(within(drawer).getByText("Stance")).toBeInTheDocument();
     expect(within(drawer).getByText("Shift")).toBeInTheDocument();
     expect(within(drawer).getByText("Rotate")).toBeInTheDocument();
-    expect(within(drawer).getByText("Lean & Look")).toBeInTheDocument();
+    expect(within(drawer).getByText("Compound")).toBeInTheDocument();
 
-    const neutralPreset = within(drawer).getByRole("button", {
-      name: "Neutral",
-    });
     expect(
       within(drawer).getByRole("button", { name: "Up" })
     ).toBeInTheDocument();
     expect(
       within(drawer).getByRole("button", { name: "Down" })
     ).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole("button", { name: "Sway Left" })
+    ).toBeInTheDocument();
     const lookLeftPreset = within(drawer).getByRole("button", {
       name: "Look Left",
     });
-    expect(neutralPreset).toHaveAttribute("aria-pressed", "true");
+    const resetPoseButton = within(drawer).getByRole("button", {
+      name: "Reset Pose",
+    });
     expect(lookLeftPreset).toHaveAttribute("aria-pressed", "false");
 
+    await waitFor(() => expect(lookLeftPreset).toBeEnabled());
     await user.click(lookLeftPreset);
     expect(lookLeftPreset).toHaveAttribute("aria-pressed", "true");
-    expect(neutralPreset).toHaveAttribute("aria-pressed", "false");
 
-    await user.click(neutralPreset);
-    expect(neutralPreset).toHaveAttribute("aria-pressed", "true");
+    await user.click(resetPoseButton);
+    expect(lookLeftPreset).toHaveAttribute("aria-pressed", "false");
 
     // Hubs tab displays Front and Rear hubs with leg-grouped port telemetry
     await user.click(within(drawer).getByRole("tab", { name: "Hubs" }));

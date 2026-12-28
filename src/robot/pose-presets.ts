@@ -1,10 +1,9 @@
 import { computeStandingHeightRange } from "./body-pose";
 import type { BodyPose, RobotConfig } from "./types";
 
-export type BodyPosePresetGroupId = "stance" | "shift" | "rotate" | "lean-look";
+export type BodyPosePresetGroupId = "shift" | "rotate" | "compound";
 
 export type BodyPosePresetId =
-  | "neutral"
   | "up"
   | "down"
   | "forward"
@@ -17,6 +16,10 @@ export type BodyPosePresetId =
   | "roll-right"
   | "turn-left"
   | "turn-right"
+  | "sway-forward"
+  | "sway-back"
+  | "sway-left"
+  | "sway-right"
   | "lean-forward"
   | "lean-back"
   | "lean-left"
@@ -47,28 +50,18 @@ export interface BodyPosePresetGroup {
 
 export const BODY_POSE_PRESET_GROUPS: readonly BodyPosePresetGroup[] = [
   {
-    id: "stance",
+    id: "shift",
     presets: [
       {
-        id: "neutral",
-        group: "stance",
-        offset: { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: 0 },
-      },
-      {
         id: "up",
-        group: "stance",
+        group: "shift",
         offset: { x: 0, y: 0, z: "max", roll: 0, pitch: 0, yaw: 0 },
       },
       {
         id: "down",
-        group: "stance",
+        group: "shift",
         offset: { x: 0, y: 0, z: "min", roll: 0, pitch: 0, yaw: 0 },
       },
-    ],
-  },
-  {
-    id: "shift",
-    presets: [
       {
         id: "forward",
         group: "shift",
@@ -127,36 +120,56 @@ export const BODY_POSE_PRESET_GROUPS: readonly BodyPosePresetGroup[] = [
     ],
   },
   {
-    id: "lean-look",
+    id: "compound",
     presets: [
       {
+        id: "sway-forward",
+        group: "compound",
+        offset: { x: 2.79, y: 0, z: 0.45, roll: 0, pitch: 0, yaw: 0 },
+      },
+      {
+        id: "sway-back",
+        group: "compound",
+        offset: { x: -2.79, y: 0, z: 0.45, roll: 0, pitch: 0, yaw: 0 },
+      },
+      {
+        id: "sway-left",
+        group: "compound",
+        offset: { x: 0, y: 6.68, z: "min", roll: 0, pitch: 0, yaw: 0 },
+      },
+      {
+        id: "sway-right",
+        group: "compound",
+        offset: { x: 0, y: -6.68, z: "min", roll: 0, pitch: 0, yaw: 0 },
+      },
+      {
         id: "lean-forward",
-        group: "lean-look",
+        group: "compound",
         offset: { x: 0.96, y: 0, z: -0.05, roll: 0, pitch: 5.36, yaw: 0 },
       },
       {
         id: "lean-back",
-        group: "lean-look",
+        group: "compound",
         offset: { x: -0.96, y: 0, z: -0.05, roll: 0, pitch: -5.36, yaw: 0 },
       },
       {
         id: "lean-left",
-        group: "lean-look",
+        group: "compound",
         offset: { x: 0, y: 1.5, z: -0.1, roll: -6.89, pitch: 0, yaw: 0 },
       },
       {
         id: "lean-right",
-        group: "lean-look",
+        group: "compound",
         offset: { x: 0, y: -1.5, z: -0.1, roll: 6.89, pitch: 0, yaw: 0 },
       },
       {
         id: "look-left",
-        group: "lean-look",
+        group: "compound",
         offset: { x: -0.5, y: -1.0, z: 0.15, roll: 0, pitch: -3.0, yaw: 7.3 },
       },
       {
         id: "look-right",
-        group: "lean-look",
+        group: "compound",
         offset: { x: -0.5, y: 1.0, z: 0.15, roll: 0, pitch: -3.0, yaw: -7.3 },
       },
     ],
