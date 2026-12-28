@@ -90,7 +90,7 @@ export function LegPortGroup({
       <Text variant="label" tone="muted">
         {getLegLabel(legId)}
       </Text>
-      <div className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-md border border-border/70 bg-background/60">
+      <div className="flex flex-col divide-y divide-border/60 overflow-hidden rounded-md border border-border/70 bg-background/60 *:first:rounded-t-[calc(var(--radius-md)-1px)] *:last:rounded-b-[calc(var(--radius-md)-1px)]">
         {children}
       </div>
     </div>

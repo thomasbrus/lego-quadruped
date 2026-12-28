@@ -56,7 +56,7 @@ function PortRow({
       aria-pressed={isSelected}
       onClick={() => onToggleHighlight(target)}
       className={cn(
-        "flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left transition-colors first:rounded-t-[calc(var(--radius-md)-1px)] last:rounded-b-[calc(var(--radius-md)-1px)] hover:bg-foreground/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        "flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
         isSelected &&
           "bg-primary/15 ring-1 ring-primary/60 ring-inset hover:bg-primary/20"
       )}
