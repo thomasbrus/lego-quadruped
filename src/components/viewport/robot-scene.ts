@@ -73,6 +73,7 @@ export class RobotScene {
   private readonly legVisuals: Record<LegId, LegVisuals>;
   private readonly supportPolyLine: THREE.LineLoop;
   private inverted = false;
+  private lastBodyHeight = 0;
   private readonly resizeObserver: ResizeObserver;
   private liveSolutionSampler: (() => RobotPoseSolution | null) | null = null;
   private lastFrameTime = performance.now();
@@ -239,6 +240,10 @@ export class RobotScene {
   }
 
   public update(solution: RobotPoseSolution) {
+    this.lastBodyHeight = solution.bodyPose.position.z;
+    if (this.inverted) {
+      this.robotRoot.position.set(0, this.lastBodyHeight + 4, 0);
+    }
     toThreeVec3(solution.bodyPose.position, this.bodyGroup.position);
     toThreeQuaternion(solution.bodyPose.orientation, this.bodyGroup.quaternion);
 
@@ -324,8 +329,12 @@ export class RobotScene {
     if (this.inverted === inverted) return;
     this.inverted = inverted;
     if (inverted) {
+      const bodyHeight =
+        this.lastBodyHeight > 0
+          ? this.lastBodyHeight
+          : this.config.body.nominalHeight;
       this.robotRoot.rotation.set(Math.PI, 0, 0);
-      this.robotRoot.position.set(0, this.config.body.nominalHeight + 4, 0);
+      this.robotRoot.position.set(0, bodyHeight + 4, 0);
       this.supportPolyLine.visible = false;
     } else {
       this.robotRoot.rotation.set(0, 0, 0);
