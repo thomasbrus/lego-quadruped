@@ -22,7 +22,9 @@ describe("RobotPage", () => {
     ).not.toBeInTheDocument();
 
     const drawer = screen.getByRole("complementary", { name: "Controls" });
-    expect(within(drawer).getByText("Pose feasible")).toBeInTheDocument();
+    expect(
+      await within(drawer).findByText("Pose feasible")
+    ).toBeInTheDocument();
     expect(
       within(drawer).getByRole("heading", { name: "Controls" })
     ).toBeInTheDocument();
@@ -91,14 +93,53 @@ describe("RobotPage", () => {
     expect(within(drawer).getByText("Rear Left")).toBeInTheDocument();
     expect(within(drawer).getByText("Rear Right")).toBeInTheDocument();
 
+    const viewport = screen.getByRole("main");
     const firstPortButton = within(drawer).getAllByRole("button", {
       name: /Hip.*Medium/i,
     })[0]!;
     expect(firstPortButton).toHaveAttribute("aria-pressed", "false");
+
+    // Hovering a motor row does not trigger a highlight
+    await user.hover(firstPortButton);
+    expect(
+      within(viewport).queryByRole("button", { name: "Clear highlight" })
+    ).not.toBeInTheDocument();
+
+    // Clicking selects the motor and shows a dismissible pill in the viewport
     await user.click(firstPortButton);
     expect(firstPortButton).toHaveAttribute("aria-pressed", "true");
-    await user.click(firstPortButton);
-    expect(firstPortButton).toHaveAttribute("aria-pressed", "false");
+    expect(
+      within(viewport).getByText("Front Hub · Front Left Hip")
+    ).toBeInTheDocument();
+
+    // Switching back to Pose keeps the highlight active until cleared
+    await user.click(within(drawer).getByRole("tab", { name: "Pose" }));
+    expect(
+      within(viewport).getByText("Front Hub · Front Left Hip")
+    ).toBeInTheDocument();
+
+    // Clearing via the viewport pill dismisses the highlight
+    await user.click(
+      within(viewport).getByRole("button", { name: "Clear highlight" })
+    );
+    expect(
+      within(viewport).queryByRole("button", { name: "Clear highlight" })
+    ).not.toBeInTheDocument();
+
+    // Selecting a hub and pressing Escape clears the highlight
+    await user.click(within(drawer).getByRole("tab", { name: "Hubs" }));
+    const frontHubButton = within(drawer).getByRole("button", {
+      name: /Front Hub/i,
+    });
+    await user.click(frontHubButton);
+    expect(frontHubButton).toHaveAttribute("aria-pressed", "true");
+    expect(within(viewport).getByText("Front Hub")).toBeInTheDocument();
+
+    await user.keyboard("{Escape}");
+    expect(frontHubButton).toHaveAttribute("aria-pressed", "false");
+    expect(
+      within(viewport).queryByRole("button", { name: "Clear highlight" })
+    ).not.toBeInTheDocument();
 
     await user.click(within(drawer).getByRole("tab", { name: "Pose" }));
 
@@ -174,7 +215,6 @@ describe("RobotPage", () => {
     expect(axesBtn).toHaveAttribute("aria-pressed", "false");
 
     // Mobile drawer toggle lives on top of the viewport
-    const viewport = screen.getByRole("main");
     const controlsBtn = within(viewport).getByRole("button", {
       name: "Controls",
     });
@@ -194,7 +234,7 @@ describe("RobotPage", () => {
       name: "Controls",
     });
 
-    const xSliderGroup = within(drawer).getByRole("group", {
+    const xSliderGroup = await within(drawer).findByRole("group", {
       name: "X (Forward / Back)",
     });
     const xSlider = within(xSliderGroup).getByRole("slider", { hidden: true });
@@ -204,7 +244,7 @@ describe("RobotPage", () => {
     const applyBtn = within(drawer).getByRole("button", {
       name: "Apply Pose",
     });
-    await waitFor(() => expect(applyBtn).toBeEnabled());
+    expect(applyBtn).toBeEnabled();
     expect(within(drawer).getByText("Pose feasible")).toBeInTheDocument();
 
     // Extreme shift reaches kinematic limits and disables Apply Pose
@@ -221,6 +261,34 @@ describe("RobotPage", () => {
       within(drawer).queryByRole("button", { name: "Apply Pose" })
     ).not.toBeInTheDocument();
     expect(within(drawer).getByText("Pose feasible")).toBeInTheDocument();
+
+    // Switching to Hardware disconnects hubs and replaces control tabs with an Open Hubs gate
+    const header = screen.getByRole("banner");
+    const hardwareBtn = within(header).getByRole("button", {
+      name: "Hardware",
+    });
+    await user.click(hardwareBtn);
+
+    expect(
+      await within(drawer).findByRole("heading", {
+        name: "Hubs not connected",
+      })
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByText("Connect both hubs to control the robot.")
+    ).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole("link", { name: "Connect Hubs" })
+    ).toHaveAttribute("href", "/hubs");
+    expect(
+      within(drawer).queryByRole("button", { name: "Emergency Stop" })
+    ).not.toBeInTheDocument();
+    expect(
+      within(drawer).queryByRole("tab", { name: "Pose" })
+    ).not.toBeInTheDocument();
+    expect(
+      within(drawer).queryByRole("tab", { name: "Hubs" })
+    ).not.toBeInTheDocument();
   });
 
   it("persists axes display toggle in URL search params and restores it on reload", async () => {
@@ -232,10 +300,11 @@ describe("RobotPage", () => {
 
     const nav = screen.getByRole("navigation", { name: "Primary navigation" });
     const navLinks = within(nav).getAllByRole("link");
-    expect(navLinks.map((link) => link.textContent)).toEqual([
-      "Robot",
-      "Submodels",
-      "Parts",
+    expect(navLinks.map((link) => link.getAttribute("href"))).toEqual([
+      "/",
+      "/hubs",
+      "/submodels",
+      "/parts",
     ]);
     expect(within(nav).getByRole("link", { name: "Robot" })).toHaveAttribute(
       "aria-current",
@@ -655,5 +724,77 @@ describe("SubmodelsPage", () => {
     await user.click(screen.getByRole("button", { name: "Axes" }));
 
     expect(router.state.location.search).toEqual({});
+  });
+});
+
+describe("HubsPage", () => {
+  it("renders the /hubs setup page and switches between Simulated and Hardware mode", async () => {
+    const user = userEvent.setup();
+    renderApp("/hubs");
+
+    expect(
+      await screen.findByRole("heading", { name: "Hubs" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Front Hub" })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Rear Hub" })
+    ).toBeInTheDocument();
+
+    const header = screen.getByRole("banner");
+    const modeGroup = within(header).getByRole("group", { name: "Hub mode" });
+    const simulatedBtn = within(modeGroup).getByRole("button", {
+      name: "Simulated",
+    });
+    const hardwareBtn = within(modeGroup).getByRole("button", {
+      name: "Hardware",
+    });
+
+    expect(simulatedBtn).toHaveAttribute("aria-pressed", "true");
+    expect(hardwareBtn).toHaveAttribute("aria-pressed", "false");
+
+    // Wait for simulated hubs to connect
+    await waitFor(() => {
+      expect(
+        screen.getAllByRole("button", { name: "Disconnect" })
+      ).toHaveLength(2);
+    });
+    expect(within(header).getByText("2/2")).toBeInTheDocument();
+
+    expect(
+      screen.getAllByRole("button", { name: "Jog -15°" })[0]
+    ).toBeEnabled();
+    expect(
+      screen.getAllByRole("button", { name: "Jog +15°" })[0]
+    ).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: "Zero" })[0]).toBeEnabled();
+
+    // Disconnecting one hub updates header count to 1/2 while keeping Emergency Stop active
+    await user.click(screen.getAllByRole("button", { name: "Disconnect" })[0]!);
+    await waitFor(() => {
+      expect(within(header).getByText("1/2")).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("button", { name: "Emergency Stop" })
+    ).toBeEnabled();
+
+    // Switching to Hardware disconnects simulated hubs and keeps the same card layout
+    await user.click(hardwareBtn);
+    expect(hardwareBtn).toHaveAttribute("aria-pressed", "true");
+    expect(simulatedBtn).toHaveAttribute("aria-pressed", "false");
+
+    await waitFor(() => {
+      expect(screen.getAllByRole("button", { name: "Connect" })).toHaveLength(
+        2
+      );
+    });
+    expect(within(header).getByText("0/2")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Emergency Stop" })
+    ).toBeDisabled();
+    expect(
+      screen.getAllByRole("button", { name: "Jog +15°" })[0]
+    ).toBeDisabled();
   });
 });

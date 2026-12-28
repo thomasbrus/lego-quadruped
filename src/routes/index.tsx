@@ -1,6 +1,13 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
-import { CheckIcon, MenuIcon, OctagonXIcon, XIcon } from "lucide-react";
+import {
+  CheckIcon,
+  ChevronRightIcon,
+  CpuIcon,
+  MenuIcon,
+  OctagonXIcon,
+  XIcon,
+} from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
@@ -8,7 +15,7 @@ import { BodyPosePanel } from "@/components/controls/body-pose-panel";
 import { HubsPanel } from "@/components/controls/hubs-panel";
 import { AppHeader } from "@/components/layout/app-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
 import {
@@ -67,6 +74,34 @@ function areBodyPosesEqual(a: BodyPose, b: BodyPose, epsilon = 1e-4): boolean {
   );
 }
 
+function HubsRequiredState() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 p-6 text-center">
+      <div className="flex size-10 items-center justify-center rounded-full bg-muted">
+        <CpuIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Text as="h3" variant="heading">
+          {m.controls_hubs_required_title()}
+        </Text>
+        <Text variant="body" tone="muted">
+          {m.controls_hubs_required_description()}
+        </Text>
+      </div>
+      <Link
+        to="/hubs"
+        className={cn(
+          buttonVariants({ variant: "default", size: "lg" }),
+          "w-full"
+        )}
+      >
+        {m.controls_hubs_required_action()}
+        <ChevronRightIcon className="size-4" aria-hidden="true" />
+      </Link>
+    </div>
+  );
+}
+
 function RobotPage() {
   const config = DEFAULT_ROBOT_CONFIG;
   const nominalFeet = computeNominalWorldFeet(config);
@@ -75,12 +110,7 @@ function RobotPage() {
 
   const showAxes = search.axes ?? true;
 
-  const [initialMotors] = useState(() => {
-    const neutral = createNeutralBodyPose(config);
-    return extractMotorsByLeg(solveRobotBodyPose(config, neutral, nominalFeet));
-  });
-
-  const { controller, snapshot: hubSnapshot } = useDualHub(initialMotors);
+  const { controller, snapshot: hubSnapshot } = useDualHub();
 
   const [commandedPose, setCommandedPose] = useState<BodyPose>(() =>
     createNeutralBodyPose(config)
@@ -89,15 +119,11 @@ function RobotPage() {
     createNeutralBodyPose(config)
   );
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [hoveredHighlight, setHoveredHighlight] =
-    useState<HardwareHighlight | null>(null);
-  const [pinnedHighlight, setPinnedHighlight] =
+  const [selectedHighlight, setSelectedHighlight] =
     useState<HardwareHighlight | null>(null);
 
-  const activeHighlight = hoveredHighlight ?? pinnedHighlight;
-
-  const handleTogglePinHighlight = (target: HardwareHighlight) => {
-    setPinnedHighlight((prev) =>
+  const handleToggleHighlight = (target: HardwareHighlight) => {
+    setSelectedHighlight((prev) =>
       isSameHardwareHighlight(prev, target) ? null : target
     );
   };
@@ -110,15 +136,18 @@ function RobotPage() {
   };
 
   useEffect(() => {
-    if (!drawerOpen) return;
+    if (!drawerOpen && !selectedHighlight) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      if (event.key !== "Escape") return;
+      if (drawerOpen) {
         setDrawerOpen(false);
+      } else {
+        setSelectedHighlight(null);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [drawerOpen]);
+  }, [drawerOpen, selectedHighlight]);
 
   const actualSolution = solveRobotFromMotorAngles(
     config,
@@ -146,6 +175,7 @@ function RobotPage() {
     : undefined;
 
   const executePose = (nextPose: BodyPose) => {
+    if (!hubSnapshot.connected) return;
     setStagedPose(nextPose);
     setCommandedPose(nextPose);
     const nextSolution = solveRobotBodyPose(config, nextPose, nominalFeet);
@@ -195,7 +225,8 @@ function RobotPage() {
             solution={actualSolution}
             ghostSolution={ghostSolution}
             sampleLiveSolution={sampleLiveSolution}
-            highlight={activeHighlight}
+            highlight={hubSnapshot.connected ? selectedHighlight : null}
+            onClearHighlight={() => setSelectedHighlight(null)}
             showAxes={showAxes}
             onToggleAxes={() =>
               updateSearch({ axes: showAxes ? false : undefined })
@@ -248,7 +279,11 @@ function RobotPage() {
               {m.controls_panel_title()}
             </Text>
             <div className="flex items-center gap-2">
-              {hasStagedChanges && !stagedSolution.feasible ? (
+              {!hubSnapshot.connected ? (
+                <Badge variant="secondary">
+                  {m.hubs_status_disconnected()}
+                </Badge>
+              ) : hasStagedChanges && !stagedSolution.feasible ? (
                 <Badge variant="destructive">{m.pose_status_limited()}</Badge>
               ) : hubSnapshot.isMoving ? (
                 <Badge variant="secondary">{m.pose_status_moving()}</Badge>
@@ -287,67 +322,68 @@ function RobotPage() {
             </div>
           </div>
 
-          <div className="shrink-0 border-b border-border px-4 py-3">
-            <Button
-              variant="destructive"
-              size="lg"
-              className="w-full"
-              disabled={!hubSnapshot.connected}
-              onClick={handleEmergencyStop}
-            >
-              <OctagonXIcon className="size-4" />
-              {m.controls_emergency_stop()}
-            </Button>
-          </div>
+          {hubSnapshot.connected ? (
+            <>
+              <div className="shrink-0 border-b border-border px-4 py-3">
+                <Button
+                  variant="destructive"
+                  size="lg"
+                  className="w-full"
+                  onClick={handleEmergencyStop}
+                >
+                  <OctagonXIcon className="size-4" />
+                  {m.controls_emergency_stop()}
+                </Button>
+              </div>
 
-          <Tabs
-            defaultValue="pose"
-            onValueChange={(nextTab) => {
-              if (nextTab !== "hubs") {
-                setHoveredHighlight(null);
-                setPinnedHighlight(null);
-              }
-            }}
-            className="flex min-h-0 flex-1 flex-col gap-0"
-          >
-            <div className="shrink-0 border-b border-border px-4 py-2">
-              <TabsList className="w-full">
-                <TabsTrigger value="pose">{m.controls_tab_pose()}</TabsTrigger>
-                <TabsTrigger value="hubs">{m.controls_tab_hubs()}</TabsTrigger>
-              </TabsList>
-            </div>
+              <Tabs
+                defaultValue="pose"
+                className="flex min-h-0 flex-1 flex-col gap-0"
+              >
+                <div className="shrink-0 border-b border-border px-4 py-2">
+                  <TabsList className="w-full">
+                    <TabsTrigger value="pose">
+                      {m.controls_tab_pose()}
+                    </TabsTrigger>
+                    <TabsTrigger value="hubs">
+                      {m.controls_tab_hubs()}
+                    </TabsTrigger>
+                  </TabsList>
+                </div>
 
-            <TabsContent
-              value="pose"
-              className="min-h-0 flex-1 overflow-y-auto p-4"
-            >
-              <BodyPosePanel
-                config={config}
-                pose={stagedPose}
-                hasStagedChanges={hasStagedChanges}
-                isStagedFeasible={stagedSolution.feasible}
-                connected={hubSnapshot.connected}
-                onStagePose={setStagedPose}
-                onSelectPreset={handleSelectPreset}
-                onApplyPose={handleApplyPose}
-                onCancelStagedPose={handleCancelStagedPose}
-                onResetPose={handleResetPose}
-              />
-            </TabsContent>
+                <TabsContent
+                  value="pose"
+                  className="flex min-h-0 flex-1 flex-col data-hidden:hidden"
+                >
+                  <BodyPosePanel
+                    config={config}
+                    pose={stagedPose}
+                    hasStagedChanges={hasStagedChanges}
+                    isStagedFeasible={stagedSolution.feasible}
+                    connected={hubSnapshot.connected}
+                    onStagePose={setStagedPose}
+                    onSelectPreset={handleSelectPreset}
+                    onApplyPose={handleApplyPose}
+                    onCancelStagedPose={handleCancelStagedPose}
+                    onResetPose={handleResetPose}
+                  />
+                </TabsContent>
 
-            <TabsContent
-              value="hubs"
-              className="min-h-0 flex-1 overflow-y-auto p-4"
-            >
-              <HubsPanel
-                snapshot={hubSnapshot}
-                activeHighlight={activeHighlight}
-                pinnedHighlight={pinnedHighlight}
-                onHoverHighlight={setHoveredHighlight}
-                onTogglePinHighlight={handleTogglePinHighlight}
-              />
-            </TabsContent>
-          </Tabs>
+                <TabsContent
+                  value="hubs"
+                  className="min-h-0 flex-1 overflow-y-auto p-4"
+                >
+                  <HubsPanel
+                    snapshot={hubSnapshot}
+                    selectedHighlight={selectedHighlight}
+                    onToggleHighlight={handleToggleHighlight}
+                  />
+                </TabsContent>
+              </Tabs>
+            </>
+          ) : (
+            <HubsRequiredState />
+          )}
         </aside>
       </div>
     </div>

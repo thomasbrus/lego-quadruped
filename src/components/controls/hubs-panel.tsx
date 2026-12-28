@@ -1,106 +1,40 @@
 import { cn } from "cn";
 import { BatteryIcon, CpuIcon } from "lucide-react";
 
+import {
+  getConnectionStatusLabel,
+  getHubTitle,
+  getLegLabel,
+  getMotorSizeLabel,
+  getRoleLabel,
+  groupPortsByLeg,
+} from "@/components/hubs/hub-labels";
 import { Badge } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";
 import {
   HUB_IDS,
   getActuatorMotorSize,
   isSameHardwareHighlight,
-  type ActuatorRole,
   type DualHubSnapshot,
   type HardwareHighlight,
   type HubId,
   type ManagedHubSnapshot,
-  type MotorSize,
   type PortTelemetryState,
 } from "@/hubs";
 import { m } from "@/paraglide/messages";
-import type { LegId } from "@/robot";
-
-function getHubTitle(hubId: HubId): string {
-  return hubId === "front" ? m.hubs_front_title() : m.hubs_rear_title();
-}
-
-function getConnectionStatusLabel(
-  state: ManagedHubSnapshot["connectionState"]
-): string {
-  switch (state) {
-    case "connected":
-      return m.hubs_status_connected();
-    case "connecting":
-      return m.hubs_status_connecting();
-    case "flashing":
-      return m.hubs_status_flashing();
-    case "disconnected":
-      return m.hubs_status_disconnected();
-  }
-}
-
-function getLegLabel(legId: LegId): string {
-  switch (legId) {
-    case "FL":
-      return m.hubs_leg_fl();
-    case "FR":
-      return m.hubs_leg_fr();
-    case "RL":
-      return m.hubs_leg_rl();
-    case "RR":
-      return m.hubs_leg_rr();
-  }
-}
-
-function getRoleLabel(role: ActuatorRole): string {
-  switch (role) {
-    case "hip":
-      return m.hubs_role_hip();
-    case "rearSlider":
-      return m.hubs_role_rear_slider();
-    case "frontSlider":
-      return m.hubs_role_front_slider();
-  }
-}
-
-function getMotorSizeLabel(size: MotorSize): string {
-  return size === "medium" ? m.hubs_motor_medium() : m.hubs_motor_large();
-}
-
-interface LegPortGroup {
-  readonly legId: LegId;
-  readonly ports: readonly PortTelemetryState[];
-}
-
-function groupPortsByLeg(
-  ports: readonly PortTelemetryState[]
-): readonly LegPortGroup[] {
-  const groups: Array<{ legId: LegId; ports: PortTelemetryState[] }> = [];
-  for (const port of ports) {
-    const existing = groups.find((g) => g.legId === port.legId);
-    if (existing) {
-      existing.ports.push(port);
-    } else {
-      groups.push({ legId: port.legId, ports: [port] });
-    }
-  }
-  return groups;
-}
 
 interface PortRowProps {
   hubId: HubId;
   port: PortTelemetryState;
-  activeHighlight: HardwareHighlight | null;
-  pinnedHighlight: HardwareHighlight | null;
-  onHoverHighlight: (highlight: HardwareHighlight | null) => void;
-  onTogglePinHighlight: (highlight: HardwareHighlight) => void;
+  selectedHighlight: HardwareHighlight | null;
+  onToggleHighlight: (highlight: HardwareHighlight) => void;
 }
 
 function PortRow({
   hubId,
   port,
-  activeHighlight,
-  pinnedHighlight,
-  onHoverHighlight,
-  onTogglePinHighlight,
+  selectedHighlight,
+  onToggleHighlight,
 }: PortRowProps) {
   const target: HardwareHighlight = {
     kind: "port",
@@ -109,8 +43,7 @@ function PortRow({
     legId: port.legId,
     role: port.role,
   };
-  const isActive = isSameHardwareHighlight(activeHighlight, target);
-  const isPinned = isSameHardwareHighlight(pinnedHighlight, target);
+  const isSelected = isSameHardwareHighlight(selectedHighlight, target);
   const showTarget =
     port.targetAngleDeg !== null &&
     Math.abs(port.targetAngleDeg - port.angleDeg) > 1;
@@ -119,16 +52,12 @@ function PortRow({
   return (
     <button
       type="button"
-      aria-pressed={isPinned}
-      onMouseEnter={() => onHoverHighlight(target)}
-      onMouseLeave={() => onHoverHighlight(null)}
-      onFocus={() => onHoverHighlight(target)}
-      onBlur={() => onHoverHighlight(null)}
-      onClick={() => onTogglePinHighlight(target)}
+      aria-pressed={isSelected}
+      onClick={() => onToggleHighlight(target)}
       className={cn(
-        "flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring",
-        isActive && "bg-accent/70",
-        isPinned && "ring-1 ring-primary/50 ring-inset"
+        "flex w-full items-center justify-between gap-2 px-2.5 py-1.5 text-left transition-colors first:rounded-t-[calc(var(--radius-md)-1px)] last:rounded-b-[calc(var(--radius-md)-1px)] hover:bg-foreground/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+        isSelected &&
+          "bg-primary/15 ring-1 ring-primary/60 ring-inset hover:bg-primary/20"
       )}
     >
       <div className="flex min-w-0 items-center gap-2">
@@ -172,39 +101,26 @@ function PortRow({
 
 interface HubCardProps {
   hub: ManagedHubSnapshot;
-  activeHighlight: HardwareHighlight | null;
-  pinnedHighlight: HardwareHighlight | null;
-  onHoverHighlight: (highlight: HardwareHighlight | null) => void;
-  onTogglePinHighlight: (highlight: HardwareHighlight) => void;
+  selectedHighlight: HardwareHighlight | null;
+  onToggleHighlight: (highlight: HardwareHighlight) => void;
 }
 
-function HubCard({
-  hub,
-  activeHighlight,
-  pinnedHighlight,
-  onHoverHighlight,
-  onTogglePinHighlight,
-}: HubCardProps) {
+function HubCard({ hub, selectedHighlight, onToggleHighlight }: HubCardProps) {
   const isConnected = hub.connectionState === "connected";
   const hubTarget: HardwareHighlight = { kind: "hub", hubId: hub.id };
-  const isHubActive = isSameHardwareHighlight(activeHighlight, hubTarget);
-  const isHubPinned = isSameHardwareHighlight(pinnedHighlight, hubTarget);
+  const isHubSelected = isSameHardwareHighlight(selectedHighlight, hubTarget);
   const legGroups = groupPortsByLeg(hub.ports);
 
   return (
     <section className="flex flex-col gap-2.5 rounded-lg border border-border bg-muted/30 p-3">
       <button
         type="button"
-        aria-pressed={isHubPinned}
-        onMouseEnter={() => onHoverHighlight(hubTarget)}
-        onMouseLeave={() => onHoverHighlight(null)}
-        onFocus={() => onHoverHighlight(hubTarget)}
-        onBlur={() => onHoverHighlight(null)}
-        onClick={() => onTogglePinHighlight(hubTarget)}
+        aria-pressed={isHubSelected}
+        onClick={() => onToggleHighlight(hubTarget)}
         className={cn(
-          "-mx-1.5 -mt-1 flex items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-accent/60 focus-visible:outline-2 focus-visible:outline-ring",
-          isHubActive && "bg-accent/70",
-          isHubPinned && "ring-1 ring-primary/50"
+          "-mx-1.5 -mt-1 flex items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring",
+          isHubSelected &&
+            "bg-primary/15 ring-1 ring-primary/60 hover:bg-primary/20"
         )}
       >
         <div className="flex items-center gap-1.5">
@@ -257,10 +173,8 @@ function HubCard({
                   key={port.port}
                   hubId={hub.id}
                   port={port}
-                  activeHighlight={activeHighlight}
-                  pinnedHighlight={pinnedHighlight}
-                  onHoverHighlight={onHoverHighlight}
-                  onTogglePinHighlight={onTogglePinHighlight}
+                  selectedHighlight={selectedHighlight}
+                  onToggleHighlight={onToggleHighlight}
                 />
               ))}
             </div>
@@ -273,37 +187,23 @@ function HubCard({
 
 interface HubsPanelProps {
   snapshot: DualHubSnapshot;
-  activeHighlight: HardwareHighlight | null;
-  pinnedHighlight: HardwareHighlight | null;
-  onHoverHighlight: (highlight: HardwareHighlight | null) => void;
-  onTogglePinHighlight: (highlight: HardwareHighlight) => void;
+  selectedHighlight: HardwareHighlight | null;
+  onToggleHighlight: (highlight: HardwareHighlight) => void;
 }
 
 export function HubsPanel({
   snapshot,
-  activeHighlight,
-  pinnedHighlight,
-  onHoverHighlight,
-  onTogglePinHighlight,
+  selectedHighlight,
+  onToggleHighlight,
 }: HubsPanelProps) {
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center">
-        <Badge variant="secondary">
-          {snapshot.mode === "simulated"
-            ? m.hubs_mode_simulated()
-            : m.hubs_mode_hardware()}
-        </Badge>
-      </div>
-
       {HUB_IDS.map((hubId) => (
         <HubCard
           key={hubId}
           hub={snapshot.hubs[hubId]}
-          activeHighlight={activeHighlight}
-          pinnedHighlight={pinnedHighlight}
-          onHoverHighlight={onHoverHighlight}
-          onTogglePinHighlight={onTogglePinHighlight}
+          selectedHighlight={selectedHighlight}
+          onToggleHighlight={onToggleHighlight}
         />
       ))}
     </div>

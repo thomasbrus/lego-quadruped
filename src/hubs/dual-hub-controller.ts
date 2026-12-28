@@ -60,6 +60,7 @@ export interface ManagedHubSnapshot {
 export interface DualHubSnapshot {
   readonly mode: HubTransportMode;
   readonly connected: boolean;
+  readonly connectedHubCount: number;
   readonly isMoving: boolean;
   readonly lastTelemetryMs: number;
   readonly hubs: Record<HubId, ManagedHubSnapshot>;
@@ -70,6 +71,7 @@ export interface DualHubSnapshot {
 type SnapshotListener = () => void;
 
 const MAX_INTERPOLATION_DT_SEC = 0.06;
+const DEFAULT_JOG_SPEED_DEG_PER_SEC = 180;
 
 const SIMULATED_HUB_DEVICES = [
   DEVICE_TYPE.MOTOR,
@@ -136,10 +138,7 @@ export class DualHubController {
     front: null,
     rear: null,
   };
-  private readonly hubModes: Record<HubId, HubTransportMode> = {
-    front: "simulated",
-    rear: "simulated",
-  };
+  private mode: HubTransportMode = "simulated";
   private readonly lastMotorAngles: Record<LegId, LegMotorAngles>;
   private readonly lastMotorSpeeds: Record<LegId, LegMotorAngles>;
   private targetMotorsByLeg: Record<LegId, LegMotorAngles> | null = null;
@@ -219,9 +218,82 @@ export class DualHubController {
     return result;
   }
 
+  public async setMode(mode: HubTransportMode): Promise<void> {
+    if (this.mode === mode) return;
+    this.mode = mode;
+    this.targetMotorsByLeg = null;
+
+    if (mode === "simulated") {
+      await this.connectSimulated(this.lastMotorAngles);
+      return;
+    }
+
+    this.connectGeneration++;
+    await this.disconnectHubsOnly();
+    this.emit();
+  }
+
+  public async connectHub(hubId: HubId): Promise<void> {
+    if (this.mode === "simulated") {
+      const generation = this.connectGeneration;
+      await this.disconnectSingleHub(hubId);
+      if (generation !== this.connectGeneration) return;
+      await this.connectSingleSimulatedHub(
+        hubId,
+        this.lastMotorAngles,
+        generation
+      );
+      return;
+    }
+
+    // TODO: Implement Web Bluetooth hardware connection for a single hub
+    // using pybricks-direct (BLE transport, device picker, firmware check,
+    // and encoder angle synchronization).
+    void hubId;
+  }
+
+  public async disconnectHub(hubId: HubId): Promise<void> {
+    await this.disconnectSingleHub(hubId);
+    this.targetMotorsByLeg = null;
+    this.emit();
+  }
+
+  public jogMotor(hubId: HubId, port: PortName, deltaDeg: number): void {
+    const hub = this.hubs[hubId];
+    if (!hub) return;
+
+    const currentAngle = this.hubSnapshots[hubId]?.motors[port]?.angle ?? 0;
+    const targetAngle = Math.round(currentAngle + deltaDeg);
+
+    // TODO: Respect calibrated per-motor direction, soft limits, and
+    // user-configurable jog speed once calibration settings exist.
+    void hub
+      .motor(port)
+      .runTarget(DEFAULT_JOG_SPEED_DEG_PER_SEC, targetAngle, "hold")
+      .catch(() => {
+        // Preemption by a newer move or E-stop rejects the previous command.
+      });
+  }
+
+  public async resetMotorAngle(
+    hubId: HubId,
+    port: PortName,
+    angleDeg = 0
+  ): Promise<void> {
+    const hub = this.hubs[hubId];
+    if (!hub) return;
+
+    // TODO: Persist calibration zero offsets and sync neutral leg reference.
+    await hub
+      .motor(port)
+      .resetAngle(Math.round(angleDeg))
+      .catch(() => {});
+  }
+
   public async connectSimulated(
     initialMotors: Record<LegId, LegMotorAngles>
   ): Promise<void> {
+    this.mode = "simulated";
     const generation = ++this.connectGeneration;
     await this.disconnectHubsOnly();
     if (generation !== this.connectGeneration) return;
@@ -275,7 +347,6 @@ export class DualHubController {
     }
 
     this.hubs[hubId] = hub;
-    this.hubModes[hubId] = "simulated";
     this.hubSnapshots[hubId] = hub.snapshot;
     this.unsubscribers[hubId] = hub.subscribe((next) => {
       if (generation !== this.connectGeneration) return;
@@ -289,6 +360,10 @@ export class DualHubController {
     targetMotorsByLeg: Record<LegId, LegMotorAngles>,
     options?: CoordinatedMoveOptions
   ): CoordinatedMovePlan {
+    if (!this.snapshot.connected) {
+      return { moves: [], durationSec: 0, maxDeltaDeg: 0 };
+    }
+
     const plan = planCoordinatedMotorMoves(
       this.lastMotorAngles,
       targetMotorsByLeg,
@@ -336,19 +411,19 @@ export class DualHubController {
     this.emit();
   }
 
-  private async disconnectHubsOnly(): Promise<void> {
-    const disconnects: Array<Promise<void>> = [];
-    for (const hubId of HUB_IDS) {
-      this.unsubscribers[hubId]?.();
-      this.unsubscribers[hubId] = null;
-      const hub = this.hubs[hubId];
-      this.hubs[hubId] = null;
-      this.hubSnapshots[hubId] = null;
-      if (hub) {
-        disconnects.push(hub.disconnect({ stopProgram: true }).catch(() => {}));
-      }
+  private async disconnectSingleHub(hubId: HubId): Promise<void> {
+    this.unsubscribers[hubId]?.();
+    this.unsubscribers[hubId] = null;
+    const hub = this.hubs[hubId];
+    this.hubs[hubId] = null;
+    this.hubSnapshots[hubId] = null;
+    if (hub) {
+      await hub.disconnect({ stopProgram: true }).catch(() => {});
     }
-    await Promise.all(disconnects);
+  }
+
+  private async disconnectHubsOnly(): Promise<void> {
+    await Promise.all(HUB_IDS.map((hubId) => this.disconnectSingleHub(hubId)));
   }
 
   public async disconnectAll(): Promise<void> {
@@ -413,27 +488,25 @@ export class DualHubController {
 
   private buildSnapshot(): DualHubSnapshot {
     const managedHubs = {} as Record<HubId, ManagedHubSnapshot>;
-    let allConnected = true;
+    let connectedHubCount = 0;
     let isMoving = false;
 
     for (const hubId of HUB_IDS) {
       const raw = this.hubSnapshots[hubId];
-      const mode = this.hubModes[hubId];
       const hubMappings = getHubMappings(hubId, this.mappings);
 
       if (!raw) {
-        allConnected = false;
         managedHubs[hubId] = createEmptyHubSnapshot(
           hubId,
-          mode,
+          this.mode,
           this.lastMotorAngles,
           this.mappings
         );
         continue;
       }
 
-      if (raw.connectionState !== "connected") {
-        allConnected = false;
+      if (raw.connectionState === "connected") {
+        connectedHubCount++;
       }
 
       const ports: PortTelemetryState[] = hubMappings.map((entry) => {
@@ -470,7 +543,7 @@ export class DualHubController {
       managedHubs[hubId] = {
         id: hubId,
         name: raw.name || (hubId === "front" ? "Front Hub" : "Rear Hub"),
-        mode,
+        mode: this.mode,
         connectionState: raw.connectionState,
         battery: raw.battery,
         imu: raw.imu,
@@ -478,14 +551,10 @@ export class DualHubController {
       };
     }
 
-    const mode: HubTransportMode =
-      this.hubModes.front === "hardware" || this.hubModes.rear === "hardware"
-        ? "hardware"
-        : "simulated";
-
     return {
-      mode,
-      connected: allConnected,
+      mode: this.mode,
+      connected: connectedHubCount === HUB_IDS.length,
+      connectedHubCount,
       isMoving,
       lastTelemetryMs: this.lastTelemetryMs,
       hubs: managedHubs,

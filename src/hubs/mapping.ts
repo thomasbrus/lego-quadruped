@@ -34,23 +34,24 @@ export interface ActuatorMapping {
 }
 
 /**
- * Default Front/Rear dual-hub port mapping:
- * - Front hub: FL (A-C) + FR (D-F)
- * - Rear hub:  RL (A-C) + RR (D-F)
+ * Default Front/Rear dual-hub port mapping matched to the physical hub orientation
+ * (A/C/E facing +X forward, B/D/F facing -X rear, A/B on +Z right, E/F on -Z left):
+ * - Front hub: FR (A = frontSlider, B = rearSlider, C = hip) + FL (D = hip, E = frontSlider, F = rearSlider)
+ * - Rear hub:  RR (A = frontSlider, B = rearSlider, C = hip) + RL (D = hip, E = frontSlider, F = rearSlider)
  */
 export const DEFAULT_ACTUATOR_MAPPINGS: readonly ActuatorMapping[] = [
-  { legId: "FL", role: "hip", hubId: "front", port: "A" },
-  { legId: "FL", role: "rearSlider", hubId: "front", port: "B" },
-  { legId: "FL", role: "frontSlider", hubId: "front", port: "C" },
-  { legId: "FR", role: "hip", hubId: "front", port: "D" },
-  { legId: "FR", role: "rearSlider", hubId: "front", port: "E" },
-  { legId: "FR", role: "frontSlider", hubId: "front", port: "F" },
-  { legId: "RL", role: "hip", hubId: "rear", port: "A" },
-  { legId: "RL", role: "rearSlider", hubId: "rear", port: "B" },
-  { legId: "RL", role: "frontSlider", hubId: "rear", port: "C" },
-  { legId: "RR", role: "hip", hubId: "rear", port: "D" },
-  { legId: "RR", role: "rearSlider", hubId: "rear", port: "E" },
-  { legId: "RR", role: "frontSlider", hubId: "rear", port: "F" },
+  { legId: "FR", role: "frontSlider", hubId: "front", port: "A" },
+  { legId: "FR", role: "rearSlider", hubId: "front", port: "B" },
+  { legId: "FR", role: "hip", hubId: "front", port: "C" },
+  { legId: "FL", role: "hip", hubId: "front", port: "D" },
+  { legId: "FL", role: "frontSlider", hubId: "front", port: "E" },
+  { legId: "FL", role: "rearSlider", hubId: "front", port: "F" },
+  { legId: "RR", role: "frontSlider", hubId: "rear", port: "A" },
+  { legId: "RR", role: "rearSlider", hubId: "rear", port: "B" },
+  { legId: "RR", role: "hip", hubId: "rear", port: "C" },
+  { legId: "RL", role: "hip", hubId: "rear", port: "D" },
+  { legId: "RL", role: "frontSlider", hubId: "rear", port: "E" },
+  { legId: "RL", role: "rearSlider", hubId: "rear", port: "F" },
 ] as const;
 
 export function getActuatorAngle(

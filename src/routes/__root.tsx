@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-router";
 
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { DualHubProvider } from "@/hubs";
 import appCss from "@/styles/globals.css?url";
 
 import { m } from "../paraglide/messages";
@@ -58,7 +59,9 @@ export const Route = createRootRoute({
 function RootLayout() {
   return (
     <TooltipProvider>
-      <Outlet />
+      <DualHubProvider>
+        <Outlet />
+      </DualHubProvider>
     </TooltipProvider>
   );
 }

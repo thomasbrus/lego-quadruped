@@ -32,4 +32,5 @@ export {
   type CoordinatedMovePlan,
   type PlannedMotorMove,
 } from "./motion";
+export { DualHubProvider, type DualHubContextValue } from "./dual-hub-provider";
 export { useDualHub, type UseDualHubResult } from "./use-dual-hub";

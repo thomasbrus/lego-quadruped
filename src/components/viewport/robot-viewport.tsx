@@ -1,5 +1,18 @@
-import { Axis3dIcon, MinusIcon, PlusIcon, RotateCcwIcon } from "lucide-react";
+import {
+  Axis3dIcon,
+  CpuIcon,
+  MinusIcon,
+  PlusIcon,
+  RotateCcwIcon,
+  XIcon,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+
+import {
+  getHubTitle,
+  getLegLabel,
+  getRoleLabel,
+} from "@/components/hubs/hub-labels";
 
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -64,12 +77,75 @@ function ViewportActionButton({
   );
 }
 
+function ViewportHighlightPill({
+  highlight,
+  onClear,
+}: {
+  highlight: HardwareHighlight;
+  onClear?: () => void;
+}) {
+  return (
+    <div className="pointer-events-none absolute inset-x-2.5 bottom-3 flex justify-center">
+      <div className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-card/90 py-1 pr-1 pl-2.5 shadow-sm">
+        {highlight.kind === "hub" ? (
+          <>
+            <CpuIcon
+              className="size-3.5 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <Text variant="label" className="truncate">
+              {getHubTitle(highlight.hubId)}
+            </Text>
+          </>
+        ) : (
+          <>
+            <Text
+              variant="mono"
+              weight="semibold"
+              className="inline-flex size-5 shrink-0 items-center justify-center rounded bg-muted"
+            >
+              {highlight.port}
+            </Text>
+            <Text variant="label" className="truncate">
+              {m.viewport_highlight_port({
+                hub: getHubTitle(highlight.hubId),
+                leg: getLegLabel(highlight.legId),
+                role: getRoleLabel(highlight.role),
+              })}
+            </Text>
+          </>
+        )}
+        {onClear && (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={m.viewport_highlight_clear()}
+                  onClick={onClear}
+                />
+              }
+            >
+              <XIcon className="size-3.5" />
+            </TooltipTrigger>
+            <TooltipContent side="top" align="center">
+              {m.viewport_highlight_clear()}
+            </TooltipContent>
+          </Tooltip>
+        )}
+      </div>
+    </div>
+  );
+}
+
 interface RobotViewportProps {
   config: RobotConfig;
   solution: RobotPoseSolution;
   ghostSolution?: RobotPoseSolution | null;
   sampleLiveSolution?: () => RobotPoseSolution | null;
   highlight?: HardwareHighlight | null;
+  onClearHighlight?: () => void;
   showAxes: boolean;
   onToggleAxes: () => void;
   endControls?: ReactNode;
@@ -81,6 +157,7 @@ export function RobotViewport({
   ghostSolution = null,
   sampleLiveSolution,
   highlight = null,
+  onClearHighlight,
   showAxes,
   onToggleAxes,
   endControls,
@@ -232,6 +309,13 @@ export function RobotViewport({
           {endControls}
         </div>
       </div>
+
+      {highlight && (
+        <ViewportHighlightPill
+          highlight={highlight}
+          onClear={onClearHighlight}
+        />
+      )}
     </div>
   );
 }

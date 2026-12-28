@@ -1,32 +1,13 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useContext } from "react";
 
-import type { LegId, LegMotorAngles } from "@/robot";
+import { DualHubContext, type DualHubContextValue } from "./dual-hub-provider";
 
-import { DualHubController, type DualHubSnapshot } from "./dual-hub-controller";
+export type UseDualHubResult = DualHubContextValue;
 
-export interface UseDualHubResult {
-  readonly controller: DualHubController;
-  readonly snapshot: DualHubSnapshot;
-}
-
-export function useDualHub(
-  initialMotors: Record<LegId, LegMotorAngles>
-): UseDualHubResult {
-  const [controller] = useState(() => new DualHubController(initialMotors));
-
-  useEffect(() => {
-    void controller.connectSimulated(initialMotors);
-    return () => {
-      void controller.disconnectAll();
-    };
-    // Connect simulated hubs once per mount; motor targets flow through controller methods.
-  }, [controller]);
-
-  const snapshot = useSyncExternalStore(
-    controller.subscribe,
-    controller.getSnapshot,
-    controller.getSnapshot
-  );
-
-  return { controller, snapshot };
+export function useDualHub(): UseDualHubResult {
+  const context = useContext(DualHubContext);
+  if (!context) {
+    throw new Error("useDualHub must be used within a DualHubProvider");
+  }
+  return context;
 }

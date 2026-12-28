@@ -10,8 +10,11 @@ import {
 import { HardwareHighlighter } from "@/components/viewport/hardware-highlighter";
 import { RobotScene } from "@/components/viewport/robot-scene";
 import {
+  HUB_PORT_LETTERS,
   createCachedPartMeshBuilder,
+  createSpikePrimeHubGroup,
   disposeObject3D,
+  getHubPortObjectName,
   isSharedGeometry,
 } from "@/parts";
 import {
@@ -194,12 +197,47 @@ describe("HardwareHighlighter", () => {
     const dimmedCount = materials.filter((m) => m.transparent).length;
     expect(dimmedCount).toBeGreaterThan(initialTransparentCount);
 
+    const hubWires = bodyGroup.getObjectByName("hardware-highlight-wires");
+    expect(hubWires).toBeDefined();
+    for (const port of HUB_PORT_LETTERS) {
+      expect(hubWires?.getObjectByName(`wire-port-${port}`)).toBeDefined();
+    }
+
+    highlighter.apply(bodyGroup, {
+      kind: "port",
+      hubId: "front",
+      port: "A",
+      legId: "FR",
+      role: "frontSlider",
+    });
+    const portWires = bodyGroup.getObjectByName("hardware-highlight-wires");
+    expect(portWires?.getObjectByName("wire-port-A")).toBeDefined();
+    expect(portWires?.getObjectByName("wire-port-B")).toBeUndefined();
+
     highlighter.apply(bodyGroup, null);
+    expect(
+      bodyGroup.getObjectByName("hardware-highlight-wires")
+    ).toBeUndefined();
     expect(materials.filter((m) => m.transparent).length).toBe(
       initialTransparentCount
     );
 
     disposeObject3D(bodyGroup);
+  });
+
+  it("places ports A-F on the correct sides of the hub part model", () => {
+    const hub = createSpikePrimeHubGroup();
+    for (const port of ["A", "C", "E"] as const) {
+      const node = hub.getObjectByName(getHubPortObjectName(port));
+      expect(node).toBeDefined();
+      expect(node?.position.z).toBeGreaterThan(0);
+    }
+    for (const port of ["B", "D", "F"] as const) {
+      const node = hub.getObjectByName(getHubPortObjectName(port));
+      expect(node).toBeDefined();
+      expect(node?.position.z).toBeLessThan(0);
+    }
+    disposeObject3D(hub);
   });
 });
 
