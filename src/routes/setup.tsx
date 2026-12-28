@@ -3,15 +3,14 @@ import { cn } from "cn";
 import {
   BatteryIcon,
   CpuIcon,
-  MinusIcon,
   OctagonXIcon,
   PlugIcon,
-  PlusIcon,
   UnplugIcon,
 } from "lucide-react";
 import type { PortName } from "pybricks-direct";
 import { useState } from "react";
 
+import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import { getHomingStatusLabel } from "@/components/hubs/calibration-gauges";
 import {
   getConnectionStatusLabel,
@@ -29,11 +28,11 @@ import {
 import { PageShell } from "@/components/layout/page-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import {
   HUB_IDS,
+  getActuatorCalibrationSpec,
   getActuatorMotorSize,
   isSameHardwareHighlight,
   useDualHub,
@@ -44,7 +43,8 @@ import {
 } from "@/hubs";
 import { m } from "@/paraglide/messages";
 
-const JOG_STEP_DEG = 15;
+const SLIDER_JOG_STEP_DEG = 90;
+const HIP_JOG_STEP_DEG = 50;
 
 export const Route = createFileRoute("/setup")({
   component: SetupPage,
@@ -56,6 +56,7 @@ interface MotorTestRowProps {
   port: PortTelemetryState;
   selectedHighlight: HardwareHighlight | null;
   onToggleHighlight: (highlight: HardwareHighlight) => void;
+  onHoverHighlight: (highlight: HardwareHighlight | null) => void;
   onJog: (port: PortName, deltaDeg: number) => void;
 }
 
@@ -65,9 +66,20 @@ function MotorTestRow({
   port,
   selectedHighlight,
   onToggleHighlight,
+  onHoverHighlight,
   onJog,
 }: MotorTestRowProps) {
   const motorSize = getActuatorMotorSize(port.role);
+  const spec = getActuatorCalibrationSpec(
+    DEFAULT_ROBOT_CONFIG,
+    port.legId,
+    port.role
+  );
+  const isHip = port.role === "hip";
+  const jogStepDeg = isHip ? HIP_JOG_STEP_DEG : SLIDER_JOG_STEP_DEG;
+  const outwardDeltaDeg = spec.outwardDirection * jogStepDeg;
+  const inwardDeltaDeg = -outwardDeltaDeg;
+
   const unhomedBadgeStatus =
     hubConnected && port.homingStatus && port.homingStatus !== "homed"
       ? port.homingStatus
@@ -83,6 +95,8 @@ function MotorTestRow({
 
   return (
     <div
+      onMouseEnter={() => onHoverHighlight(target)}
+      onMouseLeave={() => onHoverHighlight(null)}
       className={cn(
         "flex flex-wrap items-center justify-between gap-2 px-3 py-2 transition-colors",
         isSelected && "bg-primary/15 ring-1 ring-primary/60 ring-inset"
@@ -120,28 +134,28 @@ function MotorTestRow({
       </button>
 
       <div className="flex shrink-0 items-center gap-2">
-        <div className="flex min-w-20 items-center justify-end gap-1.5">
+        <div className="flex min-w-16 items-center justify-end gap-1.5">
           <MotorAngleReadout port={port} connected={hubConnected} />
         </div>
 
         <div className="flex items-center gap-1">
-          <IconButton
+          <Button
             variant="outline"
+            size="sm"
             disabled={!hubConnected}
-            label={m.hubs_jog_negative({ degrees: JOG_STEP_DEG })}
-            onClick={() => onJog(port.port, -JOG_STEP_DEG)}
+            onClick={() => onJog(port.port, inwardDeltaDeg)}
           >
-            <MinusIcon className="size-3.5" />
-          </IconButton>
+            {isHip ? m.hubs_jog_tilt_in() : m.hubs_jog_inward()}
+          </Button>
 
-          <IconButton
+          <Button
             variant="outline"
+            size="sm"
             disabled={!hubConnected}
-            label={m.hubs_jog_positive({ degrees: JOG_STEP_DEG })}
-            onClick={() => onJog(port.port, JOG_STEP_DEG)}
+            onClick={() => onJog(port.port, outwardDeltaDeg)}
           >
-            <PlusIcon className="size-3.5" />
-          </IconButton>
+            {isHip ? m.hubs_jog_tilt_out() : m.hubs_jog_outward()}
+          </Button>
         </div>
       </div>
     </div>
@@ -152,6 +166,7 @@ interface HubSetupCardProps {
   hub: ManagedHubSnapshot;
   selectedHighlight: HardwareHighlight | null;
   onToggleHighlight: (highlight: HardwareHighlight) => void;
+  onHoverHighlight: (highlight: HardwareHighlight | null) => void;
   onConnect: (hubId: HubId) => void;
   onDisconnect: (hubId: HubId) => void;
   onJogMotor: (hubId: HubId, port: PortName, deltaDeg: number) => void;
@@ -161,6 +176,7 @@ function HubSetupCard({
   hub,
   selectedHighlight,
   onToggleHighlight,
+  onHoverHighlight,
   onConnect,
   onDisconnect,
   onJogMotor,
@@ -253,6 +269,7 @@ function HubSetupCard({
                 port={port}
                 selectedHighlight={selectedHighlight}
                 onToggleHighlight={onToggleHighlight}
+                onHoverHighlight={onHoverHighlight}
                 onJog={(portName, deltaDeg) =>
                   onJogMotor(hub.id, portName, deltaDeg)
                 }
@@ -269,6 +286,10 @@ function SetupPage() {
   const { controller, snapshot } = useDualHub();
   const [selectedHighlight, setSelectedHighlight] =
     useState<HardwareHighlight | null>(null);
+  const [hoveredHighlight, setHoveredHighlight] =
+    useState<HardwareHighlight | null>(null);
+
+  const activeHighlight = hoveredHighlight ?? selectedHighlight;
 
   const handleToggleHighlight = (target: HardwareHighlight) => {
     setSelectedHighlight((prev) =>
@@ -297,8 +318,11 @@ function SetupPage() {
       <HubSetupWizard
         controller={controller}
         snapshot={snapshot}
-        externalHighlight={selectedHighlight}
-        onClearExternalHighlight={() => setSelectedHighlight(null)}
+        externalHighlight={activeHighlight}
+        onClearExternalHighlight={() => {
+          setSelectedHighlight(null);
+          setHoveredHighlight(null);
+        }}
       />
 
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -308,6 +332,7 @@ function SetupPage() {
             hub={snapshot.hubs[hubId]}
             selectedHighlight={selectedHighlight}
             onToggleHighlight={handleToggleHighlight}
+            onHoverHighlight={setHoveredHighlight}
             onConnect={(id) => {
               void controller.connectHub(id);
             }}

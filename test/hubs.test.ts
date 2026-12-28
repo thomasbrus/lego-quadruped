@@ -230,18 +230,24 @@ describe("DualHubController with simulated transports", () => {
 });
 
 describe("calibration helpers", () => {
-  it("derives ±150° hip motor limits and outward slider collapse stops", () => {
+  it("derives ±150° hip motor limits and outward directions for hips and sliders", () => {
     const config = DEFAULT_ROBOT_CONFIG;
     const flHip = getActuatorCalibrationSpec(config, "FL", "hip");
     expect(flHip.minAngleDeg).toBe(-150);
     expect(flHip.maxAngleDeg).toBe(150);
     expect(flHip.collapseStopAngleDeg).toBeNull();
+    expect(flHip.outwardDirection).toBe(1);
+
+    const frHip = getActuatorCalibrationSpec(config, "FR", "hip");
+    expect(frHip.outwardDirection).toBe(1);
 
     const flRear = getActuatorCalibrationSpec(config, "FL", "rearSlider");
     const flFront = getActuatorCalibrationSpec(config, "FL", "frontSlider");
     expect(flRear.collapseDirection).toBe(-1);
+    expect(flRear.outwardDirection).toBe(-1);
     expect(flRear.collapseStopAngleDeg).toBe(flRear.minAngleDeg);
     expect(flFront.collapseDirection).toBe(-1);
+    expect(flFront.outwardDirection).toBe(-1);
     expect(flFront.collapseStopAngleDeg).toBe(flFront.minAngleDeg);
   });
 

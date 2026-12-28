@@ -27,6 +27,12 @@ export interface ActuatorCalibrationSpec {
   readonly collapseStopAngleDeg: number | null;
   /** Signed direction (+1 or -1) to drive a slider motor toward its collapsed stop. */
   readonly collapseDirection: 1 | -1 | null;
+  /**
+   * Signed motor direction (+1 or -1) that moves the actuator outward:
+   * - sliders: toward the outer (collapsed) rail stop
+   * - hips: tilting the leg away from the body centerline
+   */
+  readonly outwardDirection: 1 | -1;
 }
 
 const MEDIUM_MOTOR_DEVICE_IDS = new Set<number>([
@@ -89,11 +95,14 @@ export function getActuatorCalibrationSpec(
     );
     const angleA = a * sign;
     const angleB = b * sign;
+    // Positive hipRollDeg moves the foot toward +Y (left = outward for side +1, inward for side -1).
+    const outwardDirection: 1 | -1 = mount.side * sign > 0 ? 1 : -1;
     return {
       minAngleDeg: Math.round(Math.min(angleA, angleB)),
       maxAngleDeg: Math.round(Math.max(angleA, angleB)),
       collapseStopAngleDeg: null,
       collapseDirection: null,
+      outwardDirection,
     };
   }
 
@@ -129,6 +138,7 @@ export function getActuatorCalibrationSpec(
     maxAngleDeg: Math.round(Math.max(angleMin, angleMax)),
     collapseStopAngleDeg,
     collapseDirection,
+    outwardDirection: collapseDirection,
   };
 }
 

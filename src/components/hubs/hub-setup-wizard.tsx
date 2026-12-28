@@ -21,6 +21,7 @@ import { Text } from "@/components/ui/text";
 import { RobotViewport } from "@/components/viewport/robot-viewport";
 import {
   HUB_IDS,
+  getActuatorCalibrationSpec,
   type DualHubController,
   type DualHubSnapshot,
   type HardwareHighlight,
@@ -35,6 +36,7 @@ import {
   motorAnglesToJoints,
   solveRobotFromMotorAngles,
   type LegId,
+  type LegMotorAngles,
 } from "@/robot";
 
 import {
@@ -132,6 +134,7 @@ export function HubSetupWizard({
   const [hoveredConnectHub, setHoveredConnectHub] = useState<HubId | null>(
     null
   );
+  const [isHoveringHomeButton, setIsHoveringHomeButton] = useState(false);
 
   const isRobotReady = snapshot.connected && snapshot.allSlidersHomed;
 
@@ -207,6 +210,37 @@ export function HubSetupWizard({
   const rearSpan = Math.max(1e-6, rearMax - rearMin);
   const frontSpan = Math.max(1e-6, frontMax - frontMin);
 
+  const showHomeGhost =
+    activeStep === "home" && (isHoveringHomeButton || snapshot.isHoming);
+
+  const homeGhostSolution = showHomeGhost
+    ? (() => {
+        const collapsedMotors = {} as Record<LegId, LegMotorAngles>;
+        for (const legId of LEG_IDS) {
+          const rearSpec = getActuatorCalibrationSpec(
+            config,
+            legId,
+            "rearSlider"
+          );
+          const frontSpec = getActuatorCalibrationSpec(
+            config,
+            legId,
+            "frontSlider"
+          );
+          collapsedMotors[legId] = {
+            hipDeg: snapshot.motorsByLeg[legId].hipDeg,
+            rearSliderDeg:
+              rearSpec.collapseStopAngleDeg ??
+              snapshot.motorsByLeg[legId].rearSliderDeg,
+            frontSliderDeg:
+              frontSpec.collapseStopAngleDeg ??
+              snapshot.motorsByLeg[legId].frontSliderDeg,
+          };
+        }
+        return solveRobotFromMotorAngles(config, collapsedMotors, nominalFeet);
+      })()
+    : null;
+
   return (
     <section
       aria-label={m.calibration_section_title()}
@@ -257,6 +291,7 @@ export function HubSetupWizard({
           <RobotViewport
             config={config}
             solution={actualSolution}
+            ghostSolution={homeGhostSolution}
             sampleLiveSolution={sampleLiveSolution}
             highlight={previewHighlight}
             onClearHighlight={() => {
@@ -526,6 +561,10 @@ export function HubSetupWizard({
                     size="lg"
                     className="flex-1"
                     disabled={!hasConnectedHub || snapshot.isHoming}
+                    onMouseEnter={() => setIsHoveringHomeButton(true)}
+                    onMouseLeave={() => setIsHoveringHomeButton(false)}
+                    onFocus={() => setIsHoveringHomeButton(true)}
+                    onBlur={() => setIsHoveringHomeButton(false)}
                     onClick={() => {
                       void controller.homeSliders();
                     }}

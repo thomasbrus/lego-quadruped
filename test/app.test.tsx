@@ -773,11 +773,11 @@ describe("SetupPage", () => {
       expect(within(header).getByText("2/2")).toBeInTheDocument();
     });
 
+    expect(screen.getAllByRole("button", { name: "Inward" })[0]).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: "Outward" })[0]).toBeEnabled();
+    expect(screen.getAllByRole("button", { name: "Tilt in" })[0]).toBeEnabled();
     expect(
-      screen.getAllByRole("button", { name: "Jog -15°" })[0]
-    ).toBeEnabled();
-    expect(
-      screen.getAllByRole("button", { name: "Jog +15°" })[0]
+      screen.getAllByRole("button", { name: "Tilt out" })[0]
     ).toBeEnabled();
 
     // Disconnecting one hub updates header count to 1/2
@@ -801,7 +801,10 @@ describe("SetupPage", () => {
       screen.getByRole("button", { name: "Emergency Stop" })
     ).toBeDisabled();
     expect(
-      screen.getAllByRole("button", { name: "Jog +15°" })[0]
+      screen.getAllByRole("button", { name: "Outward" })[0]
+    ).toBeDisabled();
+    expect(
+      screen.getAllByRole("button", { name: "Tilt out" })[0]
     ).toBeDisabled();
   });
 
