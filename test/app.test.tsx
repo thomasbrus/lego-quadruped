@@ -802,22 +802,22 @@ describe("HubsPage", () => {
     renderApp("/hubs");
 
     expect(
-      await screen.findByRole("heading", { name: "Hip Assembly Zero" })
+      await screen.findByRole("heading", { name: "Hip Assembly" })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Leg Slider Homing" })
+      screen.getByRole("heading", { name: "Leg Homing" })
     ).toBeInTheDocument();
 
-    const clearHomingBtn = screen.getByRole("button", {
-      name: "Clear Homing",
+    const resetHomingBtn = screen.getByRole("button", {
+      name: "Reset",
     });
     await waitFor(() => {
-      expect(clearHomingBtn).toBeEnabled();
+      expect(resetHomingBtn).toBeEnabled();
     });
 
-    await user.click(clearHomingBtn);
+    await user.click(resetHomingBtn);
     await waitFor(() => {
-      expect(clearHomingBtn).toBeDisabled();
+      expect(resetHomingBtn).toBeDisabled();
     });
 
     // Navigating to / shows the unhomed gate in the Pose tab
@@ -831,9 +831,7 @@ describe("HubsPage", () => {
       within(drawer).getByRole("heading", { name: "Legs not homed" })
     ).toBeInTheDocument();
 
-    await user.click(
-      within(drawer).getByRole("button", { name: "Home All Legs" })
-    );
+    await user.click(within(drawer).getByRole("button", { name: "Home Legs" }));
 
     await waitFor(
       () => {
