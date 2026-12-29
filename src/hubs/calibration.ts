@@ -4,10 +4,16 @@ import {
 } from "pybricks-direct";
 
 import {
+  LEG_IDS,
+  clamp,
+  clampSliders,
   computeHipSliderCouplingDeg,
+  jointsToMotorAngles,
   linearOutputToMotorDeg,
+  motorAnglesToJoints,
   rotaryOutputToMotorDeg,
   type LegId,
+  type LegMotorAngles,
   type RobotConfig,
 } from "@/robot";
 
@@ -20,6 +26,21 @@ import {
 export type SliderHomingStatus = "unhomed" | "homing" | "homed" | "error";
 
 export type MotorDeviceMatch = "match" | "mismatch" | "missing" | "unknown";
+
+export interface ImuTareOffset {
+  readonly pitchDeg: number;
+  readonly rollDeg: number;
+}
+
+export type ImuZeroResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: "no-imu" | "tilt-too-large" };
+
+/**
+ * Maximum raw pitch/roll (degrees) allowed when zeroing the IMU so an upside-down
+ * or heavily tilted robot cannot be tared as level.
+ */
+export const MAX_IMU_TARE_RAW_TILT_DEG = 15;
 
 export interface ActuatorCalibrationSpec {
   readonly minAngleDeg: number;
@@ -181,4 +202,92 @@ export function getSimulatedMechanicalLimits(
     minAngle: Math.min(atMinHip.minAngleDeg, atMaxHip.minAngleDeg),
     maxAngle: Math.max(atMinHip.maxAngleDeg, atMaxHip.maxAngleDeg),
   };
+}
+
+/**
+ * Clamps all 12 motor target angles to their soft limits (accounting for
+ * hip-slider coupling at the clamped target hip roll and minimum slider
+ * separation) so no commanded pose can overdrive a mechanical endstop.
+ */
+export function clampMotorsToSoftLimits(
+  config: RobotConfig,
+  targetMotorsByLeg: Record<LegId, LegMotorAngles>
+): Record<LegId, LegMotorAngles> {
+  const clamped = {} as Record<LegId, LegMotorAngles>;
+
+  for (const legId of LEG_IDS) {
+    const raw = targetMotorsByLeg[legId];
+    const hipSpec = getActuatorCalibrationSpec(config, legId, "hip");
+    const hipDeg = clamp(raw.hipDeg, hipSpec.minAngleDeg, hipSpec.maxAngleDeg);
+
+    const mount = config.mounts[legId];
+    const targetHipRollDeg = motorAnglesToJoints(
+      { ...raw, hipDeg },
+      config.drive,
+      mount
+    ).hipRollDeg;
+
+    const rearSpec = getActuatorCalibrationSpec(
+      config,
+      legId,
+      "rearSlider",
+      targetHipRollDeg
+    );
+    const frontSpec = getActuatorCalibrationSpec(
+      config,
+      legId,
+      "frontSlider",
+      targetHipRollDeg
+    );
+
+    let rearSliderDeg = clamp(
+      raw.rearSliderDeg,
+      rearSpec.minAngleDeg,
+      rearSpec.maxAngleDeg
+    );
+    let frontSliderDeg = clamp(
+      raw.frontSliderDeg,
+      frontSpec.minAngleDeg,
+      frontSpec.maxAngleDeg
+    );
+
+    const joints = motorAnglesToJoints(
+      { hipDeg, rearSliderDeg, frontSliderDeg },
+      config.drive,
+      mount
+    );
+    if (
+      joints.frontSlider - joints.rearSlider <
+      config.leg.minSliderSeparation
+    ) {
+      const [safeRear, safeFront] = clampSliders(
+        joints.rearSlider,
+        joints.frontSlider,
+        config.leg
+      );
+      const safeMotors = jointsToMotorAngles(
+        {
+          hipRollDeg: targetHipRollDeg,
+          rearSlider: safeRear,
+          frontSlider: safeFront,
+        },
+        config.drive,
+        mount
+      );
+      rearSliderDeg = clamp(
+        safeMotors.rearSliderDeg,
+        rearSpec.minAngleDeg,
+        rearSpec.maxAngleDeg
+      );
+      frontSliderDeg = clamp(
+        safeMotors.frontSliderDeg,
+        frontSpec.minAngleDeg,
+        frontSpec.maxAngleDeg
+      );
+    }
+
+    clamped[legId] = { hipDeg, rearSliderDeg, frontSliderDeg };
+  }
+
+  return clamped;
 }

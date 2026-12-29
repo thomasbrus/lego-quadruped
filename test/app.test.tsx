@@ -865,7 +865,7 @@ describe("SetupPage", () => {
     expect(simulatedBtn).toHaveAttribute("aria-pressed", "true");
     expect(hardwareBtn).toHaveAttribute("aria-pressed", "false");
 
-    // Stepper is always visible with Connect, Align Hips, and Home Legs
+    // Stepper is always visible with Connect, Align Hips, Home Legs, and Zero IMU
     const stepper = screen.getByRole("navigation", { name: "Calibration" });
     expect(
       within(stepper).getByRole("button", { name: /Connect/ })
@@ -875,6 +875,9 @@ describe("SetupPage", () => {
     ).toBeInTheDocument();
     expect(
       within(stepper).getByRole("button", { name: /Home Legs/ })
+    ).toBeInTheDocument();
+    expect(
+      within(stepper).getByRole("button", { name: /Zero IMU/ })
     ).toBeInTheDocument();
 
     await waitFor(() => {
@@ -942,16 +945,16 @@ describe("SetupPage", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Upside down")).not.toBeInTheDocument();
 
-    const resetHomingBtn = screen.getByRole("button", {
-      name: "Reset",
+    const forgetHomingBtn = screen.getByRole("button", {
+      name: "Forget",
     });
     await waitFor(() => {
-      expect(resetHomingBtn).toBeEnabled();
+      expect(forgetHomingBtn).toBeEnabled();
     });
 
-    await user.click(resetHomingBtn);
+    await user.click(forgetHomingBtn);
     await waitFor(() => {
-      expect(resetHomingBtn).toBeDisabled();
+      expect(forgetHomingBtn).toBeDisabled();
     });
 
     // Navigating to / shows the simple unhomed gate linking back to /setup (no inline Home Legs button)
@@ -982,12 +985,49 @@ describe("SetupPage", () => {
     await user.click(screen.getByRole("button", { name: "Home Legs" }));
     await waitFor(
       () => {
-        expect(
-          screen.getByRole("link", { name: "Control Robot" })
-        ).toBeInTheDocument();
+        expect(screen.getByText("Ready")).toBeInTheDocument();
       },
       { timeout: 5000 }
     );
+
+    // Next advances from Step 3 to optional Step 4 (Zero IMU)
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(
+      screen.getByRole("heading", { name: "IMU Level" })
+    ).toBeInTheDocument();
+    expect(screen.getByText("Optional")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Skip & Control Robot" })
+    ).toHaveAttribute("href", "/");
+    expect(
+      screen.queryByRole("button", { name: "Reset" })
+    ).not.toBeInTheDocument();
+
+    const zeroImuBtn = screen.getByRole("button", { name: "Zero IMU" });
+    await waitFor(() => {
+      expect(zeroImuBtn).toBeEnabled();
+    });
+    await user.click(zeroImuBtn);
+
+    await waitFor(
+      () => {
+        expect(screen.getByText("Zeroed")).toBeInTheDocument();
+      },
+      { timeout: 3000 }
+    );
+    expect(screen.getByRole("link", { name: "Control Robot" })).toHaveAttribute(
+      "href",
+      "/"
+    );
+
+    const resetImuBtn = screen.getByRole("button", { name: "Reset" });
+    expect(resetImuBtn).toBeEnabled();
+
+    await user.click(resetImuBtn);
+    expect(screen.getByText("Optional")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Reset" })
+    ).not.toBeInTheDocument();
   });
 });
 

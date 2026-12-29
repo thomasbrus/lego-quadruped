@@ -6,6 +6,9 @@ import {
   CheckIcon,
   CpuIcon,
   CrosshairIcon,
+  EraserIcon,
+  GaugeIcon,
+  LoaderCircleIcon,
   PlugIcon,
   RotateCcwIcon,
   UnfoldHorizontalIcon,
@@ -21,6 +24,7 @@ import { Text } from "@/components/ui/text";
 import { RobotViewport } from "@/components/viewport/robot-viewport";
 import {
   HUB_IDS,
+  MAX_IMU_TARE_RAW_TILT_DEG,
   getActuatorCalibrationSpec,
   resolveDisplayMotorsByLeg,
   type DualHubController,
@@ -41,13 +45,14 @@ import {
 
 import {
   HipAngleGauge,
+  ImuLevelGauge,
   LegSliderGauge,
   getHomingBadgeVariant,
   getHomingStatusLabel,
 } from "./calibration-gauges";
 import { getConnectionStatusLabel, getHubTitle } from "./hub-labels";
 
-type CalibrationStepId = "connect" | "hips" | "home";
+type CalibrationStepId = "connect" | "hips" | "home" | "imu";
 
 const SETUP_CAMERA_TARGET: Vec3Tuple = [0, 11, 0];
 const SETUP_CAMERA_POS: Vec3Tuple = [28, 28, -58];
@@ -135,8 +140,21 @@ export function HubSetupWizard({
     null
   );
   const [isHoveringHomeButton, setIsHoveringHomeButton] = useState(false);
+  const [imuZeroError, setImuZeroError] = useState<
+    "no-imu" | "tilt-too-large" | null
+  >(null);
+
+  const selectStep = (step: CalibrationStepId) => {
+    setImuZeroError(null);
+    setManualStep(step);
+  };
 
   const isRobotReady = snapshot.connected && snapshot.allSlidersHomed;
+  const hasAnyImuTelemetry = HUB_IDS.some(
+    (hubId) =>
+      snapshot.hubs[hubId].connectionState === "connected" &&
+      snapshot.hubs[hubId].rawImu !== null
+  );
 
   const activeStep: CalibrationStepId =
     manualStep ?? (!snapshot.connected ? "connect" : "home");
@@ -271,28 +289,35 @@ export function HubSetupWizard({
 
       <nav
         aria-label={m.calibration_section_title()}
-        className="grid grid-cols-1 gap-2.5 sm:grid-cols-3"
+        className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4"
       >
         <StepButton
           index={0}
           label={m.setup_step_connect()}
           active={activeStep === "connect"}
           done={snapshot.connected}
-          onClick={() => setManualStep("connect")}
+          onClick={() => selectStep("connect")}
         />
         <StepButton
           index={1}
           label={m.setup_step_hips()}
           active={activeStep === "hips"}
           done={allConnectedHipsCentered}
-          onClick={() => setManualStep("hips")}
+          onClick={() => selectStep("hips")}
         />
         <StepButton
           index={2}
           label={m.setup_step_home()}
           active={activeStep === "home"}
           done={snapshot.allSlidersHomed}
-          onClick={() => setManualStep("home")}
+          onClick={() => selectStep("home")}
+        />
+        <StepButton
+          index={3}
+          label={m.setup_step_imu()}
+          active={activeStep === "imu"}
+          done={snapshot.allImusZeroed}
+          onClick={() => selectStep("imu")}
         />
       </nav>
 
@@ -423,7 +448,7 @@ export function HubSetupWizard({
                 size="lg"
                 className="w-full"
                 disabled={!hasConnectedHub}
-                onClick={() => setManualStep("hips")}
+                onClick={() => selectStep("hips")}
               >
                 {m.setup_step_next()}
                 <ArrowRightIcon className="size-4" aria-hidden="true" />
@@ -505,14 +530,14 @@ export function HubSetupWizard({
                   variant={allConnectedHipsCentered ? "default" : "outline"}
                   size="lg"
                   className="w-full"
-                  onClick={() => setManualStep("home")}
+                  onClick={() => selectStep("home")}
                 >
                   {m.setup_step_next()}
                   <ArrowRightIcon className="size-4" aria-hidden="true" />
                 </Button>
               </div>
             </>
-          ) : (
+          ) : activeStep === "home" ? (
             <>
               <div className="flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-2">
@@ -570,7 +595,7 @@ export function HubSetupWizard({
                   <Button
                     variant={isRobotReady ? "outline" : "default"}
                     size="lg"
-                    className="flex-1"
+                    className="grow-3"
                     disabled={!hasConnectedHub || snapshot.isHoming}
                     onMouseEnter={() => setIsHoveringHomeButton(true)}
                     onMouseLeave={() => setIsHoveringHomeButton(false)}
@@ -591,25 +616,146 @@ export function HubSetupWizard({
                   <Button
                     variant="outline"
                     size="lg"
+                    className="grow"
                     disabled={!snapshot.anySliderHomed || snapshot.isHoming}
                     onClick={() => {
-                      void controller.clearHoming();
+                      void controller.forgetHoming();
                     }}
                   >
-                    <RotateCcwIcon className="size-4" aria-hidden="true" />
-                    {m.calibration_sliders_clear_button()}
+                    <EraserIcon className="size-4" aria-hidden="true" />
+                    {m.calibration_sliders_forget_button()}
                   </Button>
+                </div>
+
+                <Button
+                  variant={isRobotReady ? "default" : "outline"}
+                  size="lg"
+                  className="w-full"
+                  onClick={() => selectStep("imu")}
+                >
+                  {m.setup_step_next()}
+                  <ArrowRightIcon className="size-4" aria-hidden="true" />
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <GaugeIcon
+                      className="size-4 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <Text as="h4" variant="heading">
+                      {m.calibration_imu_title()}
+                    </Text>
+                  </div>
+                  {snapshot.isZeroingImu ? (
+                    <Badge variant="secondary">
+                      {m.calibration_imu_status_zeroing()}
+                    </Badge>
+                  ) : snapshot.allImusZeroed ? (
+                    <Badge variant="success">
+                      <CheckIcon data-icon="inline-start" aria-hidden="true" />
+                      {m.calibration_imu_status_zeroed()}
+                    </Badge>
+                  ) : (
+                    <Badge variant="secondary">
+                      {m.setup_optional_badge()}
+                    </Badge>
+                  )}
+                </div>
+
+                <Text variant="body" tone="muted">
+                  {m.calibration_imu_description()}
+                </Text>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  {HUB_IDS.map((hubId) => {
+                    const hub = snapshot.hubs[hubId];
+                    return (
+                      <ImuLevelGauge
+                        key={hubId}
+                        hubId={hubId}
+                        connected={hub.connectionState === "connected"}
+                        imu={hub.imu}
+                        imuTare={hub.imuTare}
+                      />
+                    );
+                  })}
+                </div>
+
+                {imuZeroError === "tilt-too-large" && (
+                  <Text variant="body" tone="destructive" role="alert">
+                    {m.calibration_imu_tilt_error({
+                      maxDeg: MAX_IMU_TARE_RAW_TILT_DEG,
+                    })}
+                  </Text>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant={snapshot.allImusZeroed ? "outline" : "default"}
+                    size="lg"
+                    className={snapshot.anyImuZeroed ? "grow-3" : "w-full"}
+                    disabled={
+                      !hasConnectedHub ||
+                      !hasAnyImuTelemetry ||
+                      snapshot.isZeroingImu
+                    }
+                    onClick={() => {
+                      setImuZeroError(null);
+                      void controller.zeroImu().then((result) => {
+                        setImuZeroError(result.ok ? null : result.reason);
+                      });
+                    }}
+                  >
+                    {snapshot.isZeroingImu ? (
+                      <LoaderCircleIcon
+                        className="size-4 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <GaugeIcon className="size-4" aria-hidden="true" />
+                    )}
+                    {snapshot.isZeroingImu
+                      ? m.calibration_imu_zeroing_button()
+                      : m.calibration_imu_zero_button()}
+                  </Button>
+                  {snapshot.anyImuZeroed && (
+                    <Button
+                      variant="outline"
+                      size="lg"
+                      className="grow"
+                      disabled={snapshot.isZeroingImu}
+                      onClick={() => {
+                        controller.clearImuZero();
+                        setImuZeroError(null);
+                      }}
+                    >
+                      <RotateCcwIcon className="size-4" aria-hidden="true" />
+                      {m.calibration_imu_reset_button()}
+                    </Button>
+                  )}
                 </div>
 
                 {isRobotReady && (
                   <Link
                     to="/"
                     className={cn(
-                      buttonVariants({ variant: "default", size: "lg" }),
+                      buttonVariants({
+                        variant: snapshot.allImusZeroed ? "default" : "outline",
+                        size: "lg",
+                      }),
                       "w-full"
                     )}
                   >
-                    {m.setup_control_robot()}
+                    {snapshot.allImusZeroed
+                      ? m.setup_control_robot()
+                      : m.setup_skip_control_robot()}
                     <ArrowRightIcon className="size-4" aria-hidden="true" />
                   </Link>
                 )}

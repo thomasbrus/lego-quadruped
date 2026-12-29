@@ -40,10 +40,14 @@ import {
 } from "@/robot";
 
 import {
+  MAX_IMU_TARE_RAW_TILT_DEG,
   checkMotorDeviceMatch,
+  clampMotorsToSoftLimits,
   getActuatorCalibrationSpec,
   getSimulatedDeviceIdForRole,
   getSimulatedMechanicalLimits,
+  type ImuTareOffset,
+  type ImuZeroResult,
   type MotorDeviceMatch,
   type SliderHomingStatus,
 } from "./calibration";
@@ -92,6 +96,8 @@ export interface ManagedHubSnapshot {
   readonly connectionState: HubConnectionState;
   readonly battery: HubBatterySnapshot | null;
   readonly imu: HubImuSnapshot | null;
+  readonly rawImu: HubImuSnapshot | null;
+  readonly imuTare: ImuTareOffset | null;
   readonly light: HubLightSnapshot;
   readonly display: HubDisplaySnapshot;
   readonly speaker: HubSpeakerSnapshot;
@@ -104,8 +110,11 @@ export interface DualHubSnapshot {
   readonly connectedHubCount: number;
   readonly isMoving: boolean;
   readonly isHoming: boolean;
+  readonly isZeroingImu: boolean;
   readonly allSlidersHomed: boolean;
   readonly anySliderHomed: boolean;
+  readonly allImusZeroed: boolean;
+  readonly anyImuZeroed: boolean;
   readonly lastTelemetryMs: number;
   readonly hubs: Record<HubId, ManagedHubSnapshot>;
   readonly motorsByLeg: Record<LegId, LegMotorAngles>;
@@ -120,7 +129,63 @@ const HIP_ZERO_SPEED_DEG_PER_SEC = 240;
 const SLIDER_HOMING_SPEED_DEG_PER_SEC = 450;
 const SLIDER_HOMING_DUTY_LIMIT = 40;
 const ANGLE_PERSISTENCE_TOLERANCE_DEG = 5;
+const IMU_ZERO_SAMPLE_DURATION_MS = 600;
+const IMU_ZERO_SAMPLE_INTERVAL_MS = 50;
 const HARDWARE_ANGLE_STORAGE_PREFIX = "lego-quadruped:angles:";
+const HARDWARE_IMU_TARE_STORAGE_PREFIX = "lego-quadruped:imu-tare:";
+
+function loadHardwareImuTare(hubId: HubId): ImuTareOffset | null {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(
+      `${HARDWARE_IMU_TARE_STORAGE_PREFIX}${hubId}`
+    );
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      typeof parsed === "object" &&
+      parsed !== null &&
+      "pitchDeg" in parsed &&
+      "rollDeg" in parsed &&
+      typeof parsed.pitchDeg === "number" &&
+      typeof parsed.rollDeg === "number" &&
+      Number.isFinite(parsed.pitchDeg) &&
+      Number.isFinite(parsed.rollDeg)
+    ) {
+      return { pitchDeg: parsed.pitchDeg, rollDeg: parsed.rollDeg };
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return null;
+}
+
+function saveHardwareImuTare(hubId: HubId, tare: ImuTareOffset | null): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    const key = `${HARDWARE_IMU_TARE_STORAGE_PREFIX}${hubId}`;
+    if (tare) {
+      localStorage.setItem(key, JSON.stringify(tare));
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+function applyImuTare(
+  rawImu: HubImuSnapshot | null,
+  tare: ImuTareOffset | null
+): HubImuSnapshot | null {
+  if (!rawImu) return null;
+  if (!tare) return rawImu;
+  return {
+    pitch: rawImu.pitch - tare.pitchDeg,
+    roll: rawImu.roll - tare.rollDeg,
+    heading: rawImu.heading,
+  };
+}
 
 const SIMULATED_HUB_DEVICES = [
   DEVICE_TYPE.MOTOR,
@@ -150,7 +215,8 @@ function createEmptyHubSnapshot(
   connectionState: HubConnectionState,
   initialMotors: Record<LegId, LegMotorAngles>,
   mappings: readonly ActuatorMapping[],
-  sliderHoming: ReadonlyMap<string, SliderHomingStatus>
+  sliderHoming: ReadonlyMap<string, SliderHomingStatus>,
+  imuTare: ImuTareOffset | null
 ): ManagedHubSnapshot {
   const hubMappings = getHubMappings(hubId, mappings);
   return {
@@ -160,6 +226,8 @@ function createEmptyHubSnapshot(
     connectionState,
     battery: null,
     imu: null,
+    rawImu: null,
+    imuTare,
     light: { on: false, h: 200, s: 100, v: 100 },
     display: { pixels: EMPTY_DISPLAY_PIXELS },
     speaker: { volume: 100, playing: false },
@@ -214,6 +282,14 @@ export class DualHubController {
   };
   private readonly simulatedAngleStore = createMemoryAngleStore();
   private hardwareAngleStore: AngleStore | null = null;
+  private readonly simulatedImuTares: Record<HubId, ImuTareOffset | null> = {
+    front: null,
+    rear: null,
+  };
+  private readonly hardwareImuTares: Record<HubId, ImuTareOffset | null> = {
+    front: loadHardwareImuTare("front"),
+    rear: loadHardwareImuTare("rear"),
+  };
   private readonly sliderHoming = new Map<string, SliderHomingStatus>();
   private readonly speakerSynth = new HubSpeakerSynth();
   private mode: HubTransportMode = "simulated";
@@ -224,6 +300,8 @@ export class DualHubController {
   private snapshot: DualHubSnapshot;
   private connectGeneration = 0;
   private homingGeneration = 0;
+  private imuZeroGeneration = 0;
+  private isZeroingImu = false;
 
   constructor(
     initialMotors: Record<LegId, LegMotorAngles>,
@@ -309,6 +387,8 @@ export class DualHubController {
     this.mode = mode;
     this.targetMotorsByLeg = null;
     this.homingGeneration++;
+    this.imuZeroGeneration++;
+    this.isZeroingImu = false;
     this.speakerSynth.stop();
 
     if (mode === "simulated") {
@@ -586,10 +666,10 @@ export class DualHubController {
   }
 
   /**
-   * Clears persisted slider angles and marks sliders as unhomed.
+   * Forgets persisted slider angles and marks sliders as unhomed.
    * Works identically in both simulated and hardware modes.
    */
-  public async clearHoming(hubId?: HubId): Promise<void> {
+  public async forgetHoming(hubId?: HubId): Promise<void> {
     this.homingGeneration++;
     this.targetMotorsByLeg = null;
     const targetHubs = hubId ? [hubId] : HUB_IDS;
@@ -612,6 +692,141 @@ export class DualHubController {
       })
     );
 
+    this.emit();
+  }
+
+  private getActiveImuTares(): Record<HubId, ImuTareOffset | null> {
+    return this.mode === "simulated"
+      ? this.simulatedImuTares
+      : this.hardwareImuTares;
+  }
+
+  /**
+   * Samples raw pitch/roll of each connected hub over a brief settle window,
+   * averages the readings, and stores them as the level zero reference.
+   * Refuses if no IMU telemetry is present or any hub exceeds the upright
+   * sanity threshold (preventing upside-down calibration).
+   */
+  public async zeroImu(
+    sampleDurationMs = IMU_ZERO_SAMPLE_DURATION_MS
+  ): Promise<ImuZeroResult> {
+    const collectConnectedImus = (): Array<{
+      id: HubId;
+      imu: HubImuSnapshot;
+    }> => {
+      const result: Array<{ id: HubId; imu: HubImuSnapshot }> = [];
+      for (const hubId of HUB_IDS) {
+        const raw = this.hubSnapshots[hubId];
+        if (raw?.connectionState === "connected") {
+          result.push({ id: hubId, imu: raw.imu });
+        }
+      }
+      return result;
+    };
+
+    const initialHubs = collectConnectedImus();
+    if (initialHubs.length === 0) {
+      return { ok: false, reason: "no-imu" };
+    }
+
+    for (const { imu } of initialHubs) {
+      if (
+        Math.abs(imu.pitch) > MAX_IMU_TARE_RAW_TILT_DEG ||
+        Math.abs(imu.roll) > MAX_IMU_TARE_RAW_TILT_DEG
+      ) {
+        return { ok: false, reason: "tilt-too-large" };
+      }
+    }
+
+    const generation = ++this.imuZeroGeneration;
+    this.isZeroingImu = true;
+    this.emit();
+
+    const sums = new Map<
+      HubId,
+      { pitchSum: number; rollSum: number; count: number }
+    >();
+    const addSamples = (entries: Array<{ id: HubId; imu: HubImuSnapshot }>) => {
+      for (const { id, imu } of entries) {
+        const acc = sums.get(id) ?? { pitchSum: 0, rollSum: 0, count: 0 };
+        acc.pitchSum += imu.pitch;
+        acc.rollSum += imu.roll;
+        acc.count += 1;
+        sums.set(id, acc);
+      }
+    };
+
+    addSamples(initialHubs);
+
+    const deadline = Date.now() + Math.max(0, sampleDurationMs);
+    while (Date.now() < deadline) {
+      await new Promise((resolve) =>
+        setTimeout(
+          resolve,
+          Math.min(
+            IMU_ZERO_SAMPLE_INTERVAL_MS,
+            Math.max(1, deadline - Date.now())
+          )
+        )
+      );
+      if (generation !== this.imuZeroGeneration) {
+        return { ok: false, reason: "no-imu" };
+      }
+      addSamples(collectConnectedImus());
+    }
+
+    if (generation !== this.imuZeroGeneration) {
+      return { ok: false, reason: "no-imu" };
+    }
+
+    this.isZeroingImu = false;
+
+    const averaged: Array<{ id: HubId; tare: ImuTareOffset }> = [];
+    for (const [id, acc] of sums.entries()) {
+      if (acc.count === 0) continue;
+      const pitchDeg = acc.pitchSum / acc.count;
+      const rollDeg = acc.rollSum / acc.count;
+      if (
+        Math.abs(pitchDeg) > MAX_IMU_TARE_RAW_TILT_DEG ||
+        Math.abs(rollDeg) > MAX_IMU_TARE_RAW_TILT_DEG
+      ) {
+        this.emit();
+        return { ok: false, reason: "tilt-too-large" };
+      }
+      averaged.push({ id, tare: { pitchDeg, rollDeg } });
+    }
+
+    if (averaged.length === 0) {
+      this.emit();
+      return { ok: false, reason: "no-imu" };
+    }
+
+    const tares = this.getActiveImuTares();
+    for (const { id, tare } of averaged) {
+      tares[id] = tare;
+      if (this.mode === "hardware") {
+        saveHardwareImuTare(id, tare);
+      }
+    }
+
+    this.emit();
+    return { ok: true };
+  }
+
+  /**
+   * Clears stored IMU zero offsets for one or both hubs in the active mode.
+   */
+  public clearImuZero(hubId?: HubId): void {
+    this.imuZeroGeneration++;
+    this.isZeroingImu = false;
+    const targetHubs = hubId ? [hubId] : HUB_IDS;
+    const tares = this.getActiveImuTares();
+    for (const id of targetHubs) {
+      tares[id] = null;
+      if (this.mode === "hardware") {
+        saveHardwareImuTare(id, null);
+      }
+    }
     this.emit();
   }
 
@@ -781,16 +996,14 @@ export class DualHubController {
       return { moves: [], durationSec: 0, maxDeltaDeg: 0 };
     }
 
-    const plan = planCoordinatedMotorMoves(
-      this.lastMotorAngles,
-      targetMotorsByLeg,
-      {
-        getMaxSpeedDegPerSec: (mapping) =>
-          this.hubSnapshots[mapping.hubId]?.motors[mapping.port]?.limits?.speed,
-        ...options,
-        mappings: this.mappings,
-      }
-    );
+    const safeTargets = clampMotorsToSoftLimits(this.config, targetMotorsByLeg);
+
+    const plan = planCoordinatedMotorMoves(this.lastMotorAngles, safeTargets, {
+      getMaxSpeedDegPerSec: (mapping) =>
+        this.hubSnapshots[mapping.hubId]?.motors[mapping.port]?.limits?.speed,
+      ...options,
+      mappings: this.mappings,
+    });
 
     if (plan.moves.length === 0) {
       this.targetMotorsByLeg = null;
@@ -798,7 +1011,7 @@ export class DualHubController {
       return plan;
     }
 
-    this.targetMotorsByLeg = cloneMotorsByLeg(targetMotorsByLeg);
+    this.targetMotorsByLeg = cloneMotorsByLeg(safeTargets);
     this.emit();
 
     for (const move of plan.moves) {
@@ -959,6 +1172,8 @@ export class DualHubController {
   public async disconnectAll(): Promise<void> {
     this.connectGeneration++;
     this.homingGeneration++;
+    this.imuZeroGeneration++;
+    this.isZeroingImu = false;
     this.speakerSynth.stop();
     await this.disconnectHubsOnly();
     this.resetSliderHomingStates();
@@ -969,6 +1184,8 @@ export class DualHubController {
   public dispose(): void {
     this.connectGeneration++;
     this.homingGeneration++;
+    this.imuZeroGeneration++;
+    this.isZeroingImu = false;
     this.speakerSynth.dispose();
     this.listeners.clear();
     void this.disconnectHubsOnly();
@@ -1043,6 +1260,8 @@ export class DualHubController {
         }
       }
 
+      const imuTare = this.getActiveImuTares()[hubId];
+
       if (!raw) {
         managedHubs[hubId] = createEmptyHubSnapshot(
           hubId,
@@ -1050,7 +1269,8 @@ export class DualHubController {
           this.connectingHubs[hubId] ? "connecting" : "disconnected",
           this.lastMotorAngles,
           this.mappings,
-          this.sliderHoming
+          this.sliderHoming,
+          imuTare
         );
         continue;
       }
@@ -1111,7 +1331,9 @@ export class DualHubController {
         mode: this.mode,
         connectionState: raw.connectionState,
         battery: raw.battery,
-        imu: raw.imu,
+        imu: applyImuTare(raw.imu, imuTare),
+        rawImu: raw.imu,
+        imuTare,
         light: raw.light,
         display: raw.display,
         speaker: raw.speaker,
@@ -1119,15 +1341,23 @@ export class DualHubController {
       };
     }
 
+    const activeImuTares = this.getActiveImuTares();
+    const zeroedImuCount = HUB_IDS.filter(
+      (hubId) => activeImuTares[hubId] !== null
+    ).length;
+
     return {
       mode: this.mode,
       connected: connectedHubCount === HUB_IDS.length,
       connectedHubCount,
       isMoving,
       isHoming,
+      isZeroingImu: this.isZeroingImu,
       allSlidersHomed:
         totalSliderCount > 0 && homedSliderCount === totalSliderCount,
       anySliderHomed: homedSliderCount > 0,
+      allImusZeroed: zeroedImuCount === HUB_IDS.length,
+      anyImuZeroed: zeroedImuCount > 0,
       lastTelemetryMs: this.lastTelemetryMs,
       hubs: managedHubs,
       motorsByLeg: cloneMotorsByLeg(this.lastMotorAngles),

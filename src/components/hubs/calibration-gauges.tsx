@@ -1,12 +1,18 @@
 import { cn } from "cn";
+import type { HubImuSnapshot } from "pybricks-direct";
 
 import { Badge } from "@/components/ui/badge";
 import { Text } from "@/components/ui/text";
-import type { SliderHomingStatus } from "@/hubs";
+import {
+  MAX_IMU_TARE_RAW_TILT_DEG,
+  type HubId,
+  type ImuTareOffset,
+  type SliderHomingStatus,
+} from "@/hubs";
 import { m } from "@/paraglide/messages";
 import { clamp, type LegId } from "@/robot";
 
-import { getLegLabel } from "./hub-labels";
+import { getHubTitle, getLegLabel } from "./hub-labels";
 
 export function getHomingStatusLabel(status: SliderHomingStatus): string {
   switch (status) {
@@ -228,6 +234,132 @@ export function LegSliderGauge({
           </>
         )}
       </svg>
+    </div>
+  );
+}
+
+interface ImuLevelGaugeProps {
+  hubId: HubId;
+  connected: boolean;
+  imu: HubImuSnapshot | null;
+  imuTare: ImuTareOffset | null;
+  levelToleranceDeg?: number;
+}
+
+export function ImuLevelGauge({
+  hubId,
+  connected,
+  imu,
+  imuTare,
+  levelToleranceDeg = 1.5,
+}: ImuLevelGaugeProps) {
+  const hasReading = connected && imu !== null;
+  const isLevel =
+    hasReading &&
+    Math.abs(imu.pitch) <= levelToleranceDeg &&
+    Math.abs(imu.roll) <= levelToleranceDeg;
+  const isExcessiveTilt =
+    hasReading &&
+    (Math.abs(imu.pitch) > MAX_IMU_TARE_RAW_TILT_DEG ||
+      Math.abs(imu.roll) > MAX_IMU_TARE_RAW_TILT_DEG);
+
+  const maxVisualDeg = MAX_IMU_TARE_RAW_TILT_DEG;
+  const dotX = hasReading
+    ? 32 + (clamp(imu.roll, -maxVisualDeg, maxVisualDeg) / maxVisualDeg) * 20
+    : 32;
+  const dotY = hasReading
+    ? 32 + (clamp(imu.pitch, -maxVisualDeg, maxVisualDeg) / maxVisualDeg) * 20
+    : 32;
+
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-lg border border-border/70 bg-background/60 px-3 py-2.5">
+      <div className="flex w-full items-center justify-between gap-1.5">
+        <Text variant="caption" weight="medium" className="truncate">
+          {getHubTitle(hubId)}
+        </Text>
+        <Text
+          variant="mono"
+          className={cn(
+            "shrink-0",
+            isLevel && "text-success",
+            isExcessiveTilt && "text-destructive"
+          )}
+        >
+          {hasReading
+            ? m.hubs_imu_value({
+                pitch: Math.round(imu.pitch),
+                roll: Math.round(imu.roll),
+              })
+            : m.hubs_not_available()}
+        </Text>
+      </div>
+
+      <svg
+        viewBox="0 0 64 64"
+        className="size-16 overflow-visible"
+        aria-hidden="true"
+      >
+        <circle
+          cx="32"
+          cy="32"
+          r="26"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          className="text-border"
+        />
+        <line
+          x1="10"
+          y1="32"
+          x2="54"
+          y2="32"
+          stroke="currentColor"
+          strokeWidth="1"
+          className="text-border"
+        />
+        <line
+          x1="32"
+          y1="10"
+          x2="32"
+          y2="54"
+          stroke="currentColor"
+          strokeWidth="1"
+          className="text-border"
+        />
+        <circle
+          cx="32"
+          cy="32"
+          r="6"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          className={isLevel ? "text-success" : "text-muted-foreground"}
+        />
+        {hasReading && (
+          <circle
+            cx={dotX}
+            cy={dotY}
+            r="4.5"
+            fill="currentColor"
+            className={
+              isLevel
+                ? "text-success"
+                : isExcessiveTilt
+                  ? "text-destructive"
+                  : "text-primary"
+            }
+          />
+        )}
+      </svg>
+
+      {imuTare && (
+        <Text variant="caption" className="truncate">
+          {m.calibration_imu_offset_value({
+            pitch: Math.round(imuTare.pitchDeg),
+            roll: Math.round(imuTare.rollDeg),
+          })}
+        </Text>
+      )}
     </div>
   );
 }

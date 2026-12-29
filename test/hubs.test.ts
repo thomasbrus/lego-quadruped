@@ -5,6 +5,7 @@ import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import {
   DualHubController,
   checkMotorDeviceMatch,
+  clampMotorsToSoftLimits,
   getActuatorCalibrationSpec,
   getSimulatedMechanicalLimits,
   maxMotorAngleErrorDeg,
@@ -191,8 +192,8 @@ describe("DualHubController with simulated transports", () => {
         expect(port.deviceMatch).toBe("match");
       }
 
-      // Clearing homing locks Pose Control moves until sliders are homed again
-      await controller.clearHoming();
+      // Forgetting homing locks Pose Control moves until sliders are homed again
+      await controller.forgetHoming();
       expect(controller.getSnapshot().allSlidersHomed).toBe(false);
       expect(controller.moveToTargets(neutralMotors).moves).toHaveLength(0);
 
@@ -226,6 +227,65 @@ describe("DualHubController with simulated transports", () => {
           )
         ).toBeLessThanOrEqual(2);
       }
+    } finally {
+      await controller.disconnectAll();
+    }
+  });
+
+  it("zeros and resets IMU tare offsets per hub", async () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const neutralMotors = extractMotors(
+      solveRobotBodyPose(config, createNeutralBodyPose(config), nominalFeet)
+    );
+
+    const controller = new DualHubController(neutralMotors);
+    try {
+      expect(await controller.zeroImu(0)).toEqual({
+        ok: false,
+        reason: "no-imu",
+      });
+
+      await controller.connectSimulated(neutralMotors);
+
+      // Wait until simulated telemetry delivers non-null IMU snapshots
+      const deadline = Date.now() + 2000;
+      while (Date.now() < deadline) {
+        const snap = controller.getSnapshot();
+        if (snap.hubs.front.rawImu && snap.hubs.rear.rawImu) break;
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      }
+
+      const beforeSnap = controller.getSnapshot();
+      expect(beforeSnap.allImusZeroed).toBe(false);
+      expect(beforeSnap.anyImuZeroed).toBe(false);
+      expect(beforeSnap.hubs.front.rawImu).not.toBeNull();
+      expect(beforeSnap.hubs.rear.rawImu).not.toBeNull();
+
+      expect(await controller.zeroImu(0)).toEqual({ ok: true });
+
+      const afterZeroSnap = controller.getSnapshot();
+      expect(afterZeroSnap.isZeroingImu).toBe(false);
+      expect(afterZeroSnap.allImusZeroed).toBe(true);
+      expect(afterZeroSnap.anyImuZeroed).toBe(true);
+      expect(afterZeroSnap.hubs.front.imuTare).toEqual({
+        pitchDeg: afterZeroSnap.hubs.front.rawImu!.pitch,
+        rollDeg: afterZeroSnap.hubs.front.rawImu!.roll,
+      });
+      expect(afterZeroSnap.hubs.front.imu?.pitch).toBe(0);
+      expect(afterZeroSnap.hubs.front.imu?.roll).toBe(0);
+      expect(afterZeroSnap.hubs.rear.imu?.pitch).toBe(0);
+      expect(afterZeroSnap.hubs.rear.imu?.roll).toBe(0);
+
+      controller.clearImuZero();
+
+      const afterClearSnap = controller.getSnapshot();
+      expect(afterClearSnap.allImusZeroed).toBe(false);
+      expect(afterClearSnap.anyImuZeroed).toBe(false);
+      expect(afterClearSnap.hubs.front.imuTare).toBeNull();
+      expect(afterClearSnap.hubs.front.imu).toEqual(
+        afterClearSnap.hubs.front.rawImu
+      );
     } finally {
       await controller.disconnectAll();
     }
@@ -345,5 +405,90 @@ describe("calibration helpers", () => {
     }
 
     controller.dispose();
+  });
+
+  it("clamps out-of-range targets and colliding sliders to soft limits in moveToTargets", async () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const neutralMotors = extractMotors(
+      solveRobotBodyPose(config, createNeutralBodyPose(config), nominalFeet)
+    );
+
+    // Valid neutral targets pass through untouched
+    expect(clampMotorsToSoftLimits(config, neutralMotors)).toEqual(
+      neutralMotors
+    );
+
+    const controller = new DualHubController(neutralMotors);
+    try {
+      await controller.connectSimulated(neutralMotors);
+
+      const extremeTargets: Record<LegId, LegMotorAngles> = {
+        FL: { hipDeg: 9999, rearSliderDeg: -99999, frontSliderDeg: 99999 },
+        FR: { hipDeg: -9999, rearSliderDeg: 99999, frontSliderDeg: -99999 },
+        RL: { hipDeg: 0, rearSliderDeg: 0, frontSliderDeg: 0 },
+        RR: { ...neutralMotors.RR },
+      };
+
+      const plan = controller.moveToTargets(extremeTargets);
+      expect(plan.moves.length).toBeGreaterThan(0);
+
+      const commanded = controller.getSnapshot().targetMotorsByLeg;
+      expect(commanded).not.toBeNull();
+
+      for (const legId of LEG_IDS) {
+        const legTarget = commanded![legId];
+        const hipSpec = getActuatorCalibrationSpec(config, legId, "hip");
+        expect(legTarget.hipDeg).toBeGreaterThanOrEqual(hipSpec.minAngleDeg);
+        expect(legTarget.hipDeg).toBeLessThanOrEqual(hipSpec.maxAngleDeg);
+
+        const joints = motorAnglesToJoints(
+          legTarget,
+          config.drive,
+          config.mounts[legId]
+        );
+        const rearSpec = getActuatorCalibrationSpec(
+          config,
+          legId,
+          "rearSlider",
+          joints.hipRollDeg
+        );
+        const frontSpec = getActuatorCalibrationSpec(
+          config,
+          legId,
+          "frontSlider",
+          joints.hipRollDeg
+        );
+        expect(legTarget.rearSliderDeg).toBeGreaterThanOrEqual(
+          rearSpec.minAngleDeg
+        );
+        expect(legTarget.rearSliderDeg).toBeLessThanOrEqual(
+          rearSpec.maxAngleDeg
+        );
+        expect(legTarget.frontSliderDeg).toBeGreaterThanOrEqual(
+          frontSpec.minAngleDeg
+        );
+        expect(legTarget.frontSliderDeg).toBeLessThanOrEqual(
+          frontSpec.maxAngleDeg
+        );
+        expect(joints.frontSlider - joints.rearSlider).toBeGreaterThanOrEqual(
+          config.leg.minSliderSeparation - 1e-3
+        );
+      }
+
+      for (const move of plan.moves) {
+        const legTarget = commanded![move.mapping.legId];
+        const expected =
+          move.mapping.role === "hip"
+            ? legTarget.hipDeg
+            : move.mapping.role === "rearSlider"
+              ? legTarget.rearSliderDeg
+              : legTarget.frontSliderDeg;
+        expect(move.targetAngleDeg).toBe(Math.round(expected));
+      }
+    } finally {
+      controller.dispose();
+      await controller.disconnectAll();
+    }
   });
 });

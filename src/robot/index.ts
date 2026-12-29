@@ -91,6 +91,7 @@ export {
   rotaryOutputToMotorDeg,
 } from "./gear-train";
 export {
+  clampSliders,
   computeHipSliderCouplingDeg,
   jointsToMotorAngles,
   motorAnglesToJoints,

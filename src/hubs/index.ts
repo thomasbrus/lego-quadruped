@@ -1,10 +1,14 @@
 export {
+  MAX_IMU_TARE_RAW_TILT_DEG,
   checkMotorDeviceMatch,
+  clampMotorsToSoftLimits,
   getActuatorCalibrationSpec,
   getSimulatedDeviceIdForRole,
   getSimulatedMechanicalLimits,
   toSimulatedMechanicalLimits,
   type ActuatorCalibrationSpec,
+  type ImuTareOffset,
+  type ImuZeroResult,
   type MotorDeviceMatch,
   type SliderHomingStatus,
 } from "./calibration";
