@@ -123,6 +123,7 @@ interface BodyPosePanelProps {
   pose: BodyPose;
   connected: boolean;
   lockedByGait?: boolean;
+  lockedBySequence?: boolean;
   onStagePose: (pose: BodyPose) => void;
   onSelectPreset: (preset: BodyPosePreset) => void;
 }
@@ -132,10 +133,11 @@ export function BodyPosePanel({
   pose,
   connected,
   lockedByGait = false,
+  lockedBySequence = false,
   onStagePose,
   onSelectPreset,
 }: BodyPosePanelProps) {
-  const controlsDisabled = !connected || lockedByGait;
+  const controlsDisabled = !connected || lockedByGait || lockedBySequence;
   const nominalZ = config.body.nominalHeight;
   const standingHeightRange = computeStandingHeightRange(config);
 
@@ -155,10 +157,12 @@ export function BodyPosePanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
-      {lockedByGait && (
+      {(lockedByGait || lockedBySequence) && (
         <div className="rounded-lg border border-border bg-muted/40 px-3 py-2">
           <Text variant="body" tone="muted">
-            {m.gait_pose_locked_notice()}
+            {lockedByGait
+              ? m.gait_pose_locked_notice()
+              : m.sequence_pose_locked_notice()}
           </Text>
         </div>
       )}

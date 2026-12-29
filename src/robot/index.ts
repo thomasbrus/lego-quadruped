@@ -49,6 +49,26 @@ export type {
   BodyPosePresetId,
 } from "./pose-presets";
 export {
+  SEQUENCES,
+  SEQUENCE_GROUPS,
+  getSequenceDefinition,
+  resolveSequenceSteps,
+} from "./sequences";
+export type {
+  HubLightColor,
+  MatrixExpression,
+  ResolvedSequenceStep,
+  SequenceBodyPoseStep,
+  SequenceDefinition,
+  SequenceGroup,
+  SequenceGroupId,
+  SequenceHubEffects,
+  SequenceId,
+  SequencePawLiftStep,
+  SequenceStepSpec,
+  SoundCue,
+} from "./sequences";
+export {
   computeEffectiveHipGearRatio,
   computeEffectiveWormStudsPerRev,
   computeGearTrainDirection,

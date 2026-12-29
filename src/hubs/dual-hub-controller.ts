@@ -25,6 +25,7 @@ import {
   jointsToMotorAngles,
   motorAnglesToJoints,
   solveRobotBodyPose,
+  type HubLightColor,
   type LegId,
   type LegMotorAngles,
   type RobotConfig,
@@ -786,6 +787,34 @@ export class DualHubController {
     }
 
     return plan;
+  }
+
+  public setHubLight(hubId: HubId, color: HubLightColor | null): void {
+    const hub = this.hubs[hubId];
+    if (!hub || this.hubSnapshots[hubId]?.connectionState !== "connected") {
+      return;
+    }
+    if (color) {
+      hub.light.on(color);
+    } else {
+      hub.light.off();
+    }
+  }
+
+  public setHubLights(
+    front?: HubLightColor | null,
+    rear?: HubLightColor | null
+  ): void {
+    if (front !== undefined) {
+      this.setHubLight("front", front);
+    }
+    if (rear !== undefined) {
+      this.setHubLight("rear", rear);
+    }
+  }
+
+  public clearHubLights(): void {
+    this.setHubLights(null, null);
   }
 
   public emergencyStop(): void {

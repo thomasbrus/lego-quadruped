@@ -24,6 +24,11 @@ export {
   type GaitSnapshot,
 } from "./gait-controller";
 export {
+  SequenceController,
+  type SequenceFaultReason,
+  type SequenceSnapshot,
+} from "./sequence-controller";
+export {
   ACTUATOR_ROLES,
   DEFAULT_ACTUATOR_MAPPINGS,
   HUB_IDS,

@@ -1,6 +1,6 @@
 export type GamepadLayout = "xbox" | "playstation" | "nintendo";
 
-export type ControlMode = "pose" | "gait";
+export type ControlMode = "pose" | "sequence" | "gait";
 
 export type InputSource = "on-screen" | "gamepad";
 

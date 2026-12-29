@@ -34,6 +34,7 @@ export const GAMEPAD_MAPPED_INPUTS: Record<
   ControlMode,
   readonly GamepadInputRef[]
 > = {
+  sequence: [],
   gait: [
     { kind: "axis", index: 0 },
     { kind: "axis", index: 1 },

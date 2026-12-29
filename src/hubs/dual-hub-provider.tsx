@@ -18,6 +18,7 @@ import {
 import { DualHubContext } from "./dual-hub-context";
 import { DualHubController } from "./dual-hub-controller";
 import { GaitController } from "./gait-controller";
+import { SequenceController } from "./sequence-controller";
 
 function createInitialNeutralMotors(): Record<LegId, LegMotorAngles> {
   const config = DEFAULT_ROBOT_CONFIG;
@@ -35,16 +36,21 @@ export function DualHubProvider({ children }: { children: ReactNode }) {
   const [initialMotors] = useState(createInitialNeutralMotors);
   const [controller] = useState(() => new DualHubController(initialMotors));
   const [gaitController] = useState(() => new GaitController(controller));
+  const [sequenceController] = useState(
+    () => new SequenceController(controller)
+  );
 
   useEffect(() => {
     gaitController.attach();
+    sequenceController.attach();
     void controller.connectSimulated(initialMotors);
     return () => {
       gaitController.detach();
+      sequenceController.detach();
       void controller.disconnectAll();
     };
     // Connect simulated hubs once per provider mount; mode and motor changes flow through controller methods.
-  }, [controller, gaitController]);
+  }, [controller, gaitController, sequenceController]);
 
   const snapshot = useSyncExternalStore(
     controller.subscribe,
@@ -58,9 +64,22 @@ export function DualHubProvider({ children }: { children: ReactNode }) {
     gaitController.getSnapshot
   );
 
+  const sequenceSnapshot = useSyncExternalStore(
+    sequenceController.subscribe,
+    sequenceController.getSnapshot,
+    sequenceController.getSnapshot
+  );
+
   return (
     <DualHubContext.Provider
-      value={{ controller, snapshot, gaitController, gaitSnapshot }}
+      value={{
+        controller,
+        snapshot,
+        gaitController,
+        gaitSnapshot,
+        sequenceController,
+        sequenceSnapshot,
+      }}
     >
       {children}
     </DualHubContext.Provider>

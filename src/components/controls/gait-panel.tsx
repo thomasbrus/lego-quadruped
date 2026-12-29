@@ -87,6 +87,7 @@ interface GaitPanelProps {
   selectedCommand: GaitCommand;
   stability: StabilityAnalysis;
   disabled: boolean;
+  lockedBySequence?: boolean;
   onSetGaitType: (gaitType: GaitType) => void;
   onSelectDirection: (command: GaitCommand) => void;
   onSetImuLeveling: (enabled: boolean) => void;
@@ -98,11 +99,13 @@ export function GaitPanel({
   selectedCommand,
   stability,
   disabled,
+  lockedBySequence = false,
   onSetGaitType,
   onSelectDirection,
   onSetImuLeveling,
   onSetSpeedScale,
 }: GaitPanelProps) {
+  const controlsDisabled = disabled || lockedBySequence;
   const activeCommand = snapshot.active ? snapshot.command : selectedCommand;
   const activeDirectionId =
     DIRECTION_PRESETS.find((preset) =>
@@ -118,6 +121,13 @@ export function GaitPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+      {lockedBySequence && (
+        <div className="rounded-lg border border-border bg-muted/40 px-3 py-2">
+          <Text variant="body" tone="muted">
+            {m.sequence_gait_locked_notice()}
+          </Text>
+        </div>
+      )}
       <section className="flex flex-col gap-2">
         <Text variant="eyebrow" tone="default">
           {m.gait_type_heading()}
@@ -126,7 +136,7 @@ export function GaitPanel({
           aria-label={m.gait_type_heading()}
           className="grid-cols-2"
           value={snapshot.gaitType}
-          disabled={disabled || snapshot.active}
+          disabled={controlsDisabled || snapshot.active}
           onValueChange={onSetGaitType}
         >
           <RadioCard value="crawl">
@@ -148,7 +158,7 @@ export function GaitPanel({
           aria-label={m.gait_direction_heading()}
           className="grid-cols-2"
           value={activeDirectionId}
-          disabled={disabled}
+          disabled={controlsDisabled}
           onValueChange={handleDirectionChange}
         >
           {DIRECTION_PRESETS.map((preset) => (
@@ -172,7 +182,7 @@ export function GaitPanel({
           precision={0}
           unit={m.gait_speed_unit()}
           defaultValue={60}
-          disabled={disabled}
+          disabled={controlsDisabled}
           onChange={(percent) => onSetSpeedScale(percent / 100)}
         />
         <Button
@@ -180,7 +190,7 @@ export function GaitPanel({
           size="sm"
           className="w-full justify-between"
           aria-pressed={snapshot.imuLeveling}
-          disabled={disabled}
+          disabled={controlsDisabled}
           onClick={() => onSetImuLeveling(!snapshot.imuLeveling)}
         >
           <span className="inline-flex items-center gap-2">

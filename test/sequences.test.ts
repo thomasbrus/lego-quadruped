@@ -1,0 +1,165 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+
+import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
+import { DualHubController, SequenceController } from "@/hubs";
+import {
+  LEG_IDS,
+  SEQUENCES,
+  analyzeRobotStability,
+  computeNominalWorldFeet,
+  createNeutralBodyPose,
+  getSequenceDefinition,
+  resolveSequenceSteps,
+  solveRobotBodyPose,
+  type LegId,
+  type LegMotorAngles,
+} from "@/robot";
+
+import { renderApp } from "./render";
+
+function createNeutralMotors(): Record<LegId, LegMotorAngles> {
+  const nominalFeet = computeNominalWorldFeet(DEFAULT_ROBOT_CONFIG);
+  const neutral = createNeutralBodyPose(DEFAULT_ROBOT_CONFIG);
+  const solution = solveRobotBodyPose(
+    DEFAULT_ROBOT_CONFIG,
+    neutral,
+    nominalFeet
+  );
+  const motors = {} as Record<LegId, LegMotorAngles>;
+  for (const id of LEG_IDS) {
+    motors[id] = solution.legs[id].motors;
+  }
+  return motors;
+}
+
+describe("sequences kinematics", () => {
+  it("resolves every built-in sequence to feasible IK steps", () => {
+    for (const sequence of SEQUENCES) {
+      const steps = resolveSequenceSteps(DEFAULT_ROBOT_CONFIG, sequence);
+      expect(steps, `sequence ${sequence.id} should resolve`).not.toBeNull();
+      expect(steps!.length).toBeGreaterThan(0);
+
+      for (const step of steps!) {
+        expect(step.solution.feasible).toBe(true);
+      }
+
+      if (!sequence.loop) {
+        const lastStep = steps![steps!.length - 1]!;
+        expect(
+          LEG_IDS.every((id) => lastStep.groundedFeet[id]),
+          `non-looping sequence ${sequence.id} must end with all feet grounded`
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("shifts weight stably before lifting a paw in wave", () => {
+    const def = getSequenceDefinition("wave")!;
+    const steps = resolveSequenceSteps(DEFAULT_ROBOT_CONFIG, def)!;
+    expect(steps).not.toBeNull();
+
+    let sawLiftedStep = false;
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i]!;
+      const liftedLegs = LEG_IDS.filter((leg) => !step.groundedFeet[leg]);
+      if (liftedLegs.length > 0) {
+        sawLiftedStep = true;
+        expect(liftedLegs).toHaveLength(1);
+        expect(i).toBeGreaterThan(0);
+
+        const stability = analyzeRobotStability(
+          DEFAULT_ROBOT_CONFIG,
+          step.solution,
+          { groundedFeet: step.groundedFeet }
+        );
+        expect(stability.marginStuds).toBeGreaterThan(0);
+      }
+    }
+    expect(sawLiftedStep).toBe(true);
+  });
+
+  it("uses 2 left-to-right steps for look-around", () => {
+    const def = getSequenceDefinition("look-around")!;
+    const steps = resolveSequenceSteps(DEFAULT_ROBOT_CONFIG, def)!;
+    expect(steps).toHaveLength(2);
+    expect(steps[0]!.bodyPose.orientation.yaw).toBeGreaterThan(0);
+    expect(steps[1]!.bodyPose.orientation.yaw).toBeLessThan(0);
+  });
+});
+
+describe("SequenceController", () => {
+  it("starts, runs, and aborts a sequence on simulated hubs", async () => {
+    const motors = createNeutralMotors();
+    const hubController = new DualHubController(motors);
+    const sequenceController = new SequenceController(hubController);
+    sequenceController.attach();
+
+    await hubController.connectSimulated(motors);
+
+    expect(sequenceController.start("nod-yes")).toBe(true);
+    expect(sequenceController.getSnapshot().active).toBe(true);
+    expect(sequenceController.getSnapshot().sequenceId).toBe("nod-yes");
+
+    sequenceController.setSpeedScale(0.5);
+    expect(sequenceController.getSnapshot().speedScale).toBe(0.5);
+
+    sequenceController.setEffectsEnabled(false);
+    expect(sequenceController.getSnapshot().effectsEnabled).toBe(false);
+
+    sequenceController.abort();
+    expect(sequenceController.getSnapshot().active).toBe(false);
+    expect(sequenceController.getSnapshot().sequenceId).toBeNull();
+
+    sequenceController.detach();
+    await hubController.disconnectAll();
+  });
+});
+
+describe("Sequence tab UI", () => {
+  it("orders control mode tabs Pose -> Sequence -> Gait and runs a sequence", async () => {
+    const user = userEvent.setup();
+    renderApp("/");
+
+    const drawer = await screen.findByRole("complementary", {
+      name: "Controls",
+    });
+    expect(
+      await within(drawer).findByText("Pose feasible")
+    ).toBeInTheDocument();
+
+    const controlModeTabs = within(drawer).getByRole("tablist", {
+      name: "Control mode",
+    });
+    const tabs = within(controlModeTabs).getAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Pose",
+      "Sequence",
+      "Gait",
+    ]);
+
+    await user.click(tabs[1]!);
+    expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+
+    // Input source switcher is hidden on Sequence mode
+    expect(
+      within(drawer).queryByRole("group", { name: "Input source" })
+    ).not.toBeInTheDocument();
+
+    // Sequence groups and actions are shown
+    expect(within(drawer).getByText("Greetings")).toBeInTheDocument();
+    expect(within(drawer).getByText("Moves")).toBeInTheDocument();
+    expect(within(drawer).getByText("Idle")).toBeInTheDocument();
+
+    const waveBtn = within(drawer).getByRole("button", { name: "Wave" });
+    await user.click(waveBtn);
+
+    await waitFor(() => {
+      expect(within(drawer).getByText("Running")).toBeInTheDocument();
+    });
+
+    const stopBtn = within(drawer).getByRole("button", { name: "Stop" });
+    await user.click(stopBtn);
+  });
+});

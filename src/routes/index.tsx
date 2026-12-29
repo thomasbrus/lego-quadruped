@@ -20,6 +20,7 @@ import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import { BodyPosePanel } from "@/components/controls/body-pose-panel";
 import { GaitPanel } from "@/components/controls/gait-panel";
 import { GamepadPanel } from "@/components/controls/gamepad-panel";
+import { SequencePanel } from "@/components/controls/sequence-panel";
 import { AppHeader } from "@/components/layout/app-header";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -55,6 +56,7 @@ import {
   type LegId,
   type LegMotorAngles,
   type RobotPoseSolution,
+  type SequenceId,
 } from "@/robot";
 
 export const Route = createFileRoute("/")({
@@ -148,12 +150,16 @@ function RobotPage() {
     snapshot: hubSnapshot,
     gaitController,
     gaitSnapshot,
+    sequenceController,
+    sequenceSnapshot,
   } = useDualHub();
 
   const activeWorldFeet = gaitSnapshot.worldFootAnchors;
   const activeGroundedFeet = gaitSnapshot.active
     ? gaitSnapshot.groundedFeet
-    : undefined;
+    : sequenceSnapshot.active
+      ? sequenceSnapshot.groundedFeet
+      : undefined;
 
   const getInitialPose = (): BodyPose =>
     hubSnapshot.connected && hubSnapshot.allSlidersHomed
@@ -173,6 +179,7 @@ function RobotPage() {
   const [inputSource, setInputSource] = useState<InputSource>("on-screen");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const wasGaitActiveRef = useRef(gaitSnapshot.active);
+  const wasSequenceActiveRef = useRef(sequenceSnapshot.active);
 
   useEffect(() => {
     if (wasGaitActiveRef.current && !gaitSnapshot.active) {
@@ -186,6 +193,19 @@ function RobotPage() {
     }
     wasGaitActiveRef.current = gaitSnapshot.active;
   }, [config, controller, gaitController, gaitSnapshot.active]);
+
+  useEffect(() => {
+    if (wasSequenceActiveRef.current && !sequenceSnapshot.active) {
+      const settled = solveRobotFromMotorAngles(
+        config,
+        controller.getSnapshot().motorsByLeg,
+        gaitController.getSnapshot().worldFootAnchors
+      );
+      setCommandedPose(settled.bodyPose);
+      setStagedPose(settled.bodyPose);
+    }
+    wasSequenceActiveRef.current = sequenceSnapshot.active;
+  }, [config, controller, gaitController, sequenceSnapshot.active]);
 
   const updateSearch = (patch: Partial<ViewportDisplaySearch>) => {
     void navigate({
@@ -227,13 +247,16 @@ function RobotPage() {
   );
 
   const hasStagedChanges =
-    !gaitSnapshot.active && !areBodyPosesEqual(stagedPose, commandedPose);
+    !gaitSnapshot.active &&
+    !sequenceSnapshot.active &&
+    !areBodyPosesEqual(stagedPose, commandedPose);
 
   const ghostSolution = hasStagedChanges ? stagedSolution : null;
 
   const sampleLiveSolution = hubSnapshot.isMoving
     ? () => {
         const liveGait = gaitController.getSnapshot();
+        const liveSequence = sequenceController.getSnapshot();
         return solveRobotFromMotorAngles(
           config,
           resolveDisplayMotorsByLeg(
@@ -243,7 +266,11 @@ function RobotPage() {
           ),
           liveGait.worldFootAnchors,
           {
-            groundedFeet: liveGait.active ? liveGait.groundedFeet : undefined,
+            groundedFeet: liveGait.active
+              ? liveGait.groundedFeet
+              : liveSequence.active
+                ? liveSequence.groundedFeet
+                : undefined,
           }
         );
       }
@@ -253,7 +280,8 @@ function RobotPage() {
     if (
       !hubSnapshot.connected ||
       !hubSnapshot.allSlidersHomed ||
-      gaitSnapshot.active
+      gaitSnapshot.active ||
+      sequenceSnapshot.active
     ) {
       return;
     }
@@ -280,9 +308,28 @@ function RobotPage() {
   };
 
   const handleStartGait = () => {
-    if (!hubSnapshot.connected || !hubSnapshot.allSlidersHomed) return;
+    if (
+      !hubSnapshot.connected ||
+      !hubSnapshot.allSlidersHomed ||
+      sequenceSnapshot.active
+    ) {
+      return;
+    }
     setStagedPose(commandedPose);
     gaitController.start(selectedGaitCommand);
+  };
+
+  const handleStartSequence = (id: SequenceId) => {
+    if (
+      !hubSnapshot.connected ||
+      !hubSnapshot.allSlidersHomed ||
+      gaitSnapshot.active
+    ) {
+      return;
+    }
+    gaitController.resetWorldOrigin();
+    setStagedPose(commandedPose);
+    sequenceController.start(id);
   };
 
   const handleSelectPreset = (preset: BodyPosePreset) => {
@@ -303,6 +350,7 @@ function RobotPage() {
   };
 
   const handleEmergencyStop = () => {
+    sequenceController.abort();
     gaitController.abort();
     controller.emergencyStop();
     const stoppedSolution = solveRobotFromMotorAngles(
@@ -316,6 +364,12 @@ function RobotPage() {
 
   const handleGamepadTakeControl = () => {
     setStagedPose(commandedPose);
+    if (sequenceController.getSnapshot().active) {
+      sequenceController.requestStop();
+    }
+    if (controlMode === "sequence") {
+      setControlMode("pose");
+    }
     if (inputSource !== "gamepad") {
       if (gaitController.getSnapshot().active) {
         gaitController.requestStop();
@@ -338,6 +392,13 @@ function RobotPage() {
     onResetPose: handleResetPose,
     onEmergencyStop: handleEmergencyStop,
   });
+
+  const handleControlModeChange = (nextMode: ControlMode) => {
+    if (nextMode === "sequence" && gamepadState.inControl) {
+      gamepadState.releaseControl();
+    }
+    setControlMode(nextMode);
+  };
 
   const handleInputSourceChange = (nextSource: InputSource) => {
     if (nextSource === inputSource) return;
@@ -433,6 +494,8 @@ function RobotPage() {
                 </Badge>
               ) : gaitSnapshot.active ? (
                 <Badge variant="secondary">{m.gait_status_walking()}</Badge>
+              ) : sequenceSnapshot.active ? (
+                <Badge variant="secondary">{m.sequence_status_running()}</Badge>
               ) : hasStagedChanges && !stagedSolution.feasible ? (
                 <Badge variant="destructive">{m.pose_status_limited()}</Badge>
               ) : hubSnapshot.isMoving ? (
@@ -467,7 +530,9 @@ function RobotPage() {
             <div className="flex min-h-0 flex-1 flex-col">
               <Tabs
                 value={controlMode}
-                onValueChange={(value) => setControlMode(value as ControlMode)}
+                onValueChange={(value) =>
+                  handleControlModeChange(value as ControlMode)
+                }
                 className="w-full shrink-0 border-b border-border"
               >
                 <TabsList
@@ -482,6 +547,12 @@ function RobotPage() {
                     {m.controls_tab_pose()}
                   </TabsTrigger>
                   <TabsTrigger
+                    value="sequence"
+                    className="h-full rounded-none group-data-horizontal/tabs:after:bottom-0"
+                  >
+                    {m.controls_tab_sequence()}
+                  </TabsTrigger>
+                  <TabsTrigger
                     value="gait"
                     className="h-full rounded-none group-data-horizontal/tabs:after:bottom-0"
                   >
@@ -490,54 +561,70 @@ function RobotPage() {
                 </TabsList>
               </Tabs>
 
-              <div className="shrink-0 border-b border-border px-4 py-2">
-                <SegmentedControl
-                  aria-label={m.controls_input_label()}
-                  fullWidth
-                  value={inputSource}
-                  options={[
-                    {
-                      value: "on-screen",
-                      label: (
-                        <>
-                          <SlidersHorizontalIcon
-                            className="size-3.5"
-                            aria-hidden="true"
-                          />
-                          {m.controls_input_on_screen()}
-                        </>
-                      ),
-                    },
-                    {
-                      value: "gamepad",
-                      label: (
-                        <>
-                          <Gamepad2Icon
-                            className="size-3.5"
-                            aria-hidden="true"
-                          />
-                          {m.controls_input_gamepad()}
-                          {gamepadState.activeGamepad && (
-                            <span
+              {controlMode !== "sequence" && (
+                <div className="shrink-0 border-b border-border px-4 py-2">
+                  <SegmentedControl
+                    aria-label={m.controls_input_label()}
+                    fullWidth
+                    value={inputSource}
+                    options={[
+                      {
+                        value: "on-screen",
+                        label: (
+                          <>
+                            <SlidersHorizontalIcon
+                              className="size-3.5"
                               aria-hidden="true"
-                              className={cn(
-                                "size-1.5 rounded-full",
-                                gamepadState.inControl
-                                  ? "animate-pulse bg-primary"
-                                  : "bg-emerald-500"
-                              )}
                             />
-                          )}
-                        </>
-                      ),
-                    },
-                  ]}
-                  onValueChange={handleInputSourceChange}
-                />
-              </div>
+                            {m.controls_input_on_screen()}
+                          </>
+                        ),
+                      },
+                      {
+                        value: "gamepad",
+                        label: (
+                          <>
+                            <Gamepad2Icon
+                              className="size-3.5"
+                              aria-hidden="true"
+                            />
+                            {m.controls_input_gamepad()}
+                            {gamepadState.activeGamepad && (
+                              <span
+                                aria-hidden="true"
+                                className={cn(
+                                  "size-1.5 rounded-full",
+                                  gamepadState.inControl
+                                    ? "animate-pulse bg-primary"
+                                    : "bg-emerald-500"
+                                )}
+                              />
+                            )}
+                          </>
+                        ),
+                      },
+                    ]}
+                    onValueChange={handleInputSourceChange}
+                  />
+                </div>
+              )}
 
               {!hubSnapshot.allSlidersHomed ? (
                 <HomingRequiredState />
+              ) : controlMode === "sequence" ? (
+                <SequencePanel
+                  snapshot={sequenceSnapshot}
+                  stability={stabilityAnalysis}
+                  disabled={!hubSnapshot.connected}
+                  lockedByGait={gaitSnapshot.active}
+                  onStartSequence={handleStartSequence}
+                  onSetSpeedScale={(scale) =>
+                    sequenceController.setSpeedScale(scale)
+                  }
+                  onSetEffectsEnabled={(enabled) =>
+                    sequenceController.setEffectsEnabled(enabled)
+                  }
+                />
               ) : inputSource === "gamepad" ? (
                 <GamepadPanel
                   mode={controlMode}
@@ -551,6 +638,7 @@ function RobotPage() {
                   pose={stagedPose}
                   connected={hubSnapshot.connected}
                   lockedByGait={gaitSnapshot.active}
+                  lockedBySequence={sequenceSnapshot.active}
                   onStagePose={setStagedPose}
                   onSelectPreset={handleSelectPreset}
                 />
@@ -560,6 +648,7 @@ function RobotPage() {
                   selectedCommand={selectedGaitCommand}
                   stability={stabilityAnalysis}
                   disabled={!hubSnapshot.connected}
+                  lockedBySequence={sequenceSnapshot.active}
                   onSetGaitType={(type) => gaitController.setGaitType(type)}
                   onSelectDirection={handleSelectDirection}
                   onSetImuLeveling={(enabled) =>
@@ -583,14 +672,43 @@ function RobotPage() {
                 </Button>
 
                 {hubSnapshot.allSlidersHomed &&
-                  (inputSource === "gamepad" ? (
+                  (controlMode === "sequence" ? (
+                    sequenceSnapshot.active ? (
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        className="w-full"
+                        disabled={sequenceSnapshot.stopping}
+                        onClick={() => sequenceController.requestStop()}
+                      >
+                        <SquareIcon className="size-4" aria-hidden="true" />
+                        {sequenceSnapshot.stopping
+                          ? m.sequence_stopping_button()
+                          : m.common_stop()}
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        className="w-full"
+                        disabled={gaitSnapshot.active}
+                        onClick={handleResetPose}
+                      >
+                        <RotateCcwIcon className="size-4" />
+                        {m.pose_reset_button()}
+                      </Button>
+                    )
+                  ) : inputSource === "gamepad" ? (
                     gamepadState.inControl ? (
                       <Button
                         type="button"
                         variant="secondary"
                         size="lg"
                         className="w-full"
-                        disabled={controlMode === "pose" && gaitSnapshot.active}
+                        disabled={
+                          (controlMode === "pose" && gaitSnapshot.active) ||
+                          sequenceSnapshot.active
+                        }
                         onClick={() => gamepadState.releaseControl()}
                       >
                         <SquareIcon className="size-4" aria-hidden="true" />
@@ -604,6 +722,7 @@ function RobotPage() {
                         className="w-full"
                         disabled={
                           (controlMode === "pose" && gaitSnapshot.active) ||
+                          sequenceSnapshot.active ||
                           gamepadState.activeGamepad === null
                         }
                         onClick={() => gamepadState.takeControl()}
@@ -641,7 +760,9 @@ function RobotPage() {
                         variant="secondary"
                         size="lg"
                         className="w-full"
-                        disabled={gaitSnapshot.active}
+                        disabled={
+                          gaitSnapshot.active || sequenceSnapshot.active
+                        }
                         onClick={handleResetPose}
                       >
                         <RotateCcwIcon className="size-4" />
@@ -666,6 +787,7 @@ function RobotPage() {
                       variant="default"
                       size="lg"
                       className="w-full"
+                      disabled={sequenceSnapshot.active}
                       onClick={handleStartGait}
                     >
                       <PlayIcon
