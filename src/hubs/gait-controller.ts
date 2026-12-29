@@ -86,7 +86,7 @@ const ALL_GROUNDED: Record<LegId, boolean> = {
 
 const MAX_SAFE_TILT_DEG = 18;
 const GAIT_SETTLE_TOLERANCE_DEG = Math.max(DEFAULT_ANGLE_TOLERANCE_DEG, 3);
-const DEFAULT_GAIT_SPEED_SCALE = 0.6;
+const DEFAULT_GAIT_SPEED_SCALE = 1;
 
 function cloneFeet(feet: Record<LegId, Vec3>): Record<LegId, Vec3> {
   return {

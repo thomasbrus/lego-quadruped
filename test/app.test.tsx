@@ -201,7 +201,7 @@ describe("RobotPage", () => {
     expect(within(drawer).getByText("Speed (Increase)")).toBeInTheDocument();
     expect(within(drawer).getByText("IMU Leveling")).toBeInTheDocument();
     expect(within(drawer).getByText("Crawl")).toBeInTheDocument();
-    expect(within(drawer).getByText("Speed 60%")).toBeInTheDocument();
+    expect(within(drawer).getByText("Speed 100%")).toBeInTheDocument();
     expect(
       within(drawer).getByRole("button", { name: "Take Control" })
     ).toBeDisabled();
