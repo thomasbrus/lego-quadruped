@@ -11,6 +11,7 @@ import type { Vec3Tuple } from "@/lib/hmr-camera-state";
 import { disposeObject3D } from "@/parts";
 import {
   LEG_IDS,
+  analyzeRobotStability,
   type LegId,
   type RobotConfig,
   type RobotPoseSolution,
@@ -36,6 +37,7 @@ import {
   updateLegVisuals,
   type LegVisuals,
 } from "./leg-visuals";
+import { StabilityOverlay } from "./stability-overlay";
 
 export type RobotCameraView = CameraView;
 export type RobotProjectionMode = ProjectionMode;
@@ -46,7 +48,9 @@ export const parseRobotCameraState = parseCameraState;
 export interface RobotSceneOptions {
   assembly?: RobotAssembly;
   showAxes?: boolean;
+  showStability?: boolean;
   inverted?: boolean;
+  followRobot?: boolean;
   defaultTarget?: Vec3Tuple;
   defaultCameraPos?: Vec3Tuple;
   initialCameraState?: RobotCameraState;
@@ -74,9 +78,14 @@ export class RobotScene {
   private readonly highlighter = new HardwareHighlighter();
   private readonly axesGroup: THREE.Group;
   private readonly legVisuals: Record<LegId, LegVisuals>;
-  private readonly supportPolyLine: THREE.LineLoop;
+  private readonly stabilityOverlay: StabilityOverlay;
+  private showStability = false;
+  private groundedFeetOverride: Record<LegId, boolean> | null = null;
+  private followRobot = false;
+  private lastFollowedBodyPos: { x: number; z: number } | null = null;
   private inverted = false;
   private lastBodyHeight = 0;
+  private lastSolution: RobotPoseSolution | null = null;
   private lastGhostSolution: RobotPoseSolution | null = null;
   private readonly resizeObserver: ResizeObserver;
   private liveSolutionSampler: (() => RobotPoseSolution | null) | null = null;
@@ -169,20 +178,11 @@ export class RobotScene {
     this.axesGroup.visible = options.showAxes ?? true;
     this.scene.add(this.axesGroup);
 
-    const polyGeom = new THREE.BufferGeometry();
-    polyGeom.setAttribute(
-      "position",
-      new THREE.BufferAttribute(new Float32Array(12), 3)
-    );
-    this.supportPolyLine = new THREE.LineLoop(
-      polyGeom,
-      new THREE.LineBasicMaterial({
-        color: 0xfacc15,
-        transparent: true,
-        opacity: 0.45,
-      })
-    );
-    this.scene.add(this.supportPolyLine);
+    this.stabilityOverlay = new StabilityOverlay();
+    this.showStability = options.showStability ?? false;
+    this.stabilityOverlay.setVisible(this.showStability);
+    this.scene.add(this.stabilityOverlay.group);
+    this.followRobot = options.followRobot ?? false;
 
     this.legVisuals = {} as Record<LegId, LegVisuals>;
     for (const id of LEG_IDS) {
@@ -251,6 +251,7 @@ export class RobotScene {
   }
 
   public update(solution: RobotPoseSolution) {
+    this.lastSolution = solution;
     this.lastBodyHeight = solution.bodyPose.position.z;
     if (this.inverted) {
       this.robotRoot.position.set(0, this.lastBodyHeight + 4, 0);
@@ -258,6 +259,24 @@ export class RobotScene {
     toThreeVec3(solution.bodyPose.position, this.bodyGroup.position);
     toThreeQuaternion(solution.bodyPose.orientation, this.bodyGroup.quaternion);
     this.syncGhostBodyTransform();
+
+    if (this.followRobot && !this.inverted) {
+      const nextX = this.bodyGroup.position.x;
+      const nextZ = this.bodyGroup.position.z;
+      if (this.lastFollowedBodyPos) {
+        this.cameraRig.translateTarget(
+          nextX - this.lastFollowedBodyPos.x,
+          0,
+          nextZ - this.lastFollowedBodyPos.z
+        );
+      }
+      this.lastFollowedBodyPos = { x: nextX, z: nextZ };
+    } else {
+      this.lastFollowedBodyPos = {
+        x: this.bodyGroup.position.x,
+        z: this.bodyGroup.position.z,
+      };
+    }
 
     for (const id of LEG_IDS) {
       updateLegVisuals(
@@ -268,15 +287,12 @@ export class RobotScene {
       );
     }
 
-    const order: readonly LegId[] = ["FL", "FR", "RR", "RL"];
-    const attr = this.supportPolyLine.geometry.getAttribute(
-      "position"
-    ) as THREE.BufferAttribute;
-    order.forEach((id, i) => {
-      const c = solution.legs[id].pointsWorld.contactPoint;
-      attr.setXYZ(i, c.x, Math.max(0.03, c.z + 0.03), -c.y);
-    });
-    attr.needsUpdate = true;
+    if (this.showStability && !this.inverted) {
+      const analysis = analyzeRobotStability(this.config, solution, {
+        groundedFeet: this.groundedFeetOverride ?? undefined,
+      });
+      this.stabilityOverlay.update(solution, analysis);
+    }
   }
 
   private ensureGhostRig(): GhostRig {
@@ -351,6 +367,31 @@ export class RobotScene {
     this.axesGroup.visible = visible;
   }
 
+  public setStabilityVisible(visible: boolean) {
+    this.showStability = visible;
+    this.stabilityOverlay.setVisible(visible && !this.inverted);
+    if (visible && !this.inverted && this.lastSolution) {
+      const analysis = analyzeRobotStability(this.config, this.lastSolution, {
+        groundedFeet: this.groundedFeetOverride ?? undefined,
+      });
+      this.stabilityOverlay.update(this.lastSolution, analysis);
+    }
+  }
+
+  public setGroundedFeet(groundedFeet: Record<LegId, boolean> | null) {
+    this.groundedFeetOverride = groundedFeet;
+    if (this.showStability && !this.inverted && this.lastSolution) {
+      const analysis = analyzeRobotStability(this.config, this.lastSolution, {
+        groundedFeet: this.groundedFeetOverride ?? undefined,
+      });
+      this.stabilityOverlay.update(this.lastSolution, analysis);
+    }
+  }
+
+  public setFollowRobot(follow: boolean) {
+    this.followRobot = follow;
+  }
+
   public setInverted(inverted: boolean) {
     if (this.inverted === inverted) return;
     this.inverted = inverted;
@@ -361,11 +402,17 @@ export class RobotScene {
           : this.config.body.nominalHeight;
       this.robotRoot.rotation.set(Math.PI, 0, 0);
       this.robotRoot.position.set(0, bodyHeight + 4, 0);
-      this.supportPolyLine.visible = false;
+      this.stabilityOverlay.setVisible(false);
     } else {
       this.robotRoot.rotation.set(0, 0, 0);
       this.robotRoot.position.set(0, 0, 0);
-      this.supportPolyLine.visible = true;
+      this.stabilityOverlay.setVisible(this.showStability);
+      if (this.showStability && this.lastSolution) {
+        const analysis = analyzeRobotStability(this.config, this.lastSolution, {
+          groundedFeet: this.groundedFeetOverride ?? undefined,
+        });
+        this.stabilityOverlay.update(this.lastSolution, analysis);
+      }
     }
     this.syncGhostBodyTransform();
   }

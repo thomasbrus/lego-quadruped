@@ -62,6 +62,8 @@ export interface PartDefinition {
   partNumber: string;
   getName: () => string;
   category: PartCategory;
+  /** Approximate physical mass in grams (from BrickLink). */
+  massGrams: number;
   bricklinkUrl: string;
   specs: readonly PartSpec[];
   buildMesh: () => THREE.Group;
@@ -73,6 +75,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "69779",
     getName: () => m.parts_item_69779_name(),
     category: "gear",
+    massGrams: 1.4,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=69779",
     specs: [
@@ -95,6 +98,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "69778",
     getName: () => m.parts_item_69778_name(),
     category: "gear",
+    massGrams: 0.6,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=69778",
     specs: [
@@ -117,6 +121,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "88017",
     getName: () => m.parts_item_88017_name(),
     category: "motor",
+    massGrams: 61.0,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?S=88017-1",
     specs: [
@@ -138,6 +143,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "88018",
     getName: () => m.parts_item_88018_name(),
     category: "motor",
+    massGrams: 41.0,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?S=88018-1",
     specs: [
@@ -159,6 +165,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "45601",
     getName: () => m.parts_item_45601_name(),
     category: "hub",
+    massGrams: 162.0,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=67718c01",
     specs: [
@@ -175,6 +182,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "51515",
     getName: () => m.parts_item_51515_name(),
     category: "hub",
+    massGrams: 162.0,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=67718c01",
     specs: [
@@ -191,6 +199,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "18938",
     getName: () => m.parts_item_18938_name(),
     category: "turntable",
+    massGrams: 5.0,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=18938",
     specs: [
@@ -218,6 +227,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "18939",
     getName: () => m.parts_item_18939_name(),
     category: "turntable",
+    massGrams: 4.6,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=18939",
     specs: [
@@ -244,6 +254,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "73763",
     getName: () => m.parts_item_73763_name(),
     category: "gear",
+    massGrams: 3.6,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=73763#T=C&C=86",
     specs: [
@@ -265,6 +276,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "7660",
     getName: () => m.parts_item_7660_name(),
     category: "connector",
+    massGrams: 2.3,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=7660#T=C&C=1",
     specs: [
@@ -286,6 +298,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "3705",
     getName: () => m.parts_item_3705_name(),
     category: "axle",
+    massGrams: 0.6,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=3705#T=C&C=11",
     specs: [
@@ -302,6 +315,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "4519",
     getName: () => m.parts_item_4519_name(),
     category: "axle",
+    massGrams: 0.45,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=4519#T=C&C=3",
     specs: [
@@ -318,6 +332,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "64178",
     getName: () => m.parts_item_64178_name(),
     category: "frame",
+    massGrams: 8.8,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=64178&C=86#T=C&C=86",
     specs: [
@@ -339,6 +354,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "39794",
     getName: () => m.parts_item_39794_name(),
     category: "frame",
+    massGrams: 9.5,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=39794&C=11#T=C&C=11",
     specs: [
@@ -360,6 +376,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "67491",
     getName: () => m.parts_item_67491_name(),
     category: "frame",
+    massGrams: 13.5,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=67491&C=85#T=C&C=85",
     specs: [
@@ -381,6 +398,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "3749",
     getName: () => m.parts_item_3749_name(),
     category: "pin",
+    massGrams: 0.2,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=3749&C=9#T=C&C=9",
     specs: [
@@ -397,6 +415,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "2780",
     getName: () => m.parts_item_2780_name(),
     category: "pin",
+    massGrams: 0.2,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=2780&C=11#T=C&C=11",
     specs: [
@@ -413,6 +432,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "39793",
     getName: () => m.parts_item_39793_name(),
     category: "connector",
+    massGrams: 1.7,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=39793&C=85#T=C&C=85",
     specs: [
@@ -434,6 +454,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "40490",
     getName: () => m.parts_item_40490_name(),
     category: "liftarm",
+    massGrams: 2.8,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=40490&C=85#T=C&C=85",
     specs: [
@@ -455,6 +476,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "6579",
     getName: () => m.parts_item_6579_name(),
     category: "tire",
+    massGrams: 21.5,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=6579&C=11#T=C&C=11",
     specs: [
@@ -476,6 +498,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "6580",
     getName: () => m.parts_item_6580_name(),
     category: "wheel",
+    massGrams: 6.9,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=6580&C=3#T=C&C=3",
     specs: [
@@ -497,6 +520,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "98585",
     getName: () => m.parts_item_98585_name(),
     category: "connector",
+    massGrams: 1.5,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=98585&C=11#T=C&C=11",
     specs: [
@@ -518,6 +542,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "55013",
     getName: () => m.parts_item_55013_name(),
     category: "axle",
+    massGrams: 1.1,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=55013&C=85#T=C&C=85",
     specs: [
@@ -534,6 +559,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "87082",
     getName: () => m.parts_item_87082_name(),
     category: "pin",
+    massGrams: 0.35,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=87082&C=5#T=C&C=5",
     specs: [
@@ -550,6 +576,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "27940",
     getName: () => m.parts_item_27940_name(),
     category: "connector",
+    massGrams: 0.5,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=27940&C=85#T=C&C=85",
     specs: [
@@ -571,6 +598,7 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     partNumber: "11478",
     getName: () => m.parts_item_11478_name(),
     category: "liftarm",
+    massGrams: 0.7,
     bricklinkUrl:
       "https://www.bricklink.com/v2/catalog/catalogitem.page?P=11478&C=11#T=C&C=11",
     specs: [

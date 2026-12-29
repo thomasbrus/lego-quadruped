@@ -101,11 +101,32 @@ export interface BodyConfig {
   nominalStanceForeAft: number;
 }
 
+export interface Vec2XY {
+  x: number;
+  y: number;
+}
+
+export interface RobotMassModel {
+  /** Total chassis mass (grams). */
+  chassisMassGrams: number;
+  /** Chassis center of mass in body-local robot Z-up coordinates (studs). */
+  chassisComBody: Vec3;
+  /** Per-leg hip + guide mass (grams), concentrated at the hip center pivot. */
+  hipMassGrams: number;
+  /** Mass of a single worm slider carriage (grams). */
+  sliderMassGrams: number;
+  /** Mass of a single upper leg link (grams), concentrated at link midpoint. */
+  linkMassGrams: number;
+  /** Mass of the foot + tire + sliding beam assembly (grams), concentrated at tire center. */
+  footMassGrams: number;
+}
+
 export interface RobotConfig {
   body: BodyConfig;
   leg: LegGeometryConfig;
   drive: DriveConfig;
   mounts: Record<LegId, LegMountConfig>;
+  mass?: RobotMassModel;
 }
 
 /** Mechanical joint state of one leg (in studs & degrees). */

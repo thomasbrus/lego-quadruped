@@ -283,19 +283,21 @@ function solve3x3(
 
 function fitBodyPoseFromFeet(
   bodyFeet: Record<LegId, Vec3>,
-  worldFeet: Record<LegId, Vec3>
+  worldFeet: Record<LegId, Vec3>,
+  activeLegs: readonly LegId[] = LEG_IDS
 ): BodyPose {
+  const legsToFit = activeLegs.length >= 3 ? activeLegs : LEG_IDS;
   let pBar = vec3(0, 0, 0);
   let qBar = vec3(0, 0, 0);
-  for (const id of LEG_IDS) {
+  for (const id of legsToFit) {
     pBar = addVec3(pBar, bodyFeet[id]);
     qBar = addVec3(qBar, worldFeet[id]);
   }
-  pBar = scaleVec3(pBar, 1 / LEG_IDS.length);
-  qBar = scaleVec3(qBar, 1 / LEG_IDS.length);
+  pBar = scaleVec3(pBar, 1 / legsToFit.length);
+  qBar = scaleVec3(qBar, 1 / legsToFit.length);
 
-  const a = LEG_IDS.map((id) => subVec3(bodyFeet[id], pBar));
-  const b = LEG_IDS.map((id) => subVec3(worldFeet[id], qBar));
+  const a = legsToFit.map((id) => subVec3(bodyFeet[id], pBar));
+  const b = legsToFit.map((id) => subVec3(worldFeet[id], qBar));
 
   let roll = 0;
   let pitch = 0;
@@ -319,7 +321,7 @@ function fitBodyPoseFromFeet(
     let g1 = 0;
     let g2 = 0;
 
-    for (let i = 0; i < LEG_IDS.length; i++) {
+    for (let i = 0; i < legsToFit.length; i++) {
       const ai = a[i];
       const bi = b[i];
       if (!ai || !bi) continue;
@@ -391,15 +393,21 @@ function fitBodyPoseFromFeet(
   return { position, orientation };
 }
 
+export interface SolveFromMotorAnglesOptions {
+  /** Grounded stance mask; when 3+ legs are grounded, only stance feet constrain body pose fitting. */
+  groundedFeet?: Record<LegId, boolean>;
+}
+
 /**
  * Reconstructs the full 3D robot pose strictly from 12 actual motor angles (e.g.
  * hub telemetry) via forward kinematics, fitting the body's world position and
- * orientation to the planted feet on the ground plane (`z = 0`).
+ * orientation to the planted (stance) feet on the ground plane (`z = 0`).
  */
 export function solveRobotFromMotorAngles(
   config: RobotConfig,
   motorsByLeg: Record<LegId, LegMotorAngles>,
-  worldFootAnchors: Record<LegId, Vec3>
+  worldFootAnchors: Record<LegId, Vec3>,
+  options?: SolveFromMotorAnglesOptions
 ): RobotPoseSolution {
   const jointsByLeg = {} as Record<LegId, LegJointState>;
   const localPointsByLeg = {} as Record<LegId, LegPoints>;
@@ -429,7 +437,14 @@ export function solveRobotFromMotorAngles(
     );
   }
 
-  const fittedPose = fitBodyPoseFromFeet(bodyFeet, worldFootAnchors);
+  const groundedLegs = options?.groundedFeet
+    ? LEG_IDS.filter((id) => options.groundedFeet![id])
+    : LEG_IDS;
+  const fittedPose = fitBodyPoseFromFeet(
+    bodyFeet,
+    worldFootAnchors,
+    groundedLegs
+  );
 
   // Prevent tires from dipping below the ground plane during transient moves
   let minContactZ = Infinity;

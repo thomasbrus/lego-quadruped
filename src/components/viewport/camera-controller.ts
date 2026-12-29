@@ -376,6 +376,21 @@ export class CameraRig {
     this.emitCameraState();
   }
 
+  public translateTarget(dx: number, dy: number, dz: number): void {
+    if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6 && Math.abs(dz) < 1e-6) {
+      return;
+    }
+    this.controls.target.x += dx;
+    this.controls.target.y += dy;
+    this.controls.target.z += dz;
+    this.perspectiveCamera.position.x += dx;
+    this.perspectiveCamera.position.y += dy;
+    this.perspectiveCamera.position.z += dz;
+    this.orthoCamera.position.x += dx;
+    this.orthoCamera.position.y += dy;
+    this.orthoCamera.position.z += dz;
+  }
+
   public update(): boolean {
     return this.controls.update();
   }

@@ -7,7 +7,22 @@ export {
   solveRobotFromMotorAngles,
   transformPointsLocalToWorld,
 } from "./body-pose";
-export type { StandingHeightRange } from "./body-pose";
+export type {
+  SolveFromMotorAnglesOptions,
+  StandingHeightRange,
+} from "./body-pose";
+export {
+  CRAWL_LEG_SEQUENCE,
+  ZERO_GAIT_COMMAND,
+  computeNextFootholdWorld,
+  computeWalkEnvelope,
+  computeWeightShiftPose,
+  computeWorldFeetForBodyPose,
+  estimateStanceCenterPose,
+  isGaitCommandZero,
+  selectCrawlLegSequence,
+} from "./gait";
+export type { GaitCommand, GaitType, WalkEnvelope } from "./gait";
 export {
   BODY_POSE_PRESETS,
   BODY_POSE_PRESET_GROUPS,
@@ -53,6 +68,22 @@ export {
   transposeMat3,
   vec3,
 } from "./math";
+export {
+  DEFAULT_GROUND_CONTACT_THRESHOLD_STUDS,
+  DEFAULT_MARGINAL_STABILITY_STUDS,
+  analyzeRobotStability,
+  computeConvexHull2D,
+  computeRobotComWorld,
+  computeSupportPolygonMargin,
+  computeTriangleIncenter,
+  detectGroundedFeet,
+  projectComToGround,
+} from "./stability";
+export type {
+  StabilityAnalysis,
+  StabilityAnalysisOptions,
+  StabilityStatus,
+} from "./stability";
 export { LEG_IDS } from "./types";
 export type {
   BodyConfig,
@@ -70,9 +101,11 @@ export type {
   LegPoints,
   LinearTransmission,
   RobotConfig,
+  RobotMassModel,
   RobotPoseSolution,
   RotaryTransmission,
   SolvedLegState,
   Vec2,
+  Vec2XY,
   Vec3,
 } from "./types";

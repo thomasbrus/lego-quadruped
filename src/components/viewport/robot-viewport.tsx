@@ -7,6 +7,7 @@ import {
   getRoleLabel,
 } from "@/components/hubs/hub-labels";
 import { PortBadge } from "@/components/hubs/hub-telemetry";
+import { Badge } from "@/components/ui/badge";
 import { IconButton } from "@/components/ui/icon-button";
 import { Text } from "@/components/ui/text";
 import type { HardwareHighlight } from "@/hubs";
@@ -18,7 +19,13 @@ import {
   type Vec3Tuple,
 } from "@/lib/hmr-camera-state";
 import { m } from "@/paraglide/messages";
-import type { RobotConfig, RobotPoseSolution } from "@/robot";
+import {
+  analyzeRobotStability,
+  type LegId,
+  type RobotConfig,
+  type RobotPoseSolution,
+  type StabilityStatus,
+} from "@/robot";
 
 import { AxesToggleButton } from "./axes-toggle-button";
 import { CameraToolbar } from "./camera-toolbar";
@@ -29,6 +36,7 @@ import {
   parseRobotCameraState,
   type RobotProjectionMode,
 } from "./robot-scene";
+import { StabilityToggleButton } from "./stability-toggle-button";
 
 const ROBOT_CAMERA_STORAGE_KEY = "robot-viewport";
 
@@ -79,15 +87,66 @@ function ViewportHighlightPill({
   );
 }
 
+function getStabilityStatusLabel(status: StabilityStatus): string {
+  switch (status) {
+    case "stable":
+      return m.viewport_stability_stable();
+    case "marginal":
+      return m.viewport_stability_marginal();
+    case "unstable":
+      return m.viewport_stability_unstable();
+  }
+}
+
+function getStabilityBadgeVariant(
+  status: StabilityStatus
+): "success" | "secondary" | "destructive" {
+  switch (status) {
+    case "stable":
+      return "success";
+    case "marginal":
+      return "secondary";
+    case "unstable":
+      return "destructive";
+  }
+}
+
+function StabilityStatusPill({
+  status,
+  marginStuds,
+}: {
+  status: StabilityStatus;
+  marginStuds: number;
+}) {
+  const formattedMargin = Number.isFinite(marginStuds)
+    ? marginStuds.toFixed(1)
+    : "—";
+
+  return (
+    <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-lg border border-border bg-card/90 px-2.5 py-1.5 shadow-sm">
+      <Badge variant={getStabilityBadgeVariant(status)}>
+        {getStabilityStatusLabel(status)}
+      </Badge>
+      <Text variant="mono">
+        {m.viewport_stability_margin({ margin: formattedMargin })}
+      </Text>
+    </div>
+  );
+}
+
 interface RobotViewportProps {
   config: RobotConfig;
   solution: RobotPoseSolution;
   ghostSolution?: RobotPoseSolution | null;
   sampleLiveSolution?: () => RobotPoseSolution | null;
+  groundedFeet?: Record<LegId, boolean> | null;
+  followRobot?: boolean;
   highlight?: HardwareHighlight | null;
   onClearHighlight?: () => void;
   showAxes?: boolean;
   onToggleAxes?: () => void;
+  showStability?: boolean;
+  onToggleStability?: () => void;
   inverted?: boolean;
   defaultTarget?: Vec3Tuple;
   defaultCameraPos?: Vec3Tuple;
@@ -101,10 +160,14 @@ export function RobotViewport({
   solution,
   ghostSolution = null,
   sampleLiveSolution,
+  groundedFeet = null,
+  followRobot = false,
   highlight = null,
   onClearHighlight,
   showAxes = true,
   onToggleAxes,
+  showStability = false,
+  onToggleStability,
   inverted = false,
   defaultTarget,
   defaultCameraPos,
@@ -147,7 +210,9 @@ export function RobotViewport({
     try {
       const scene = new RobotScene(el, config, {
         showAxes,
+        showStability,
         inverted,
+        followRobot,
         defaultTarget,
         defaultCameraPos,
         initialCameraState: savedCameraState ?? undefined,
@@ -157,6 +222,7 @@ export function RobotViewport({
       });
       sceneRef.current = scene;
       setProjectionMode(savedCameraState?.projectionMode ?? "perspective");
+      scene.setGroundedFeet(groundedFeet);
       scene.update(solution);
       scene.updateGhost(ghostSolution);
       scene.setLiveSolutionSampler(sampleLiveSolution ?? null);
@@ -199,12 +265,31 @@ export function RobotViewport({
   }, [showAxes]);
 
   useEffect(() => {
+    sceneRef.current?.setStabilityVisible(showStability);
+  }, [showStability]);
+
+  useEffect(() => {
+    sceneRef.current?.setGroundedFeet(groundedFeet);
+  }, [groundedFeet]);
+
+  useEffect(() => {
+    sceneRef.current?.setFollowRobot(followRobot);
+  }, [followRobot]);
+
+  useEffect(() => {
     sceneRef.current?.setInverted(inverted);
   }, [inverted]);
 
   useEffect(() => {
     sceneRef.current?.setHardwareHighlight(highlight);
   }, [highlight]);
+
+  const stabilityAnalysis =
+    showStability && !inverted
+      ? analyzeRobotStability(config, solution, {
+          groundedFeet: groundedFeet ?? undefined,
+        })
+      : null;
 
   return (
     <div className="relative flex h-full min-h-0 w-full min-w-0 flex-1 overflow-hidden bg-[#141518]">
@@ -235,6 +320,13 @@ export function RobotViewport({
                 inactiveVariant="ghost"
               />
             )}
+            {onToggleStability && (
+              <StabilityToggleButton
+                showStability={showStability}
+                onToggle={onToggleStability}
+                inactiveVariant="ghost"
+              />
+            )}
           </CameraToolbar>
 
           <div className="pointer-events-auto ml-auto flex items-center gap-1">
@@ -246,6 +338,13 @@ export function RobotViewport({
             {endControls}
           </div>
         </div>
+      )}
+
+      {stabilityAnalysis && (
+        <StabilityStatusPill
+          status={stabilityAnalysis.status}
+          marginStuds={stabilityAnalysis.marginStuds}
+        />
       )}
 
       {highlight && (

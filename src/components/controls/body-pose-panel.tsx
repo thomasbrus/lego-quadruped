@@ -126,6 +126,7 @@ interface BodyPosePanelProps {
   hasStagedChanges: boolean;
   isStagedFeasible: boolean;
   connected: boolean;
+  lockedByGait?: boolean;
   onStagePose: (pose: BodyPose) => void;
   onSelectPreset: (preset: BodyPosePreset) => void;
   onApplyPose: () => void;
@@ -139,12 +140,14 @@ export function BodyPosePanel({
   hasStagedChanges,
   isStagedFeasible,
   connected,
+  lockedByGait = false,
   onStagePose,
   onSelectPreset,
   onApplyPose,
   onCancelStagedPose,
   onResetPose,
 }: BodyPosePanelProps) {
+  const controlsDisabled = !connected || lockedByGait;
   const nominalZ = config.body.nominalHeight;
   const standingHeightRange = computeStandingHeightRange(config);
 
@@ -165,6 +168,13 @@ export function BodyPosePanel({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+        {lockedByGait && (
+          <div className="rounded-lg border border-border bg-muted/40 px-3 py-2">
+            <Text variant="body" tone="muted">
+              {m.gait_pose_locked_notice()}
+            </Text>
+          </div>
+        )}
         <section className="flex flex-col gap-2.5">
           <Text variant="eyebrow" tone="default">
             {m.pose_presets_heading()}
@@ -172,7 +182,7 @@ export function BodyPosePanel({
           <PosePresetGroups
             config={config}
             pose={pose}
-            disabled={!connected}
+            disabled={controlsDisabled}
             onSelectPreset={onSelectPreset}
           />
         </section>
@@ -191,7 +201,7 @@ export function BodyPosePanel({
             step={0.1}
             unit={m.common_studs()}
             defaultValue={0}
-            disabled={!connected}
+            disabled={controlsDisabled}
             onChange={(v) => updatePosition("x", v)}
           />
           <AxisSlider
@@ -202,7 +212,7 @@ export function BodyPosePanel({
             step={0.1}
             unit={m.common_studs()}
             defaultValue={0}
-            disabled={!connected}
+            disabled={controlsDisabled}
             onChange={(v) => updatePosition("y", v)}
           />
           <AxisSlider
@@ -213,7 +223,7 @@ export function BodyPosePanel({
             step={0.01}
             unit={m.common_studs()}
             defaultValue={nominalZ}
-            disabled={!connected}
+            disabled={controlsDisabled}
             onChange={(v) => updatePosition("z", v)}
           />
         </section>
@@ -233,7 +243,7 @@ export function BodyPosePanel({
             precision={1}
             unit={m.common_deg()}
             defaultValue={0}
-            disabled={!connected}
+            disabled={controlsDisabled}
             onChange={(v) => updateOrientation("roll", v)}
           />
           <AxisSlider
@@ -245,7 +255,7 @@ export function BodyPosePanel({
             precision={1}
             unit={m.common_deg()}
             defaultValue={0}
-            disabled={!connected}
+            disabled={controlsDisabled}
             onChange={(v) => updateOrientation("pitch", v)}
           />
           <AxisSlider
@@ -257,7 +267,7 @@ export function BodyPosePanel({
             precision={1}
             unit={m.common_deg()}
             defaultValue={0}
-            disabled={!connected}
+            disabled={controlsDisabled}
             onChange={(v) => updateOrientation("yaw", v)}
           />
         </section>
@@ -270,7 +280,7 @@ export function BodyPosePanel({
               variant="default"
               size="lg"
               className="flex-1"
-              disabled={!connected || !isStagedFeasible}
+              disabled={controlsDisabled || !isStagedFeasible}
               onClick={onApplyPose}
             >
               <CheckIcon className="size-4" />
@@ -285,7 +295,7 @@ export function BodyPosePanel({
             variant="secondary"
             size="lg"
             className="w-full"
-            disabled={!connected}
+            disabled={controlsDisabled}
             onClick={onResetPose}
           >
             <RotateCcwIcon className="size-4" />

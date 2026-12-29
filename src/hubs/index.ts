@@ -17,6 +17,13 @@ export {
   type PortTelemetryState,
 } from "./dual-hub-controller";
 export {
+  GaitController,
+  type GaitExecutionMode,
+  type GaitFaultReason,
+  type GaitPhase,
+  type GaitSnapshot,
+} from "./gait-controller";
+export {
   ACTUATOR_ROLES,
   DEFAULT_ACTUATOR_MAPPINGS,
   HUB_IDS,

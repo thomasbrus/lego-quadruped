@@ -9,10 +9,11 @@ import {
   UnfoldHorizontalIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import { BodyPosePanel } from "@/components/controls/body-pose-panel";
+import { GaitPanel } from "@/components/controls/gait-panel";
 import { HubsPanel } from "@/components/controls/hubs-panel";
 import { AppHeader } from "@/components/layout/app-header";
 import { Badge } from "@/components/ui/badge";
@@ -35,13 +36,16 @@ import {
 import { m } from "@/paraglide/messages";
 import {
   LEG_IDS,
+  analyzeRobotStability,
   computeNominalWorldFeet,
   createNeutralBodyPose,
+  isGaitCommandZero,
   resolveBodyPosePreset,
   solveRobotBodyPose,
   solveRobotFromMotorAngles,
   type BodyPose,
   type BodyPosePreset,
+  type GaitCommand,
   type LegId,
   type LegMotorAngles,
   type RobotPoseSolution,
@@ -129,13 +133,28 @@ function RobotPage() {
   const navigate = Route.useNavigate();
 
   const showAxes = search.axes ?? true;
+  const showStability = search.stability ?? false;
 
-  const { controller, snapshot: hubSnapshot } = useDualHub();
+  const {
+    controller,
+    snapshot: hubSnapshot,
+    gaitController,
+    gaitSnapshot,
+  } = useDualHub();
+
+  const activeWorldFeet = gaitSnapshot.worldFootAnchors;
+  const activeGroundedFeet = gaitSnapshot.active
+    ? gaitSnapshot.groundedFeet
+    : undefined;
 
   const getInitialPose = (): BodyPose =>
     hubSnapshot.connected && hubSnapshot.allSlidersHomed
-      ? solveRobotFromMotorAngles(config, hubSnapshot.motorsByLeg, nominalFeet)
-          .bodyPose
+      ? solveRobotFromMotorAngles(
+          config,
+          hubSnapshot.motorsByLeg,
+          activeWorldFeet,
+          { groundedFeet: activeGroundedFeet }
+        ).bodyPose
       : createNeutralBodyPose(config);
 
   const [commandedPose, setCommandedPose] = useState<BodyPose>(getInitialPose);
@@ -143,6 +162,20 @@ function RobotPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [selectedHighlight, setSelectedHighlight] =
     useState<HardwareHighlight | null>(null);
+  const wasGaitActiveRef = useRef(gaitSnapshot.active);
+
+  useEffect(() => {
+    if (wasGaitActiveRef.current && !gaitSnapshot.active) {
+      const settled = solveRobotFromMotorAngles(
+        config,
+        controller.getSnapshot().motorsByLeg,
+        gaitController.getSnapshot().worldFootAnchors
+      );
+      setCommandedPose(settled.bodyPose);
+      setStagedPose(settled.bodyPose);
+    }
+    wasGaitActiveRef.current = gaitSnapshot.active;
+  }, [config, controller, gaitController, gaitSnapshot.active]);
 
   const handleToggleHighlight = (target: HardwareHighlight) => {
     setSelectedHighlight((prev) =>
@@ -174,8 +207,12 @@ function RobotPage() {
   const actualSolution = solveRobotFromMotorAngles(
     config,
     resolveDisplayMotorsByLeg(config, hubSnapshot),
-    nominalFeet
+    activeWorldFeet,
+    { groundedFeet: activeGroundedFeet }
   );
+  const stabilityAnalysis = analyzeRobotStability(config, actualSolution, {
+    groundedFeet: activeGroundedFeet,
+  });
   const stagedSolution = solveRobotBodyPose(config, stagedPose, nominalFeet);
   const commandedSolution = solveRobotBodyPose(
     config,
@@ -183,29 +220,57 @@ function RobotPage() {
     nominalFeet
   );
 
-  const hasStagedChanges = !areBodyPosesEqual(stagedPose, commandedPose);
+  const hasStagedChanges =
+    !gaitSnapshot.active && !areBodyPosesEqual(stagedPose, commandedPose);
 
   const ghostSolution = hasStagedChanges ? stagedSolution : null;
 
   const sampleLiveSolution = hubSnapshot.isMoving
-    ? () =>
-        solveRobotFromMotorAngles(
+    ? () => {
+        const liveGait = gaitController.getSnapshot();
+        return solveRobotFromMotorAngles(
           config,
           resolveDisplayMotorsByLeg(
             config,
             hubSnapshot,
             controller.getInterpolatedMotors()
           ),
-          nominalFeet
-        )
+          liveGait.worldFootAnchors,
+          {
+            groundedFeet: liveGait.active ? liveGait.groundedFeet : undefined,
+          }
+        );
+      }
     : undefined;
 
   const executePose = (nextPose: BodyPose) => {
-    if (!hubSnapshot.connected || !hubSnapshot.allSlidersHomed) return;
+    if (
+      !hubSnapshot.connected ||
+      !hubSnapshot.allSlidersHomed ||
+      gaitSnapshot.active
+    ) {
+      return;
+    }
+    gaitController.resetWorldOrigin();
     setStagedPose(nextPose);
     setCommandedPose(nextPose);
     const nextSolution = solveRobotBodyPose(config, nextPose, nominalFeet);
     controller.moveToTargets(extractMotorsByLeg(nextSolution));
+  };
+
+  const handleSelectDirection = (command: GaitCommand) => {
+    if (!hubSnapshot.connected || !hubSnapshot.allSlidersHomed) return;
+    setStagedPose(commandedPose);
+    gaitController.start(command);
+  };
+
+  const handleNextPhase = () => {
+    if (!hubSnapshot.connected || !hubSnapshot.allSlidersHomed) return;
+    setStagedPose(commandedPose);
+    const fallbackCommand: GaitCommand = isGaitCommandZero(gaitSnapshot.command)
+      ? { vx: 1, vy: 0, yawRate: 0 }
+      : gaitSnapshot.command;
+    gaitController.triggerNextPhase(fallbackCommand);
   };
 
   const handleSelectPreset = (preset: BodyPosePreset) => {
@@ -226,11 +291,12 @@ function RobotPage() {
   };
 
   const handleEmergencyStop = () => {
+    gaitController.abort();
     controller.emergencyStop();
     const stoppedSolution = solveRobotFromMotorAngles(
       config,
       controller.getSnapshot().motorsByLeg,
-      nominalFeet
+      gaitController.getSnapshot().worldFootAnchors
     );
     setCommandedPose(stoppedSolution.bodyPose);
     setStagedPose(stoppedSolution.bodyPose);
@@ -251,11 +317,17 @@ function RobotPage() {
             solution={actualSolution}
             ghostSolution={ghostSolution}
             sampleLiveSolution={sampleLiveSolution}
+            groundedFeet={activeGroundedFeet ?? null}
+            followRobot={gaitSnapshot.active}
             highlight={hubSnapshot.connected ? selectedHighlight : null}
             onClearHighlight={() => setSelectedHighlight(null)}
             showAxes={showAxes}
             onToggleAxes={() =>
               updateSearch({ axes: showAxes ? false : undefined })
+            }
+            showStability={showStability}
+            onToggleStability={() =>
+              updateSearch({ stability: showStability ? undefined : true })
             }
             endControls={
               <IconButton
@@ -308,6 +380,12 @@ function RobotPage() {
               ) : !hubSnapshot.allSlidersHomed ? (
                 <Badge variant="secondary">
                   {m.calibration_status_unhomed()}
+                </Badge>
+              ) : gaitSnapshot.active ? (
+                <Badge variant="secondary">
+                  {gaitSnapshot.awaitingStep
+                    ? m.gait_status_paused()
+                    : m.gait_status_walking()}
                 </Badge>
               ) : hasStagedChanges && !stagedSolution.feasible ? (
                 <Badge variant="destructive">{m.pose_status_limited()}</Badge>
@@ -362,6 +440,9 @@ function RobotPage() {
                     <TabsTrigger value="pose">
                       {m.controls_tab_pose()}
                     </TabsTrigger>
+                    <TabsTrigger value="gait">
+                      {m.controls_tab_gait()}
+                    </TabsTrigger>
                     <TabsTrigger value="hubs">
                       {m.controls_tab_hubs()}
                     </TabsTrigger>
@@ -379,11 +460,36 @@ function RobotPage() {
                       hasStagedChanges={hasStagedChanges}
                       isStagedFeasible={stagedSolution.feasible}
                       connected={hubSnapshot.connected}
+                      lockedByGait={gaitSnapshot.active}
                       onStagePose={setStagedPose}
                       onSelectPreset={handleSelectPreset}
                       onApplyPose={handleApplyPose}
                       onCancelStagedPose={handleCancelStagedPose}
                       onResetPose={handleResetPose}
+                    />
+                  ) : (
+                    <HomingRequiredState />
+                  )}
+                </TabsContent>
+
+                <TabsContent
+                  value="gait"
+                  className="flex min-h-0 flex-1 flex-col data-hidden:hidden"
+                >
+                  {hubSnapshot.allSlidersHomed ? (
+                    <GaitPanel
+                      snapshot={gaitSnapshot}
+                      stability={stabilityAnalysis}
+                      disabled={!hubSnapshot.connected}
+                      onSelectDirection={handleSelectDirection}
+                      onSetExecutionMode={(mode) =>
+                        gaitController.setExecutionMode(mode)
+                      }
+                      onSetSpeedScale={(scale) =>
+                        gaitController.setSpeedScale(scale)
+                      }
+                      onNextPhase={handleNextPhase}
+                      onRequestStop={() => gaitController.requestStop()}
                     />
                   ) : (
                     <HomingRequiredState />

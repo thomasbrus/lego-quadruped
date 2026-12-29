@@ -1,11 +1,13 @@
 import * as THREE from "three";
 
+import { getPartById } from "@/parts";
 import { computeStandingHeightRange } from "@/robot/body-pose";
 import {
   LEG_IDS,
   type LegId,
   type LegMountConfig,
   type RobotConfig,
+  type RobotMassModel,
   type Vec3,
 } from "@/robot/types";
 import {
@@ -116,6 +118,85 @@ export function buildAssemblySubmodelInstance(
   const group = submodel.buildMesh();
   group.name = instanceName;
   return group;
+}
+
+function computeSubmodelMassAndLocalCom(submodel: SubmodelDefinition): {
+  massGrams: number;
+  comThree: THREE.Vector3;
+} {
+  let massGrams = 0;
+  const weighted = new THREE.Vector3();
+
+  for (const placement of submodel.parts) {
+    const part = getPartById(placement.partId);
+    const partMass = part?.massGrams ?? 0;
+    if (partMass <= 0) continue;
+    massGrams += partMass;
+    weighted.x += placement.position[0] * partMass;
+    weighted.y += placement.position[1] * partMass;
+    weighted.z += placement.position[2] * partMass;
+  }
+
+  if (massGrams > 0) {
+    weighted.divideScalar(massGrams);
+  }
+  return { massGrams, comThree: weighted };
+}
+
+function deriveRobotMassModel(assembly: RobotAssembly): RobotMassModel {
+  let chassisMassGrams = 0;
+  const chassisWeightedThree = new THREE.Vector3();
+
+  for (const placement of assembly.chassis) {
+    const submodel = requireSubmodel(
+      placement.submodelId,
+      `chassis placement "${placement.id}"`
+    );
+    const { massGrams, comThree } = computeSubmodelMassAndLocalCom(submodel);
+    if (massGrams <= 0) continue;
+
+    const worldComThree = comThree.clone();
+    if (placement.rotationDeg) {
+      const euler = new THREE.Euler(
+        placement.rotationDeg[0] * DEG_TO_RAD,
+        placement.rotationDeg[1] * DEG_TO_RAD,
+        placement.rotationDeg[2] * DEG_TO_RAD
+      );
+      worldComThree.applyEuler(euler);
+    }
+    worldComThree.x += placement.position[0];
+    worldComThree.y += placement.position[1];
+    worldComThree.z += placement.position[2];
+
+    chassisMassGrams += massGrams;
+    chassisWeightedThree.addScaledVector(worldComThree, massGrams);
+  }
+
+  if (chassisMassGrams > 0) {
+    chassisWeightedThree.divideScalar(chassisMassGrams);
+  }
+
+  const submodelMass = (id?: string): number =>
+    id
+      ? computeSubmodelMassAndLocalCom(
+          requireSubmodel(id, `assembly "${assembly.id}" mass model`)
+        ).massGrams
+      : 0;
+
+  return {
+    chassisMassGrams,
+    chassisComBody: threeToRobotVec3([
+      chassisWeightedThree.x,
+      chassisWeightedThree.y,
+      chassisWeightedThree.z,
+    ]),
+    hipMassGrams:
+      submodelMass(assembly.leg.hipSubmodelId) +
+      submodelMass(assembly.leg.sliderGuideSubmodelId),
+    sliderMassGrams: submodelMass(assembly.leg.sliderSubmodelId),
+    linkMassGrams: submodelMass(assembly.leg.rearLinkSubmodelId),
+    footMassGrams: submodelMass(assembly.leg.footSubmodelId),
+  };
 }
 
 /**
@@ -249,6 +330,7 @@ export function deriveRobotConfig(assembly: RobotAssembly): RobotConfig {
     },
     drive: assembly.drive,
     mounts,
+    mass: deriveRobotMassModel(assembly),
   };
 
   if (assembly.stance.nominalHeight === undefined) {
