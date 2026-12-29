@@ -39,7 +39,9 @@ export function StatusCard({
         <div className="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-2">
           {settings.map((setting) => (
             <Badge key={setting.label} variant="secondary">
-              <span className="font-normal">{setting.label}:</span>
+              <span className="font-normal text-muted-foreground">
+                {setting.label}
+              </span>
               <span
                 className={cn(
                   "font-semibold",
