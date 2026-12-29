@@ -1,6 +1,6 @@
 import { useContext } from "react";
 
-import { DualHubContext, type DualHubContextValue } from "./dual-hub-provider";
+import { DualHubContext, type DualHubContextValue } from "./dual-hub-context";
 
 export type UseDualHubResult = DualHubContextValue;
 

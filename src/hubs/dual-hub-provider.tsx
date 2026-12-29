@@ -1,5 +1,4 @@
 import {
-  createContext,
   useEffect,
   useState,
   useSyncExternalStore,
@@ -16,17 +15,9 @@ import {
   type LegMotorAngles,
 } from "@/robot";
 
-import { DualHubController, type DualHubSnapshot } from "./dual-hub-controller";
-import { GaitController, type GaitSnapshot } from "./gait-controller";
-
-export interface DualHubContextValue {
-  readonly controller: DualHubController;
-  readonly snapshot: DualHubSnapshot;
-  readonly gaitController: GaitController;
-  readonly gaitSnapshot: GaitSnapshot;
-}
-
-export const DualHubContext = createContext<DualHubContextValue | null>(null);
+import { DualHubContext } from "./dual-hub-context";
+import { DualHubController } from "./dual-hub-controller";
+import { GaitController } from "./gait-controller";
 
 function createInitialNeutralMotors(): Record<LegId, LegMotorAngles> {
   const config = DEFAULT_ROBOT_CONFIG;
