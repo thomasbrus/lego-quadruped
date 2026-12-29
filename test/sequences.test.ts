@@ -131,9 +131,7 @@ describe("Sequence tab UI", () => {
     const drawer = await screen.findByRole("complementary", {
       name: "Controls",
     });
-    expect(
-      await within(drawer).findByText("Pose feasible")
-    ).toBeInTheDocument();
+    expect(await within(drawer).findByText("Ready")).toBeInTheDocument();
 
     const controlModeTabs = within(drawer).getByRole("tablist", {
       name: "Control mode",

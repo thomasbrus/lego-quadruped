@@ -10,6 +10,7 @@ import {
   RotateCcwIcon,
   SlidersHorizontalIcon,
   SquareIcon,
+  TriangleAlertIcon,
   UnfoldHorizontalIcon,
   XIcon,
 } from "lucide-react";
@@ -93,16 +94,10 @@ function ControlsStatusBadge({
   hubSnapshot,
   gaitSnapshot,
   sequenceSnapshot,
-  hasStagedChanges,
-  stagedFeasible,
-  activePoseFeasible,
 }: {
   hubSnapshot: DualHubSnapshot;
   gaitSnapshot: GaitSnapshot;
   sequenceSnapshot: SequenceSnapshot;
-  hasStagedChanges: boolean;
-  stagedFeasible: boolean;
-  activePoseFeasible: boolean;
 }) {
   if (!hubSnapshot.connected) {
     return <Badge variant="secondary">{m.hubs_status_disconnected()}</Badge>;
@@ -125,19 +120,14 @@ function ControlsStatusBadge({
   if (sequenceSnapshot.active) {
     return <Badge variant="secondary">{m.sequence_status_running()}</Badge>;
   }
-  if (hasStagedChanges && !stagedFeasible) {
-    return <Badge variant="destructive">{m.pose_status_limited()}</Badge>;
-  }
   if (hubSnapshot.isMoving) {
     return <Badge variant="secondary">{m.pose_status_moving()}</Badge>;
   }
 
   return (
-    <Badge variant={activePoseFeasible ? "success" : "destructive"}>
-      {activePoseFeasible && (
-        <CheckIcon data-icon="inline-start" aria-hidden="true" />
-      )}
-      {activePoseFeasible ? m.pose_status_feasible() : m.pose_status_limited()}
+    <Badge variant="success">
+      <CheckIcon data-icon="inline-start" aria-hidden="true" />
+      {m.controls_status_ready()}
     </Badge>
   );
 }
@@ -243,20 +233,36 @@ function ControlsFooterAction({
   if (controlMode === "pose") {
     if (hasStagedChanges) {
       return (
-        <div className="flex items-center gap-2">
-          <Button
-            variant="default"
-            size="lg"
-            className="flex-1"
-            disabled={!stagedFeasible}
-            onClick={onApplyPose}
-          >
-            <CheckIcon className="size-4" />
-            {m.pose_apply_button()}
-          </Button>
-          <Button variant="secondary" size="lg" onClick={onCancelStagedPose}>
-            {m.common_cancel()}
-          </Button>
+        <div className="flex flex-col gap-2">
+          {!stagedFeasible && (
+            <div
+              role="status"
+              className="flex items-center gap-1.5 text-destructive"
+            >
+              <TriangleAlertIcon
+                className="size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <Text as="span" variant="body" tone="inherit">
+                {m.pose_status_limited()}
+              </Text>
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <Button
+              variant="default"
+              size="lg"
+              className="flex-1"
+              disabled={!stagedFeasible}
+              onClick={onApplyPose}
+            >
+              <CheckIcon className="size-4" />
+              {m.pose_apply_button()}
+            </Button>
+            <Button variant="secondary" size="lg" onClick={onCancelStagedPose}>
+              {m.common_cancel()}
+            </Button>
+          </div>
         </div>
       );
     }
@@ -349,7 +355,6 @@ export interface RobotControlsDrawerProps {
   gamepadState: RobotGamepadState;
   stagedPose: BodyPose;
   stagedSolution: RobotPoseSolution;
-  activePoseSolution: RobotPoseSolution;
   hasStagedChanges: boolean;
   selectedGaitCommand: GaitCommand;
   selectedSequenceId: SequenceId;
@@ -387,7 +392,6 @@ export function RobotControlsDrawer({
   gamepadState,
   stagedPose,
   stagedSolution,
-  activePoseSolution,
   hasStagedChanges,
   selectedGaitCommand,
   selectedSequenceId,
@@ -429,9 +433,6 @@ export function RobotControlsDrawer({
             hubSnapshot={hubSnapshot}
             gaitSnapshot={gaitSnapshot}
             sequenceSnapshot={sequenceSnapshot}
-            hasStagedChanges={hasStagedChanges}
-            stagedFeasible={stagedSolution.feasible}
-            activePoseFeasible={activePoseSolution.feasible}
           />
           <IconButton
             side="bottom"

@@ -172,11 +172,6 @@ function RobotPage() {
     stagedPose,
     activeWorldFeet
   );
-  const commandedSolution = solveRobotBodyPose(
-    config,
-    commandedPose,
-    activeWorldFeet
-  );
 
   const hasStagedChanges =
     !isAutomatedMotionActive && !areBodyPosesEqual(stagedPose, commandedPose);
@@ -422,10 +417,6 @@ function RobotPage() {
     setInputSource(nextSource);
   };
 
-  const activePoseSolution = hasStagedChanges
-    ? stagedSolution
-    : commandedSolution;
-
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-background text-foreground">
       <AppHeader />
@@ -498,7 +489,6 @@ function RobotPage() {
           gamepadState={gamepadState}
           stagedPose={stagedPose}
           stagedSolution={stagedSolution}
-          activePoseSolution={activePoseSolution}
           hasStagedChanges={hasStagedChanges}
           selectedGaitCommand={selectedGaitCommand}
           selectedSequenceId={selectedSequenceId}

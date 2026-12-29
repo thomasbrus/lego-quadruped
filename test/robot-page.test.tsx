@@ -16,15 +16,13 @@ describe("RobotPage", () => {
     expect(
       within(header).getByRole("heading", { name: "LEGO Quadruped" })
     ).toBeInTheDocument();
-    expect(within(header).queryByText("Pose feasible")).not.toBeInTheDocument();
+    expect(within(header).queryByText("Ready")).not.toBeInTheDocument();
     expect(
       within(header).queryByRole("button", { name: "Controls" })
     ).not.toBeInTheDocument();
 
     const drawer = screen.getByRole("complementary", { name: "Controls" });
-    expect(
-      await within(drawer).findByText("Pose feasible")
-    ).toBeInTheDocument();
+    expect(await within(drawer).findByText("Ready")).toBeInTheDocument();
     expect(
       within(drawer).getByRole("heading", { name: "Controls" })
     ).toBeInTheDocument();
@@ -309,7 +307,8 @@ describe("RobotPage", () => {
       name: "Apply Pose",
     });
     expect(applyBtn).toBeEnabled();
-    expect(within(drawer).getByText("Pose feasible")).toBeInTheDocument();
+    expect(within(drawer).getByText("Ready")).toBeInTheDocument();
+    expect(within(drawer).queryByText("Limit reached")).not.toBeInTheDocument();
 
     // Extreme shift reaches kinematic limits and disables Apply Pose
     fireEvent.change(xSlider, { target: { value: "4" } });
@@ -324,7 +323,8 @@ describe("RobotPage", () => {
     expect(
       within(drawer).queryByRole("button", { name: "Apply Pose" })
     ).not.toBeInTheDocument();
-    expect(within(drawer).getByText("Pose feasible")).toBeInTheDocument();
+    expect(within(drawer).queryByText("Limit reached")).not.toBeInTheDocument();
+    expect(within(drawer).getByText("Ready")).toBeInTheDocument();
 
     // Switching to Hardware disconnects hubs and replaces control tabs with a Go to Setup gate
     const header = screen.getByRole("banner");
@@ -427,9 +427,7 @@ describe("RobotPage", () => {
     const drawer = await screen.findByRole("complementary", {
       name: "Controls",
     });
-    expect(
-      await within(drawer).findByText("Pose feasible")
-    ).toBeInTheDocument();
+    expect(await within(drawer).findByText("Ready")).toBeInTheDocument();
 
     const sequenceTab = within(drawer).getByRole("tab", { name: "Sequence" });
     await user.click(sequenceTab);
