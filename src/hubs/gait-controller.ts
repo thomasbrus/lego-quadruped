@@ -8,6 +8,7 @@ import {
   computeImuLevelingOrientation,
   computeNextFootholdWorld,
   computeNominalWorldFeet,
+  computeSwingBodyPose,
   computeTrotPairFootholds,
   computeWalkEnvelope,
   computeWeightShiftPose,
@@ -529,11 +530,16 @@ export class GaitController {
         }
         this.legIndex += 1;
         if (this.legIndex >= this.legSequence.length) {
-          this.dispatchAdvanceToCenter();
-        } else {
-          const nextLeg = this.legSequence[this.legIndex]!;
-          this.dispatchShift(nextLeg);
+          // Body already advanced smoothly during swing phases; start the next cycle directly.
+          this.cycleStartPose = estimateStanceCenterPose(
+            this.worldFootAnchors,
+            this.envelope.walkHeight
+          );
+          this.legSequence = selectCrawlLegSequence(this.command);
+          this.legIndex = 0;
         }
+        const nextLeg = this.legSequence[this.legIndex]!;
+        this.dispatchShift(nextLeg);
         return;
       }
     }
@@ -749,11 +755,20 @@ export class GaitController {
 
     this.activeLeg = legId;
     this.activeLegs = [legId];
-    this.phase = "shift";
     this.groundedFeet = { ...ALL_GROUNDED };
     this.shiftedBodyPose = effectiveShiftPose;
     this.pendingFoothold = foothold;
 
+    // Skip the shift phase if the CoM is already safely inside the upcoming 3-foot triangle
+    if (
+      shift.alreadyStable &&
+      Math.abs(currentPose.position.z - effectiveShiftPose.position.z) < 0.2
+    ) {
+      this.dispatchLift();
+      return;
+    }
+
+    this.phase = "shift";
     this.dispatchMotors(
       extractMotors(effectiveShiftSolution),
       this.speedScale * 0.85
@@ -793,20 +808,28 @@ export class GaitController {
     }
 
     const legId = this.activeLeg;
+    // Glide the body smoothly forward during the leg swing while staying inside the 3-foot triangle
+    const swingBodyPose = computeSwingBodyPose(
+      this.config,
+      this.shiftedBodyPose,
+      this.worldFootAnchors,
+      legId,
+      this.pendingFoothold.liftedTargetFoot,
+      this.pendingFoothold.landingFoot,
+      this.command,
+      this.envelope
+    );
     const swungFeet: Record<LegId, Vec3> = {
       ...this.worldFootAnchors,
       [legId]: this.pendingFoothold.liftedTargetFoot,
     };
-    const solution = solveRobotBodyPose(
-      this.config,
-      this.shiftedBodyPose,
-      swungFeet
-    );
+    const solution = solveRobotBodyPose(this.config, swingBodyPose, swungFeet);
     if (!solution.feasible) {
       this.abort("unreachable");
       return;
     }
 
+    this.shiftedBodyPose = swingBodyPose;
     this.phase = "swing";
     this.groundedFeet = groundedExcept([legId]);
     this.dispatchMotors(extractMotors(solution), this.speedScale);

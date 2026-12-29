@@ -133,8 +133,6 @@ function getStabilityLabel(status: StabilityStatus): string {
   switch (status) {
     case "stable":
       return m.viewport_stability_stable();
-    case "marginal":
-      return m.viewport_stability_marginal();
     case "unstable":
       return m.viewport_stability_unstable();
   }
@@ -142,15 +140,8 @@ function getStabilityLabel(status: StabilityStatus): string {
 
 function getStabilityVariant(
   status: StabilityStatus
-): "success" | "secondary" | "destructive" {
-  switch (status) {
-    case "stable":
-      return "success";
-    case "marginal":
-      return "secondary";
-    case "unstable":
-      return "destructive";
-  }
+): "success" | "destructive" {
+  return status === "stable" ? "success" : "destructive";
 }
 
 interface GaitPanelProps {
@@ -179,9 +170,6 @@ export function GaitPanel({
   onRequestStop,
 }: GaitPanelProps) {
   const isStepMode = snapshot.executionMode === "step";
-  const formattedMargin = Number.isFinite(stability.marginStuds)
-    ? stability.marginStuds.toFixed(1)
-    : "—";
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -329,9 +317,6 @@ export function GaitPanel({
                 {getStabilityLabel(stability.status)}
               </Badge>
             </div>
-            <Text variant="mono">
-              {m.viewport_stability_margin({ margin: formattedMargin })}
-            </Text>
             {snapshot.fault && (
               <Text variant="body" tone="destructive">
                 {getFaultMessage(snapshot.fault)}

@@ -18,6 +18,7 @@ export {
   ZERO_GAIT_COMMAND,
   computeImuLevelingOrientation,
   computeNextFootholdWorld,
+  computeSwingBodyPose,
   computeTrotPairFootholds,
   computeWalkEnvelope,
   computeWeightShiftPose,
@@ -80,7 +81,6 @@ export {
 } from "./math";
 export {
   DEFAULT_GROUND_CONTACT_THRESHOLD_STUDS,
-  DEFAULT_MARGINAL_STABILITY_STUDS,
   analyzeRobotStability,
   computeConvexHull2D,
   computeRobotComWorld,

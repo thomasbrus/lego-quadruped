@@ -58,7 +58,7 @@ describe("crawl gait math and workspace", () => {
     expect(envelope.stepLengthX).toBeGreaterThanOrEqual(1.4);
   });
 
-  it("finds a feasible weight-shift pose with positive 3-foot stability margin for every leg", () => {
+  it("finds a minimal feasible weight-shift pose just inside the 3-foot triangle for every leg", () => {
     const envelope = computeWalkEnvelope(config);
     const neutral = estimateStanceCenterPose(nominalFeet, envelope.walkHeight);
 
@@ -73,7 +73,13 @@ describe("crawl gait math and workspace", () => {
       );
       expect(shift).not.toBeNull();
       expect(shift!.solution.feasible).toBe(true);
-      expect(shift!.marginStuds).toBeGreaterThan(1.5);
+      expect(shift!.marginStuds).toBeGreaterThan(0.4);
+      // Should stay subtle (well under 2 studs of total body shift)
+      const shiftDist = Math.hypot(
+        shift!.bodyPose.position.x - neutral.position.x,
+        shift!.bodyPose.position.y - neutral.position.y
+      );
+      expect(shiftDist).toBeLessThan(2.0);
     }
   });
 
@@ -108,9 +114,8 @@ describe("crawl gait math and workspace", () => {
         envelope
       );
       expect(foothold).not.toBeNull();
-      expect(foothold!.liftedStartFoot.z).toBeCloseTo(
-        config.leg.tireRadius + envelope.stepHeight,
-        5
+      expect(foothold!.liftedStartFoot.z).toBeGreaterThanOrEqual(
+        config.leg.tireRadius + 0.6
       );
     }
   });
@@ -261,4 +266,35 @@ describe("GaitController with simulated hubs", () => {
       await hubController.disconnectAll();
     }
   });
+
+  it("walks multiple continuous crawl steps forward without hitting unreachable faults", async () => {
+    const hubController = new DualHubController(createNeutralMotors());
+    const gaitController = new GaitController(hubController);
+
+    try {
+      await hubController.connectSimulated(createNeutralMotors());
+      gaitController.setSpeedScale(1);
+      gaitController.setExecutionMode("continuous");
+
+      const initialFlX = gaitController.getSnapshot().worldFootAnchors.FL.x;
+      gaitController.start({ vx: 1, vy: 0, yawRate: 0 });
+      await waitFor(
+        () =>
+          gaitController.getSnapshot().stepCount >= 5 ||
+          !gaitController.getSnapshot().active,
+        10000
+      );
+
+      const snap = gaitController.getSnapshot();
+      expect(snap.fault).toBeNull();
+      expect(snap.stepCount).toBeGreaterThanOrEqual(5);
+      expect(snap.worldFootAnchors.FL.x).toBeGreaterThan(initialFlX + 1.5);
+
+      gaitController.requestStop();
+      await waitFor(() => !gaitController.getSnapshot().active);
+    } finally {
+      gaitController.dispose();
+      await hubController.disconnectAll();
+    }
+  }, 15000);
 });

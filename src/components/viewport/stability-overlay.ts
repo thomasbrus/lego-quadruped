@@ -15,7 +15,6 @@ const MAX_HULL_VERTICES = 4;
 
 const STATUS_COLORS: Record<StabilityStatus, number> = {
   stable: 0x22c55e,
-  marginal: 0xf59e0b,
   unstable: 0xef4444,
 };
 

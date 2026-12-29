@@ -16,15 +16,13 @@ import {
   type Vec3,
 } from "./types";
 
-export type StabilityStatus = "stable" | "marginal" | "unstable";
+export type StabilityStatus = "stable" | "unstable";
 
 export interface StabilityAnalysisOptions {
   /** Explicit grounded stance mask; when omitted, detected from foot contact Z height. */
   groundedFeet?: Record<LegId, boolean>;
   /** Height threshold (studs) below which a foot is considered grounded when auto-detecting. */
   groundContactThresholdStuds?: number;
-  /** Minimum stability margin (studs) considered solidly stable (default 1.5 studs). */
-  marginalThresholdStuds?: number;
   /** Optional body-local CoM calibration trim (studs) for real-world cable/battery asymmetry. */
   comTrimBody?: Vec3;
   /** Optional live IMU pitch/roll (degrees) to project CoM along the measured gravity vector. */
@@ -53,7 +51,6 @@ export interface StabilityAnalysis {
 }
 
 export const DEFAULT_GROUND_CONTACT_THRESHOLD_STUDS = 0.25;
-export const DEFAULT_MARGINAL_STABILITY_STUDS = 1.5;
 
 const FALLBACK_MASS_MODEL: RobotMassModel = {
   chassisMassGrams: 1100,
@@ -320,16 +317,8 @@ export function analyzeRobotStability(
     supportPolygon
   );
 
-  const marginalThreshold =
-    options.marginalThresholdStuds ?? DEFAULT_MARGINAL_STABILITY_STUDS;
-  let status: StabilityStatus;
-  if (margin <= 0 || supportPolygon.length < 3) {
-    status = "unstable";
-  } else if (margin < marginalThreshold) {
-    status = "marginal";
-  } else {
-    status = "stable";
-  }
+  const status: StabilityStatus =
+    supportPolygon.length >= 3 && margin > 0 ? "stable" : "unstable";
 
   return {
     comWorld,

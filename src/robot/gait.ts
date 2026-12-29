@@ -132,17 +132,13 @@ export function isGaitCommandZero(command: GaitCommand): boolean {
  */
 export function computeWalkEnvelope(config: RobotConfig): WalkEnvelope {
   const range = computeStandingHeightRange(config);
-  const shiftRefY = 3.0;
+  const shiftRefY = 0.8;
   const minHeight = range.min + 0.5;
   const maxHeight = range.max - 0.35;
 
-  let bestHeight = clamp(
-    config.body.nominalHeight + 0.15,
-    minHeight,
-    maxHeight
-  );
+  let bestHeight = clamp(config.body.nominalHeight + 0.3, minHeight, maxHeight);
   let bestScore = -Infinity;
-  let bestLift = 1.2;
+  let bestLift = 1.0;
   let bestStrideX = 2.0;
 
   for (let z = minHeight; z <= maxHeight + 1e-6; z += 0.1) {
@@ -157,7 +153,7 @@ export function computeWalkEnvelope(config: RobotConfig): WalkEnvelope {
       else break;
     }
 
-    const probeLift = Math.min(1.2, maxLift * 0.75);
+    const probeLift = Math.min(1.0, maxLift * 0.65);
     let maxX = 0;
     for (let dx = 0.1; dx <= 5.0; dx += 0.1) {
       const okStance = solveLegIk(
@@ -174,8 +170,8 @@ export function computeWalkEnvelope(config: RobotConfig): WalkEnvelope {
       else break;
     }
 
-    // Balance generous lift clearance (>= 1.2 studs) with strong fore-aft stride
-    const liftTerm = Math.min(maxLift, 1.8);
+    // Balance clean lift clearance with strong fore-aft stride at minimal lateral sway
+    const liftTerm = Math.min(maxLift, 1.6);
     const score = liftTerm * 1.4 + maxX;
     if (score > bestScore) {
       bestScore = score;
@@ -185,10 +181,10 @@ export function computeWalkEnvelope(config: RobotConfig): WalkEnvelope {
     }
   }
 
-  const stepHeight = Number(clamp(bestLift * 0.65, 0.8, 1.4).toFixed(2));
-  // Keep conservative margin inside the raw IK boundary so weight shift + stride always stay feasible
-  const stepLengthX = Number(clamp(bestStrideX * 0.95, 1.4, 2.6).toFixed(2));
-  const stepLengthY = Number(clamp(stepLengthX * 0.75, 1.0, 2.0).toFixed(2));
+  const stepHeight = Number(clamp(bestLift * 0.55, 0.75, 1.1).toFixed(2));
+  // Keep comfortable margin inside the raw IK boundary across multi-step cycles
+  const stepLengthX = Number(clamp(bestStrideX * 0.85, 1.4, 2.2).toFixed(2));
+  const stepLengthY = Number(clamp(stepLengthX * 0.75, 1.0, 1.8).toFixed(2));
   const stepYawDeg = 10;
 
   return {
@@ -262,10 +258,10 @@ export function estimateStanceCenterPose(
 }
 
 /**
- * Computes a feasible body pose that shifts the robot's CoM toward the incenter
- * of the 3-foot support triangle opposite `liftLegId`, searching independently
- * along body X and Y (since hip roll provides more lateral travel than fore-aft
- * worm sliders) while verifying lift clearance of `stepHeight`.
+ * Computes a feasible body pose that places the robot's CoM just inside the
+ * 3-foot support triangle opposite `liftLegId` (`margin >= targetMarginStuds`),
+ * minimizing body displacement from `currentBodyPose` so weight shifts stay
+ * subtle and natural.
  */
 export function computeWeightShiftPose(
   config: RobotConfig,
@@ -273,11 +269,13 @@ export function computeWeightShiftPose(
   worldFeet: Record<LegId, Vec3>,
   liftLegId: LegId,
   walkHeight: number,
-  stepHeight = 1.0
+  stepHeight = 1.0,
+  targetMarginStuds = 0.5
 ): {
   bodyPose: BodyPose;
   solution: RobotPoseSolution;
   marginStuds: number;
+  alreadyStable: boolean;
 } | null {
   const stanceIds = LEG_IDS.filter((id) => id !== liftLegId);
   const pA: Vec2XY = {
@@ -294,17 +292,6 @@ export function computeWeightShiftPose(
   };
 
   const { center: incenter } = computeTriangleIncenter(pA, pB, pC);
-  const stanceCenter = estimateStanceCenterPose(worldFeet, walkHeight);
-  const yawRad = degToRad(currentBodyPose.orientation.yaw);
-  const cosY = Math.cos(yawRad);
-  const sinY = Math.sin(yawRad);
-
-  // Express the vector from stanceCenter to incenter in body-local (X, Y)
-  const worldDx = incenter.x - stanceCenter.position.x;
-  const worldDy = incenter.y - stanceCenter.position.y;
-  const localDx = worldDx * cosY + worldDy * sinY;
-  const localDy = -worldDx * sinY + worldDy * cosY;
-
   const groundedMask: Record<LegId, boolean> = {
     FL: liftLegId !== "FL",
     FR: liftLegId !== "FR",
@@ -312,77 +299,201 @@ export function computeWeightShiftPose(
     RR: liftLegId !== "RR",
   };
 
-  let best: {
+  const evaluateCandidate = (
+    pose: BodyPose
+  ): {
     bodyPose: BodyPose;
     solution: RobotPoseSolution;
     marginStuds: number;
-    score: number;
+  } | null => {
+    const solution = solveRobotBodyPose(config, pose, worldFeet);
+    if (!solution.feasible) return null;
+
+    const canLift = [stepHeight, 0.6].some(
+      (dz) =>
+        solveRobotBodyPose(config, pose, {
+          ...worldFeet,
+          [liftLegId]: {
+            ...worldFeet[liftLegId],
+            z: config.leg.tireRadius + dz,
+          },
+        }).feasible
+    );
+    if (!canLift) return null;
+
+    const stability = analyzeRobotStability(config, solution, {
+      groundedFeet: groundedMask,
+    });
+    return { bodyPose: pose, solution, marginStuds: stability.marginStuds };
+  };
+
+  // First check if the current body pose (at walkHeight) is already inside the 3-foot triangle
+  const currentAtWalkHeight: BodyPose = {
+    position: {
+      x: currentBodyPose.position.x,
+      y: currentBodyPose.position.y,
+      z: walkHeight,
+    },
+    orientation: {
+      roll: 0,
+      pitch: 0,
+      yaw: currentBodyPose.orientation.yaw,
+    },
+  };
+  const currentEval = evaluateCandidate(currentAtWalkHeight);
+  if (currentEval && currentEval.marginStuds >= targetMarginStuds) {
+    return { ...currentEval, alreadyStable: true };
+  }
+
+  const stanceCenter = estimateStanceCenterPose(worldFeet, walkHeight);
+  const stanceAtYaw: BodyPose = {
+    position: stanceCenter.position,
+    orientation: currentAtWalkHeight.orientation,
+  };
+
+  let bestMeetingTarget: {
+    bodyPose: BodyPose;
+    solution: RobotPoseSolution;
+    marginStuds: number;
+    dist: number;
+  } | null = null;
+  let bestFallback: {
+    bodyPose: BodyPose;
+    solution: RobotPoseSolution;
+    marginStuds: number;
   } | null = null;
 
-  // Search body-local X and Y independently; cap X shift lightly so the swing
-  // leg retains fore-aft stride room while Y (hip roll) delivers deep stability margin.
-  const xFracs = [0, 0.08, 0.16, 0.24, 0.35, 0.5];
-  const yFracs = [0.2, 0.35, 0.5, 0.65, 0.78, 0.88, 1.0];
+  const yawRad = degToRad(currentAtWalkHeight.orientation.yaw);
+  const cosY = Math.cos(yawRad);
+  const sinY = Math.sin(yawRad);
+  const fracs = [0, 0.05, 0.1, 0.15, 0.22, 0.3, 0.4, 0.55, 0.7, 0.85, 1.0];
 
-  for (const fx of xFracs) {
-    for (const fy of yFracs) {
-      const shiftLocalX = localDx * fx;
-      const shiftLocalY = localDy * fy;
-      const candidatePose: BodyPose = {
-        position: {
-          x: stanceCenter.position.x + shiftLocalX * cosY - shiftLocalY * sinY,
-          y: stanceCenter.position.y + shiftLocalX * sinY + shiftLocalY * cosY,
-          z: walkHeight,
-        },
-        orientation: {
-          roll: 0,
-          pitch: 0,
-          yaw: currentBodyPose.orientation.yaw,
-        },
-      };
+  // Search from both current body position (for minimal motion) and stanceCenter
+  // (as a self-centering fallback so multi-cycle walks never drift out of reach).
+  for (const anchor of [currentAtWalkHeight, stanceAtYaw]) {
+    const dxToIncenter = incenter.x - anchor.position.x;
+    const dyToIncenter = incenter.y - anchor.position.y;
+    const localDx = dxToIncenter * cosY + dyToIncenter * sinY;
+    const localDy = -dxToIncenter * sinY + dyToIncenter * cosY;
 
-      const solution = solveRobotBodyPose(config, candidatePose, worldFeet);
-      if (!solution.feasible) continue;
-
-      const liftedFeet: Record<LegId, Vec3> = {
-        ...worldFeet,
-        [liftLegId]: {
-          ...worldFeet[liftLegId],
-          z: config.leg.tireRadius + stepHeight,
-        },
-      };
-      const liftCheck = solveRobotBodyPose(config, candidatePose, liftedFeet);
-      if (!liftCheck.feasible) continue;
-
-      const stability = analyzeRobotStability(config, solution, {
-        groundedFeet: groundedMask,
-      });
-
-      // Reward reaching a generous stability margin (~2.8 studs) without needlessly
-      // pushing hip roll or sliders to their hard limits (preserving swing room).
-      const effectiveMargin = Math.min(stability.marginStuds, 2.8);
-      const score =
-        effectiveMargin -
-        Math.abs(shiftLocalX) * 0.25 -
-        Math.abs(shiftLocalY) * 0.08;
-      if (!best || score > best.score) {
-        best = {
-          bodyPose: candidatePose,
-          solution,
-          marginStuds: stability.marginStuds,
-          score,
+    for (const fx of fracs) {
+      for (const fy of fracs) {
+        const shiftLocalX = localDx * fx;
+        const shiftLocalY = localDy * fy;
+        const candidatePose: BodyPose = {
+          position: {
+            x: anchor.position.x + shiftLocalX * cosY - shiftLocalY * sinY,
+            y: anchor.position.y + shiftLocalX * sinY + shiftLocalY * cosY,
+            z: walkHeight,
+          },
+          orientation: currentAtWalkHeight.orientation,
         };
+
+        const evaluated = evaluateCandidate(candidatePose);
+        if (!evaluated) continue;
+
+        if (!bestFallback || evaluated.marginStuds > bestFallback.marginStuds) {
+          bestFallback = evaluated;
+        }
+
+        if (evaluated.marginStuds >= targetMarginStuds) {
+          const dist = Math.hypot(
+            candidatePose.position.x - currentAtWalkHeight.position.x,
+            candidatePose.position.y - currentAtWalkHeight.position.y
+          );
+          if (!bestMeetingTarget || dist < bestMeetingTarget.dist) {
+            bestMeetingTarget = { ...evaluated, dist };
+          }
+        }
       }
     }
   }
 
-  return best
-    ? {
-        bodyPose: best.bodyPose,
-        solution: best.solution,
-        marginStuds: best.marginStuds,
-      }
-    : null;
+  if (bestMeetingTarget) {
+    return {
+      bodyPose: bestMeetingTarget.bodyPose,
+      solution: bestMeetingTarget.solution,
+      marginStuds: bestMeetingTarget.marginStuds,
+      alreadyStable: false,
+    };
+  }
+
+  return bestFallback ? { ...bestFallback, alreadyStable: false } : null;
+}
+
+/**
+ * Advances the body smoothly by a fraction of the stride during a leg's swing
+ * phase while keeping the CoM strictly inside the 3-foot stance triangle and
+ * verifying both swing and landing IK feasibility.
+ */
+export function computeSwingBodyPose(
+  config: RobotConfig,
+  shiftedBodyPose: BodyPose,
+  worldFeet: Record<LegId, Vec3>,
+  legId: LegId,
+  liftedTargetFoot: Vec3,
+  landingFoot: Vec3,
+  command: GaitCommand,
+  envelope: WalkEnvelope,
+  minMarginStuds = 0.35
+): BodyPose {
+  const vx = clamp(command.vx, -1, 1);
+  const vy = clamp(command.vy, -1, 1);
+  const yawRate = clamp(command.yawRate, -1, 1);
+
+  const yawRad = degToRad(shiftedBodyPose.orientation.yaw);
+  const cosY = Math.cos(yawRad);
+  const sinY = Math.sin(yawRad);
+
+  // One quarter of a full 4-leg cycle displacement per leg swing
+  const dxLocal = (vx * envelope.stepLengthX) / 4;
+  const dyLocal = (vy * envelope.stepLengthY) / 4;
+  const dYawDeg = (yawRate * envelope.stepYawDeg) / 4;
+
+  const groundedMask: Record<LegId, boolean> = {
+    FL: legId !== "FL",
+    FR: legId !== "FR",
+    RL: legId !== "RL",
+    RR: legId !== "RR",
+  };
+
+  for (const frac of [1, 0.75, 0.5, 0.25]) {
+    const candidate: BodyPose = {
+      position: {
+        x:
+          shiftedBodyPose.position.x + (dxLocal * cosY - dyLocal * sinY) * frac,
+        y:
+          shiftedBodyPose.position.y + (dxLocal * sinY + dyLocal * cosY) * frac,
+        z: shiftedBodyPose.position.z,
+      },
+      orientation: {
+        roll: shiftedBodyPose.orientation.roll,
+        pitch: shiftedBodyPose.orientation.pitch,
+        yaw: shiftedBodyPose.orientation.yaw + dYawDeg * frac,
+      },
+    };
+
+    const swingSol = solveRobotBodyPose(config, candidate, {
+      ...worldFeet,
+      [legId]: liftedTargetFoot,
+    });
+    if (!swingSol.feasible) continue;
+
+    const placeSol = solveRobotBodyPose(config, candidate, {
+      ...worldFeet,
+      [legId]: landingFoot,
+    });
+    if (!placeSol.feasible) continue;
+
+    const stability = analyzeRobotStability(config, swingSol, {
+      groundedFeet: groundedMask,
+    });
+    if (stability.marginStuds >= minMarginStuds) {
+      return candidate;
+    }
+  }
+
+  return shiftedBodyPose;
 }
 
 /**
@@ -431,41 +542,49 @@ export function computeNextFootholdWorld(
   const fullTargetFeet = computeWorldFeetForBodyPose(config, targetBodyPose);
   const currentFoot = worldFeet[legId];
   const fullLanding = fullTargetFeet[legId];
-  const liftZ = config.leg.tireRadius + envelope.stepHeight;
+  const liftCandidates = [
+    envelope.stepHeight,
+    Number((envelope.stepHeight * 0.75).toFixed(2)),
+    0.8,
+    0.6,
+  ];
 
-  // Back off stride fraction if full displacement hits a joint limit at the shifted body pose
-  for (const frac of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
-    const landingFoot: Vec3 = {
-      x: currentFoot.x + (fullLanding.x - currentFoot.x) * frac,
-      y: currentFoot.y + (fullLanding.y - currentFoot.y) * frac,
-      z: config.leg.tireRadius,
-    };
-    const liftedStartFoot: Vec3 = {
-      x: currentFoot.x,
-      y: currentFoot.y,
-      z: liftZ,
-    };
-    const liftedTargetFoot: Vec3 = {
-      x: landingFoot.x,
-      y: landingFoot.y,
-      z: liftZ,
-    };
+  // Back off stride fraction (and lift height if needed) so lift, swing, and landing stay feasible
+  for (const liftHeight of liftCandidates) {
+    const liftZ = config.leg.tireRadius + liftHeight;
+    for (const frac of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
+      const landingFoot: Vec3 = {
+        x: currentFoot.x + (fullLanding.x - currentFoot.x) * frac,
+        y: currentFoot.y + (fullLanding.y - currentFoot.y) * frac,
+        z: config.leg.tireRadius,
+      };
+      const liftedStartFoot: Vec3 = {
+        x: currentFoot.x,
+        y: currentFoot.y,
+        z: liftZ,
+      };
+      const liftedTargetFoot: Vec3 = {
+        x: landingFoot.x,
+        y: landingFoot.y,
+        z: liftZ,
+      };
 
-    const checkLift = solveRobotBodyPose(config, shiftedBodyPose, {
-      ...worldFeet,
-      [legId]: liftedStartFoot,
-    });
-    const checkSwing = solveRobotBodyPose(config, shiftedBodyPose, {
-      ...worldFeet,
-      [legId]: liftedTargetFoot,
-    });
-    const checkPlace = solveRobotBodyPose(config, shiftedBodyPose, {
-      ...worldFeet,
-      [legId]: landingFoot,
-    });
+      const checkLift = solveRobotBodyPose(config, shiftedBodyPose, {
+        ...worldFeet,
+        [legId]: liftedStartFoot,
+      });
+      const checkSwing = solveRobotBodyPose(config, shiftedBodyPose, {
+        ...worldFeet,
+        [legId]: liftedTargetFoot,
+      });
+      const checkPlace = solveRobotBodyPose(config, shiftedBodyPose, {
+        ...worldFeet,
+        [legId]: landingFoot,
+      });
 
-    if (checkLift.feasible && checkSwing.feasible && checkPlace.feasible) {
-      return { landingFoot, liftedStartFoot, liftedTargetFoot };
+      if (checkLift.feasible && checkSwing.feasible && checkPlace.feasible) {
+        return { landingFoot, liftedStartFoot, liftedTargetFoot };
+      }
     }
   }
 
