@@ -602,14 +602,13 @@ export function computeTrotPairFootholds(
 
   const [legA, legB] = pair;
   const stancePair = LEG_IDS.filter((id) => id !== legA && id !== legB);
+  const [stanceA, stanceB] = stancePair as [LegId, LegId];
 
   // Measure the stance pair's midpoint relative to the body so the body sweeps
   // from whatever stance lead it currently has (0 on first step, +half on steady-state)
   // all the way to -half behind the body.
-  const stanceMidX =
-    (worldFeet[stancePair[0]!].x + worldFeet[stancePair[1]!].x) / 2;
-  const stanceMidY =
-    (worldFeet[stancePair[0]!].y + worldFeet[stancePair[1]!].y) / 2;
+  const stanceMidX = (worldFeet[stanceA].x + worldFeet[stanceB].x) / 2;
+  const stanceMidY = (worldFeet[stanceA].y + worldFeet[stanceB].y) / 2;
 
   const halfDxLocal = vx * envelope.stepLengthX * 0.75;
   const halfDyLocal = vy * envelope.stepLengthY * 0.75;
@@ -621,6 +620,7 @@ export function computeTrotPairFootholds(
     0.8,
     0.6,
   ];
+  const minNextLiftZ = config.leg.tireRadius + 0.6;
 
   for (const liftHeight of liftCandidates) {
     const liftZ = config.leg.tireRadius + liftHeight;
@@ -683,17 +683,25 @@ export function computeTrotPairFootholds(
 
       const landingA = targetFeet[legA];
       const landingB = targetFeet[legB];
-      if (frac === 0) {
-        const moveA = Math.hypot(
-          landingA.x - worldFeet[legA].x,
-          landingA.y - worldFeet[legA].y
-        );
-        const moveB = Math.hypot(
-          landingB.x - worldFeet[legB].x,
-          landingB.y - worldFeet[legB].y
-        );
-        if (moveA < 0.15 && moveB < 0.15) continue;
+      const bodyMove = Math.hypot(
+        swingBodyPose.position.x - currentBodyPose.position.x,
+        swingBodyPose.position.y - currentBodyPose.position.y
+      );
+      const yawMove = Math.abs(
+        swingBodyPose.orientation.yaw - currentBodyPose.orientation.yaw
+      );
+      const moveA = Math.hypot(
+        landingA.x - worldFeet[legA].x,
+        landingA.y - worldFeet[legA].y
+      );
+      const moveB = Math.hypot(
+        landingB.x - worldFeet[legB].x,
+        landingB.y - worldFeet[legB].y
+      );
+      if (bodyMove < 0.1 && yawMove < 0.5 && moveA < 0.15 && moveB < 0.15) {
+        continue;
       }
+
       const liftedTargetFeet: Record<LegId, Vec3> = {
         ...worldFeet,
         [legA]: { x: landingA.x, y: landingA.y, z: liftZ },
@@ -704,6 +712,22 @@ export function computeTrotPairFootholds(
         [legA]: landingA,
         [legB]: landingB,
       };
+      // Ensure the grounded stance pair remains liftable at the end of this
+      // half-cycle so staggered transitions (e.g. crawl -> trot) never drag a
+      // trailing leg out of its lift envelope.
+      const nextLiftFeet: Record<LegId, Vec3> = {
+        ...landingFeet,
+        [stanceA]: {
+          x: landingFeet[stanceA].x,
+          y: landingFeet[stanceA].y,
+          z: minNextLiftZ,
+        },
+        [stanceB]: {
+          x: landingFeet[stanceB].x,
+          y: landingFeet[stanceB].y,
+          z: minNextLiftZ,
+        },
+      };
 
       const checkSwing = solveRobotBodyPose(
         config,
@@ -711,8 +735,17 @@ export function computeTrotPairFootholds(
         liftedTargetFeet
       );
       const checkPlace = solveRobotBodyPose(config, swingBodyPose, landingFeet);
+      const checkNextLift = solveRobotBodyPose(
+        config,
+        swingBodyPose,
+        nextLiftFeet
+      );
 
-      if (checkSwing.feasible && checkPlace.feasible) {
+      if (
+        checkSwing.feasible &&
+        checkPlace.feasible &&
+        checkNextLift.feasible
+      ) {
         return {
           swingBodyPose,
           landingFeet,

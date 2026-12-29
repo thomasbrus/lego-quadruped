@@ -565,7 +565,7 @@ export class GaitController {
       this.envelope.walkHeight
     );
 
-    const bodyCandidates: BodyPose[] = [
+    const baseBodyCandidates: BodyPose[] = [
       this.applyImuLeveling({
         position: {
           x: rawBody.position.x,
@@ -595,6 +595,33 @@ export class GaitController {
     } | null = null;
 
     for (const candidatePair of pairCandidates) {
+      const [legA, legB] = candidatePair.pair;
+      const pairMidX =
+        (this.worldFootAnchors[legA].x + this.worldFootAnchors[legB].x) / 2;
+      const pairMidY =
+        (this.worldFootAnchors[legA].y + this.worldFootAnchors[legB].y) / 2;
+      const bodyCandidates: BodyPose[] = [
+        ...baseBodyCandidates,
+        ...[0.35, 0.7].map((t) =>
+          this.applyImuLeveling({
+            position: {
+              x:
+                stanceCenter.position.x +
+                (pairMidX - stanceCenter.position.x) * t,
+              y:
+                stanceCenter.position.y +
+                (pairMidY - stanceCenter.position.y) * t,
+              z: this.envelope.walkHeight,
+            },
+            orientation: {
+              roll: 0,
+              pitch: 0,
+              yaw: stanceCenter.orientation.yaw,
+            },
+          })
+        ),
+      ];
+
       for (const candidateBody of bodyCandidates) {
         const plan = computeTrotPairFootholds(
           this.config,

@@ -14,6 +14,8 @@ import {
   computeWeightShiftPose,
   createNeutralBodyPose,
   estimateStanceCenterPose,
+  selectCrawlLegSequence,
+  selectInitialTrotPairIndex,
   solveRobotBodyPose,
   solveRobotFromMotorAngles,
   type LegId,
@@ -158,6 +160,122 @@ describe("crawl gait math and workspace", () => {
     expect(trim.pitch).toBe(-6);
     expect(trim.roll).toBe(6);
   });
+
+  it("transitions cleanly from any staggered crawl phase into continuous trot without looping or stalling", () => {
+    const envelope = computeWalkEnvelope(config);
+    const commands = [
+      { vx: 1, vy: 0, yawRate: 0 },
+      { vx: -1, vy: 0, yawRate: 0 },
+      { vx: 0, vy: 1, yawRate: 0 },
+      { vx: 0, vy: 0, yawRate: 1 },
+      { vx: 0.7, vy: 0.7, yawRate: 0 },
+    ];
+
+    for (const crawlCmd of commands) {
+      let feet = computeNominalWorldFeet(config);
+      let body = estimateStanceCenterPose(feet, envelope.walkHeight);
+      const seq = selectCrawlLegSequence(crawlCmd);
+
+      for (let step = 1; step <= 6; step++) {
+        const leg = seq[(step - 1) % seq.length]!;
+        const shift = computeWeightShiftPose(
+          config,
+          body,
+          feet,
+          leg,
+          envelope.walkHeight,
+          envelope.stepHeight
+        );
+        expect(shift).not.toBeNull();
+        const foothold = computeNextFootholdWorld(
+          config,
+          shift!.bodyPose,
+          feet,
+          leg,
+          crawlCmd,
+          envelope
+        );
+        expect(foothold).not.toBeNull();
+        feet = { ...feet, [leg]: foothold!.landingFoot };
+        body = foothold!.swingBodyPose;
+
+        const centered = estimateStanceCenterPose(feet, envelope.walkHeight);
+        const startBody = solveRobotBodyPose(config, centered, feet).feasible
+          ? centered
+          : body;
+
+        for (const trotCmd of commands) {
+          let tFeet = { ...feet };
+          let tBody = startBody;
+          let pairIdx = selectInitialTrotPairIndex(config, tFeet, tBody);
+          const visited = new Set<string>();
+
+          for (let tStep = 0; tStep < 6; tStep++) {
+            const altIdx = (pairIdx + 1) % TROT_DIAGONAL_PAIRS.length;
+            const pairCandidates = [
+              { pair: TROT_DIAGONAL_PAIRS[pairIdx]!, idx: pairIdx },
+              { pair: TROT_DIAGONAL_PAIRS[altIdx]!, idx: altIdx },
+            ];
+            const sc = estimateStanceCenterPose(tFeet, envelope.walkHeight);
+            const bodyCandidates = [
+              {
+                position: {
+                  x: tBody.position.x,
+                  y: tBody.position.y,
+                  z: envelope.walkHeight,
+                },
+                orientation: { roll: 0, pitch: 0, yaw: tBody.orientation.yaw },
+              },
+              {
+                position: sc.position,
+                orientation: { roll: 0, pitch: 0, yaw: sc.orientation.yaw },
+              },
+            ];
+
+            let chosen: {
+              idx: number;
+              plan: NonNullable<ReturnType<typeof computeTrotPairFootholds>>;
+            } | null = null;
+            for (const cp of pairCandidates) {
+              for (const cb of bodyCandidates) {
+                const plan = computeTrotPairFootholds(
+                  config,
+                  cb,
+                  tFeet,
+                  cp.pair,
+                  trotCmd,
+                  envelope
+                );
+                if (!plan) continue;
+                if (
+                  !solveRobotBodyPose(config, cb, plan.liftedStartFeet).feasible
+                ) {
+                  continue;
+                }
+                chosen = { idx: cp.idx, plan };
+                break;
+              }
+              if (chosen) break;
+            }
+
+            expect(chosen).not.toBeNull();
+            const stateKey =
+              chosen!.idx +
+              ":" +
+              LEG_IDS.map(
+                (id) => `${tFeet[id].x.toFixed(2)},${tFeet[id].y.toFixed(2)}`
+              ).join("|");
+            expect(visited.has(stateKey)).toBe(false);
+            visited.add(stateKey);
+
+            tFeet = chosen!.plan.landingFeet;
+            tBody = chosen!.plan.swingBodyPose;
+            pairIdx = (chosen!.idx + 1) % TROT_DIAGONAL_PAIRS.length;
+          }
+        }
+      }
+    }
+  });
 });
 
 describe("GaitController with simulated hubs", () => {
@@ -263,4 +381,55 @@ describe("GaitController with simulated hubs", () => {
       await hubController.disconnectAll();
     }
   }, 15000);
+
+  it("switches from crawl mid-cycle to trot and advances forward without getting stuck", async () => {
+    const hubController = new DualHubController(createNeutralMotors());
+    const gaitController = new GaitController(hubController);
+
+    try {
+      await hubController.connectSimulated(createNeutralMotors());
+      gaitController.setSpeedScale(1);
+
+      // Crawl forward 4 steps to leave feet in a staggered non-trot phase
+      gaitController.start({ vx: 1, vy: 0, yawRate: 0 });
+      await waitFor(
+        () =>
+          gaitController.getSnapshot().stepCount >= 4 ||
+          !gaitController.getSnapshot().active,
+        10000
+      );
+      gaitController.requestStop();
+      await waitFor(() => !gaitController.getSnapshot().active);
+
+      const postCrawlSnap = gaitController.getSnapshot();
+      expect(postCrawlSnap.fault).toBeNull();
+      const postCrawlFlX = postCrawlSnap.worldFootAnchors.FL.x;
+      const postCrawlStepCount = postCrawlSnap.stepCount;
+
+      // Immediately switch to trot and continue forward
+      gaitController.setGaitType("trot");
+      gaitController.start({ vx: 1, vy: 0, yawRate: 0 });
+      await waitFor(
+        () =>
+          gaitController.getSnapshot().stepCount >= postCrawlStepCount + 6 ||
+          !gaitController.getSnapshot().active,
+        10000
+      );
+
+      const postTrotSnap = gaitController.getSnapshot();
+      expect(postTrotSnap.fault).toBeNull();
+      expect(postTrotSnap.stepCount).toBeGreaterThanOrEqual(
+        postCrawlStepCount + 6
+      );
+      expect(postTrotSnap.worldFootAnchors.FL.x).toBeGreaterThan(
+        postCrawlFlX + 2.0
+      );
+
+      gaitController.requestStop();
+      await waitFor(() => !gaitController.getSnapshot().active);
+    } finally {
+      gaitController.dispose();
+      await hubController.disconnectAll();
+    }
+  }, 20000);
 });
