@@ -6,6 +6,7 @@ import {
   CompassIcon,
   RotateCcwIcon,
   RotateCwIcon,
+  SparklesIcon,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -91,6 +92,7 @@ interface GaitPanelProps {
   onSetGaitType: (gaitType: GaitType) => void;
   onSelectDirection: (command: GaitCommand) => void;
   onSetImuLeveling: (enabled: boolean) => void;
+  onSetEffectsEnabled: (enabled: boolean) => void;
   onSetSpeedScale: (speedScale: number) => void;
 }
 
@@ -103,6 +105,7 @@ export function GaitPanel({
   onSetGaitType,
   onSelectDirection,
   onSetImuLeveling,
+  onSetEffectsEnabled,
   onSetSpeedScale,
 }: GaitPanelProps) {
   const controlsDisabled = disabled || lockedBySequence;
@@ -201,6 +204,24 @@ export function GaitPanel({
             {snapshot.imuLeveling
               ? m.gait_imu_leveling_on()
               : m.gait_imu_leveling_off()}
+          </Badge>
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full justify-between"
+          aria-pressed={snapshot.effectsEnabled}
+          disabled={controlsDisabled}
+          onClick={() => onSetEffectsEnabled(!snapshot.effectsEnabled)}
+        >
+          <span className="inline-flex items-center gap-2">
+            <SparklesIcon className="size-3.5" aria-hidden="true" />
+            {m.gait_effects_label()}
+          </span>
+          <Badge variant={snapshot.effectsEnabled ? "success" : "secondary"}>
+            {snapshot.effectsEnabled
+              ? m.gait_effects_on()
+              : m.gait_effects_off()}
           </Badge>
         </Button>
       </section>

@@ -197,17 +197,32 @@ describe("RobotPage", () => {
     // Switching to Gamepad in Gait mode shows gait status/settings, gait bindings, and Take Control footer
     await user.click(gamepadInputBtn);
     expect(within(drawer).getByText("Walk")).toBeInTheDocument();
-    expect(within(drawer).getByText("Crawl / Trot")).toBeInTheDocument();
+    expect(within(drawer).getByText("Cycle gait")).toBeInTheDocument();
     expect(within(drawer).getByText("Speed (Increase)")).toBeInTheDocument();
-    expect(within(drawer).getByText("IMU Leveling")).toBeInTheDocument();
+    expect(within(drawer).getByText("Switch mode")).toBeInTheDocument();
     expect(within(drawer).getByText("Crawl")).toBeInTheDocument();
-    expect(within(drawer).getByText("Speed 100%")).toBeInTheDocument();
+    expect(within(drawer).getByText("Speed:")).toBeInTheDocument();
+    expect(within(drawer).getByText("100%")).toBeInTheDocument();
     expect(
       within(drawer).getByRole("button", { name: "Take Control" })
     ).toBeDisabled();
     expect(
       within(drawer).queryByRole("button", { name: "Start" })
     ).not.toBeInTheDocument();
+
+    // Switching to Sequence mode keeps Gamepad active and shows sequence status & LT/RT bindings
+    const sequenceModeTab = within(controlModeTabs).getByRole("tab", {
+      name: "Sequence",
+    });
+    await user.click(sequenceModeTab);
+    expect(within(drawer).getByText("Wave")).toBeInTheDocument();
+    expect(within(drawer).getByText("100%")).toBeInTheDocument();
+    expect(within(drawer).getByText("Play")).toBeInTheDocument();
+    expect(within(drawer).getByText("Stop")).toBeInTheDocument();
+    expect(within(drawer).getByText("Select sequence")).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole("button", { name: "Take Control" })
+    ).toBeDisabled();
 
     await user.click(onScreenInputBtn);
     await user.click(poseModeTab);

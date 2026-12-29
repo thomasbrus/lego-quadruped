@@ -114,7 +114,13 @@ function ControlsStatusBadge({
     return <Badge variant="secondary">{m.calibration_status_unhomed()}</Badge>;
   }
   if (gaitSnapshot.active) {
-    return <Badge variant="secondary">{m.gait_status_walking()}</Badge>;
+    return (
+      <Badge variant="secondary">
+        {gaitSnapshot.recovering
+          ? m.gait_status_squaring()
+          : m.gait_status_walking()}
+      </Badge>
+    );
   }
   if (sequenceSnapshot.active) {
     return <Badge variant="secondary">{m.sequence_status_running()}</Badge>;
@@ -167,6 +173,42 @@ function ControlsFooterAction({
   onStopGait,
   onStopSequence,
 }: ControlsFooterActionProps) {
+  if (inputSource === "gamepad") {
+    const blocked =
+      (controlMode === "pose" &&
+        (gaitSnapshot.active || sequenceSnapshot.active)) ||
+      (controlMode === "gait" && sequenceSnapshot.active) ||
+      (controlMode === "sequence" && gaitSnapshot.active);
+    if (gamepadState.inControl) {
+      return (
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          disabled={blocked}
+          onClick={() => gamepadState.releaseControl()}
+        >
+          <SquareIcon className="size-4" aria-hidden="true" />
+          {m.gamepad_release_control_button()}
+        </Button>
+      );
+    }
+    return (
+      <Button
+        type="button"
+        variant="default"
+        size="lg"
+        className="w-full"
+        disabled={blocked || gamepadState.activeGamepad === null}
+        onClick={() => gamepadState.takeControl()}
+      >
+        <PlayIcon className="size-4 fill-current" aria-hidden="true" />
+        {m.gamepad_take_control_button()}
+      </Button>
+    );
+  }
+
   if (controlMode === "sequence") {
     if (sequenceSnapshot.active) {
       return (
@@ -194,40 +236,6 @@ function ControlsFooterAction({
       >
         <RotateCcwIcon className="size-4" />
         {m.pose_reset_button()}
-      </Button>
-    );
-  }
-
-  if (inputSource === "gamepad") {
-    const blocked =
-      (controlMode === "pose" && gaitSnapshot.active) ||
-      sequenceSnapshot.active;
-    if (gamepadState.inControl) {
-      return (
-        <Button
-          type="button"
-          variant="secondary"
-          size="lg"
-          className="w-full"
-          disabled={blocked}
-          onClick={() => gamepadState.releaseControl()}
-        >
-          <SquareIcon className="size-4" aria-hidden="true" />
-          {m.gamepad_release_control_button()}
-        </Button>
-      );
-    }
-    return (
-      <Button
-        type="button"
-        variant="default"
-        size="lg"
-        className="w-full"
-        disabled={blocked || gamepadState.activeGamepad === null}
-        onClick={() => gamepadState.takeControl()}
-      >
-        <PlayIcon className="size-4 fill-current" aria-hidden="true" />
-        {m.gamepad_take_control_button()}
       </Button>
     );
   }
@@ -276,8 +284,39 @@ function ControlsFooterAction({
         onClick={onStopGait}
       >
         <SquareIcon className="size-4" aria-hidden="true" />
-        {gaitSnapshot.stopping ? m.gait_stopping_button() : m.common_stop()}
+        {gaitSnapshot.recovering
+          ? m.gait_status_squaring()
+          : gaitSnapshot.stopping
+            ? m.gait_stopping_button()
+            : m.common_stop()}
       </Button>
+    );
+  }
+
+  if (!gaitSnapshot.stanceSquare) {
+    return (
+      <div className="flex items-center gap-2">
+        <Button
+          variant="default"
+          size="lg"
+          className="flex-1"
+          disabled={sequenceSnapshot.active}
+          onClick={onStartGait}
+        >
+          <PlayIcon className="size-4 fill-current" aria-hidden="true" />
+          {m.gait_start_button()}
+        </Button>
+        <Button
+          variant="secondary"
+          size="lg"
+          className="flex-1"
+          disabled={sequenceSnapshot.active}
+          onClick={onResetPose}
+        >
+          <RotateCcwIcon className="size-4" aria-hidden="true" />
+          {m.pose_reset_button()}
+        </Button>
+      </div>
     );
   }
 
@@ -313,6 +352,7 @@ export interface RobotControlsDrawerProps {
   activePoseSolution: RobotPoseSolution;
   hasStagedChanges: boolean;
   selectedGaitCommand: GaitCommand;
+  selectedSequenceId: SequenceId;
   onStagePose: (pose: BodyPose) => void;
   onSelectPreset: (preset: BodyPosePreset) => void;
   onApplyPose: () => void;
@@ -322,6 +362,7 @@ export interface RobotControlsDrawerProps {
   onSetGaitType: (type: GaitType) => void;
   onSelectDirection: (command: GaitCommand) => void;
   onSetImuLeveling: (enabled: boolean) => void;
+  onSetGaitEffectsEnabled: (enabled: boolean) => void;
   onSetGaitSpeedScale: (scale: number) => void;
   onStartGait: () => void;
   onStopGait: () => void;
@@ -349,6 +390,7 @@ export function RobotControlsDrawer({
   activePoseSolution,
   hasStagedChanges,
   selectedGaitCommand,
+  selectedSequenceId,
   onStagePose,
   onSelectPreset,
   onApplyPose,
@@ -358,6 +400,7 @@ export function RobotControlsDrawer({
   onSetGaitType,
   onSelectDirection,
   onSetImuLeveling,
+  onSetGaitEffectsEnabled,
   onSetGaitSpeedScale,
   onStartGait,
   onStopGait,
@@ -435,53 +478,60 @@ export function RobotControlsDrawer({
             </TabsList>
           </Tabs>
 
-          {controlMode !== "sequence" && (
-            <div className="shrink-0 border-b border-border px-4 py-2">
-              <SegmentedControl
-                aria-label={m.controls_input_label()}
-                fullWidth
-                value={inputSource}
-                options={[
-                  {
-                    value: "on-screen",
-                    label: (
-                      <>
-                        <SlidersHorizontalIcon
-                          className="size-3.5"
+          <div className="shrink-0 border-b border-border px-4 py-2">
+            <SegmentedControl
+              aria-label={m.controls_input_label()}
+              fullWidth
+              value={inputSource}
+              options={[
+                {
+                  value: "on-screen",
+                  label: (
+                    <>
+                      <SlidersHorizontalIcon
+                        className="size-3.5"
+                        aria-hidden="true"
+                      />
+                      {m.controls_input_on_screen()}
+                    </>
+                  ),
+                },
+                {
+                  value: "gamepad",
+                  label: (
+                    <>
+                      <Gamepad2Icon className="size-3.5" aria-hidden="true" />
+                      {m.controls_input_gamepad()}
+                      {gamepadState.activeGamepad && (
+                        <span
                           aria-hidden="true"
+                          className={cn(
+                            "size-1.5 rounded-full",
+                            gamepadState.inControl
+                              ? "animate-pulse bg-primary"
+                              : "bg-emerald-500"
+                          )}
                         />
-                        {m.controls_input_on_screen()}
-                      </>
-                    ),
-                  },
-                  {
-                    value: "gamepad",
-                    label: (
-                      <>
-                        <Gamepad2Icon className="size-3.5" aria-hidden="true" />
-                        {m.controls_input_gamepad()}
-                        {gamepadState.activeGamepad && (
-                          <span
-                            aria-hidden="true"
-                            className={cn(
-                              "size-1.5 rounded-full",
-                              gamepadState.inControl
-                                ? "animate-pulse bg-primary"
-                                : "bg-emerald-500"
-                            )}
-                          />
-                        )}
-                      </>
-                    ),
-                  },
-                ]}
-                onValueChange={onInputSourceChange}
-              />
-            </div>
-          )}
+                      )}
+                    </>
+                  ),
+                },
+              ]}
+              onValueChange={onInputSourceChange}
+            />
+          </div>
 
           {!hubSnapshot.allSlidersHomed ? (
             <HomingRequiredState />
+          ) : inputSource === "gamepad" ? (
+            <GamepadPanel
+              mode={controlMode}
+              gamepadState={gamepadState}
+              gaitSnapshot={gaitSnapshot}
+              sequenceSnapshot={sequenceSnapshot}
+              selectedSequenceId={selectedSequenceId}
+              stability={stabilityAnalysis}
+            />
           ) : controlMode === "sequence" ? (
             <SequencePanel
               snapshot={sequenceSnapshot}
@@ -492,13 +542,6 @@ export function RobotControlsDrawer({
               onStopSequence={onStopSequence}
               onSetSpeedScale={onSetSequenceSpeedScale}
               onSetEffectsEnabled={onSetSequenceEffectsEnabled}
-            />
-          ) : inputSource === "gamepad" ? (
-            <GamepadPanel
-              mode={controlMode}
-              gamepadState={gamepadState}
-              gaitSnapshot={gaitSnapshot}
-              stability={stabilityAnalysis}
             />
           ) : controlMode === "pose" ? (
             <BodyPosePanel
@@ -520,6 +563,7 @@ export function RobotControlsDrawer({
               onSetGaitType={onSetGaitType}
               onSelectDirection={onSelectDirection}
               onSetImuLeveling={onSetImuLeveling}
+              onSetEffectsEnabled={onSetGaitEffectsEnabled}
               onSetSpeedScale={onSetGaitSpeedScale}
             />
           )}

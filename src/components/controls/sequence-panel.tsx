@@ -11,10 +11,10 @@ import {
   type SequenceGroupId,
   type SequenceId,
   type StabilityAnalysis,
-  type StabilityStatus,
 } from "@/robot";
 
 import { AxisSlider } from "./axis-slider";
+import { StatusCard, type StatusSetting } from "./status-card";
 
 function getSequenceGroupLabel(groupId: SequenceGroupId): string {
   switch (groupId) {
@@ -61,18 +61,19 @@ function getFaultMessage(fault: SequenceFaultReason): string {
   }
 }
 
-function getStabilityLabel(status: StabilityStatus): string {
-  return status === "stable"
-    ? m.viewport_stability_stable()
-    : m.viewport_stability_unstable();
-}
-
-interface SequenceStatusCardProps {
+export interface SequenceStatusCardProps {
   snapshot: SequenceSnapshot;
   stability: StabilityAnalysis;
+  selectedSequenceId?: SequenceId;
+  showSettings?: boolean;
 }
 
-function SequenceStatusCard({ snapshot, stability }: SequenceStatusCardProps) {
+export function SequenceStatusCard({
+  snapshot,
+  stability,
+  selectedSequenceId,
+  showSettings = false,
+}: SequenceStatusCardProps) {
   const statusText = snapshot.stopping
     ? m.sequence_status_stopping()
     : snapshot.active && snapshot.sequenceId
@@ -83,23 +84,29 @@ function SequenceStatusCard({ snapshot, stability }: SequenceStatusCardProps) {
         })
       : m.sequence_status_idle();
 
-  return (
-    <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">
-      <div className="flex items-center justify-between gap-2">
-        <Text variant="label">{statusText}</Text>
-        <Badge
-          variant={stability.status === "stable" ? "success" : "destructive"}
-        >
-          {getStabilityLabel(stability.status)}
-        </Badge>
-      </div>
+  const speedPercent = Math.round(snapshot.speedScale * 100);
+  const settings: StatusSetting[] = [];
+  if (showSettings) {
+    if (selectedSequenceId) {
+      settings.push({
+        label: m.controls_status_sequence(),
+        value: getSequenceLabel(selectedSequenceId),
+      });
+    }
+    settings.push({
+      label: m.sequence_speed_label(),
+      value: m.controls_status_speed_value({ percent: speedPercent }),
+      numeric: true,
+    });
+  }
 
-      {snapshot.fault && (
-        <Text variant="body" tone="destructive">
-          {getFaultMessage(snapshot.fault)}
-        </Text>
-      )}
-    </div>
+  return (
+    <StatusCard
+      statusText={statusText}
+      stability={stability.status}
+      settings={settings}
+      fault={snapshot.fault ? getFaultMessage(snapshot.fault) : null}
+    />
   );
 }
 

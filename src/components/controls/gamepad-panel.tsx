@@ -6,7 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Text } from "@/components/ui/text";
 import type { RobotGamepadState } from "@/hooks/use-robot-gamepad";
-import type { GaitSnapshot } from "@/hubs";
+import type { GaitSnapshot, SequenceSnapshot } from "@/hubs";
 import {
   GAMEPAD_BUTTON,
   GAMEPAD_MAPPED_INPUTS,
@@ -17,10 +17,11 @@ import {
   type GamepadLayout,
 } from "@/lib/gamepad";
 import { m } from "@/paraglide/messages";
-import type { StabilityAnalysis } from "@/robot";
+import type { SequenceId, StabilityAnalysis } from "@/robot";
 
 import { GaitStatusCard } from "./gait-status-card";
 import { GamepadVisualizer } from "./gamepad-visualizer";
+import { SequenceStatusCard } from "./sequence-panel";
 
 interface BindingLegendItem {
   readonly inputs: readonly string[];
@@ -34,16 +35,16 @@ function getBindingLegend(
   const btn = (index: number) => getGamepadButtonShortLabel(index, layout);
   const shared: readonly BindingLegendItem[] = [
     {
+      inputs: [btn(GAMEPAD_BUTTON.MODE_PREV), btn(GAMEPAD_BUTTON.MODE_NEXT)],
+      action: m.gamepad_legend_mode(),
+    },
+    {
       inputs: [btn(GAMEPAD_BUTTON.TAKE_CONTROL)],
       action: m.gamepad_legend_take_control(),
     },
     {
       inputs: [btn(GAMEPAD_BUTTON.RELEASE_CONTROL)],
       action: m.gamepad_legend_release_control(),
-    },
-    {
-      inputs: [btn(GAMEPAD_BUTTON.SWITCH_MODE)],
-      action: m.gamepad_legend_mode(),
     },
     {
       inputs: [btn(GAMEPAD_BUTTON.EMERGENCY_STOP)],
@@ -62,7 +63,7 @@ function getBindingLegend(
         action: m.gamepad_legend_turn(),
       },
       {
-        inputs: [btn(GAMEPAD_BUTTON.GAIT_PREV), btn(GAMEPAD_BUTTON.GAIT_NEXT)],
+        inputs: [m.gamepad_input_dpad_left(), m.gamepad_input_dpad_right()],
         action: m.gamepad_legend_gait_type(),
       },
       {
@@ -74,8 +75,38 @@ function getBindingLegend(
         action: m.gamepad_legend_speed_decrease(),
       },
       {
-        inputs: [btn(GAMEPAD_BUTTON.IMU_TOGGLE)],
-        action: m.gamepad_legend_imu(),
+        inputs: [btn(GAMEPAD_BUTTON.RESET_POSE)],
+        action: m.gamepad_legend_reset(),
+      },
+      ...shared,
+    ];
+  }
+
+  if (mode === "sequence") {
+    return [
+      {
+        inputs: [btn(GAMEPAD_BUTTON.SEQUENCE_PLAY)],
+        action: m.gamepad_legend_sequence_play(),
+      },
+      {
+        inputs: [btn(GAMEPAD_BUTTON.SEQUENCE_STOP)],
+        action: m.gamepad_legend_sequence_stop(),
+      },
+      {
+        inputs: [m.gamepad_input_dpad_left(), m.gamepad_input_dpad_right()],
+        action: m.gamepad_legend_sequence_select(),
+      },
+      {
+        inputs: [m.gamepad_input_dpad_up()],
+        action: m.gamepad_legend_speed_increase(),
+      },
+      {
+        inputs: [m.gamepad_input_dpad_down()],
+        action: m.gamepad_legend_speed_decrease(),
+      },
+      {
+        inputs: [btn(GAMEPAD_BUTTON.RESET_POSE)],
+        action: m.gamepad_legend_reset(),
       },
       ...shared,
     ];
@@ -97,14 +128,6 @@ function getBindingLegend(
     {
       inputs: [btn(GAMEPAD_BUTTON.ROLL_RIGHT)],
       action: m.gamepad_legend_roll_right(),
-    },
-    {
-      inputs: [btn(GAMEPAD_BUTTON.POSE_DOWN)],
-      action: m.gamepad_legend_height_min(),
-    },
-    {
-      inputs: [btn(GAMEPAD_BUTTON.POSE_UP)],
-      action: m.gamepad_legend_height_max(),
     },
     {
       inputs: [m.gamepad_input_dpad_up()],
@@ -134,6 +157,8 @@ export interface GamepadPanelProps {
   mode: ControlMode;
   gamepadState: RobotGamepadState;
   gaitSnapshot: GaitSnapshot;
+  sequenceSnapshot: SequenceSnapshot;
+  selectedSequenceId: SequenceId;
   stability: StabilityAnalysis;
 }
 
@@ -141,6 +166,8 @@ export function GamepadPanel({
   mode,
   gamepadState,
   gaitSnapshot,
+  sequenceSnapshot,
+  selectedSequenceId,
   stability,
 }: GamepadPanelProps) {
   const { gamepads, activeGamepad, inControl, failsafeReason, selectGamepad } =
@@ -243,6 +270,23 @@ export function GamepadPanel({
             <GaitStatusCard
               snapshot={gaitSnapshot}
               stability={stability}
+              showSettings
+            />
+          </section>
+        </>
+      )}
+
+      {mode === "sequence" && (
+        <>
+          <Separator />
+          <section className="flex flex-col gap-2">
+            <Text variant="eyebrow" tone="default">
+              {m.sequence_status_heading()}
+            </Text>
+            <SequenceStatusCard
+              snapshot={sequenceSnapshot}
+              stability={stability}
+              selectedSequenceId={selectedSequenceId}
               showSettings
             />
           </section>

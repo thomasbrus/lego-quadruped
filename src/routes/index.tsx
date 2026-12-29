@@ -21,6 +21,7 @@ import {
 import type { ControlMode, InputSource } from "@/lib/gamepad";
 import { m } from "@/paraglide/messages";
 import {
+  SEQUENCES,
   analyzeRobotStability,
   computeNominalWorldFeet,
   createNeutralBodyPose,
@@ -31,6 +32,7 @@ import {
   type BodyPose,
   type BodyPosePreset,
   type GaitCommand,
+  type GaitType,
   type SequenceId,
 } from "@/robot";
 
@@ -94,6 +96,9 @@ function RobotPage() {
   const [stagedPose, setStagedPose] = useState<BodyPose>(getInitialPose);
   const [selectedGaitCommand, setSelectedGaitCommand] =
     useState<GaitCommand>(DEFAULT_GAIT_COMMAND);
+  const [selectedSequenceId, setSelectedSequenceId] = useState<SequenceId>(
+    SEQUENCES[0]!.id
+  );
   const [controlMode, setControlMode] = useState<ControlMode>("pose");
   const [inputSource, setInputSource] = useState<InputSource>("on-screen");
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -104,16 +109,35 @@ function RobotPage() {
 
   useEffect(() => {
     if (wasAutomatedMotionActiveRef.current && !isAutomatedMotionActive) {
-      const settled = solveRobotFromMotorAngles(
-        config,
-        controller.getSnapshot().motorsByLeg,
-        gaitController.getSnapshot().worldFootAnchors
-      );
-      setCommandedPose(settled.bodyPose);
-      setStagedPose(settled.bodyPose);
+      const liveGait = gaitController.getSnapshot();
+      if (controlMode !== "gait" && liveGait.stanceSquare) {
+        gaitController.resetWorldOrigin();
+        const settled = solveRobotFromMotorAngles(
+          config,
+          controller.getSnapshot().motorsByLeg,
+          nominalFeet
+        );
+        setCommandedPose(settled.bodyPose);
+        setStagedPose(settled.bodyPose);
+      } else {
+        const settled = solveRobotFromMotorAngles(
+          config,
+          controller.getSnapshot().motorsByLeg,
+          liveGait.worldFootAnchors
+        );
+        setCommandedPose(settled.bodyPose);
+        setStagedPose(settled.bodyPose);
+      }
     }
     wasAutomatedMotionActiveRef.current = isAutomatedMotionActive;
-  }, [config, controller, gaitController, isAutomatedMotionActive]);
+  }, [
+    config,
+    controlMode,
+    controller,
+    gaitController,
+    isAutomatedMotionActive,
+    nominalFeet,
+  ]);
 
   const updateSearch = (patch: Partial<ViewportDisplaySearch>) => {
     void navigate({
@@ -183,21 +207,42 @@ function RobotPage() {
     : undefined;
 
   const executePose = (nextPose: BodyPose, resetOrigin = false) => {
+    const liveHub = controller.getSnapshot();
+    const liveGait = gaitController.getSnapshot();
+    const liveSequence = sequenceController.getSnapshot();
     if (
-      !hubSnapshot.connected ||
-      !hubSnapshot.allSlidersHomed ||
-      isAutomatedMotionActive
+      !liveHub.connected ||
+      !liveHub.allSlidersHomed ||
+      liveGait.active ||
+      liveSequence.active
     ) {
       return;
     }
     if (resetOrigin) {
       gaitController.resetWorldOrigin();
     }
-    const targetFeet = resetOrigin ? nominalFeet : activeWorldFeet;
+    const targetFeet = resetOrigin ? nominalFeet : liveGait.worldFootAnchors;
     setStagedPose(nextPose);
     setCommandedPose(nextPose);
     const nextSolution = solveRobotBodyPose(config, nextPose, targetFeet);
     controller.moveToTargets(extractMotorsByLeg(nextSolution));
+  };
+
+  const rezeroOriginIfSquare = () => {
+    const liveGait = gaitController.getSnapshot();
+    if (liveGait.active || !liveGait.stanceSquare) return;
+    gaitController.resetWorldOrigin();
+    const settled = solveRobotFromMotorAngles(
+      config,
+      controller.getSnapshot().motorsByLeg,
+      nominalFeet
+    );
+    setCommandedPose(settled.bodyPose);
+    setStagedPose(settled.bodyPose);
+  };
+
+  const handleSetGaitType = (type: GaitType) => {
+    gaitController.setGaitType(type);
   };
 
   const handleSelectDirection = (command: GaitCommand) => {
@@ -221,7 +266,7 @@ function RobotPage() {
       return;
     }
     setStagedPose(commandedPose);
-    gaitController.start(selectedGaitCommand);
+    gaitController.start(selectedGaitCommand, { playStartSound: true });
   };
 
   const handleStartSequence = (id: SequenceId) => {
@@ -232,13 +277,40 @@ function RobotPage() {
     ) {
       return;
     }
-    gaitController.resetWorldOrigin();
+    setSelectedSequenceId(id);
     setStagedPose(commandedPose);
+    if (!gaitController.getSnapshot().stanceSquare) {
+      gaitController.recoverStance({
+        resetOriginOnComplete: true,
+        onComplete: () => {
+          sequenceController.start(id);
+        },
+      });
+      return;
+    }
+    gaitController.resetWorldOrigin();
     sequenceController.start(id);
   };
 
   const handleSelectPreset = (preset: BodyPosePreset) => {
-    executePose(resolveBodyPosePreset(config, preset), true);
+    if (
+      !hubSnapshot.connected ||
+      !hubSnapshot.allSlidersHomed ||
+      isAutomatedMotionActive
+    ) {
+      return;
+    }
+    const targetPose = resolveBodyPosePreset(config, preset);
+    if (!gaitController.getSnapshot().stanceSquare) {
+      gaitController.recoverStance({
+        resetOriginOnComplete: true,
+        onComplete: () => {
+          executePose(targetPose, true);
+        },
+      });
+      return;
+    }
+    executePose(targetPose, true);
   };
 
   const handleApplyPose = () => {
@@ -251,7 +323,23 @@ function RobotPage() {
   };
 
   const handleResetPose = () => {
+    if (
+      !hubSnapshot.connected ||
+      !hubSnapshot.allSlidersHomed ||
+      isAutomatedMotionActive
+    ) {
+      return;
+    }
+    if (!gaitController.getSnapshot().stanceSquare) {
+      gaitController.recoverStance({ resetOriginOnComplete: true });
+      return;
+    }
     executePose(createNeutralBodyPose(config), true);
+  };
+
+  const handleGamepadLivePose = (pose: BodyPose) => {
+    if (!gaitController.getSnapshot().stanceSquare) return;
+    executePose(pose, true);
   };
 
   const handleEmergencyStop = () => {
@@ -269,12 +357,6 @@ function RobotPage() {
 
   const handleGamepadTakeControl = () => {
     setStagedPose(commandedPose);
-    if (sequenceController.getSnapshot().active) {
-      sequenceController.requestStop();
-    }
-    if (controlMode === "sequence") {
-      setControlMode("pose");
-    }
     if (inputSource !== "gamepad") {
       if (gaitController.getSnapshot().active) {
         gaitController.requestStop();
@@ -291,16 +373,36 @@ function RobotPage() {
     currentHeightZ: commandedPose.position.z,
     currentLateralY: commandedPose.position.y,
     gaitController,
-    onModeChange: setControlMode,
+    sequenceController,
+    selectedSequenceId,
+    onSelectSequence: setSelectedSequenceId,
+    onStartSequence: handleStartSequence,
+    onStopSequence: () => sequenceController.requestStop(),
+    onModeChange: (nextMode) => handleControlModeChange(nextMode),
     onTakeControl: handleGamepadTakeControl,
-    onLivePose: executePose,
+    onLivePose: handleGamepadLivePose,
     onResetPose: handleResetPose,
     onEmergencyStop: handleEmergencyStop,
   });
 
+  const gaitFeedbackActive =
+    controlMode === "gait" &&
+    !sequenceSnapshot.active &&
+    (inputSource === "on-screen" || gamepadState.inControl);
+
+  useEffect(() => {
+    gaitController.setFeedbackActive(gaitFeedbackActive);
+    return () => {
+      gaitController.setFeedbackActive(false);
+    };
+  }, [gaitController, gaitFeedbackActive]);
+
   const handleControlModeChange = (nextMode: ControlMode) => {
-    if (nextMode === "sequence" && gamepadState.inControl) {
-      gamepadState.releaseControl();
+    if (
+      (nextMode === "pose" || nextMode === "sequence") &&
+      !isAutomatedMotionActive
+    ) {
+      rezeroOriginIfSquare();
     }
     setControlMode(nextMode);
   };
@@ -399,15 +501,19 @@ function RobotPage() {
           activePoseSolution={activePoseSolution}
           hasStagedChanges={hasStagedChanges}
           selectedGaitCommand={selectedGaitCommand}
+          selectedSequenceId={selectedSequenceId}
           onStagePose={setStagedPose}
           onSelectPreset={handleSelectPreset}
           onApplyPose={handleApplyPose}
           onCancelStagedPose={handleCancelStagedPose}
           onResetPose={handleResetPose}
           onEmergencyStop={handleEmergencyStop}
-          onSetGaitType={(type) => gaitController.setGaitType(type)}
+          onSetGaitType={handleSetGaitType}
           onSelectDirection={handleSelectDirection}
           onSetImuLeveling={(enabled) => gaitController.setImuLeveling(enabled)}
+          onSetGaitEffectsEnabled={(enabled) =>
+            gaitController.setEffectsEnabled(enabled)
+          }
           onSetGaitSpeedScale={(scale) => gaitController.setSpeedScale(scale)}
           onStartGait={handleStartGait}
           onStopGait={() => gaitController.requestStop()}

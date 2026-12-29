@@ -148,10 +148,10 @@ describe("Sequence tab UI", () => {
     await user.click(tabs[1]!);
     expect(tabs[1]).toHaveAttribute("aria-selected", "true");
 
-    // Input source switcher is hidden on Sequence mode
+    // Input source switcher remains available on Sequence mode
     expect(
-      within(drawer).queryByRole("group", { name: "Input source" })
-    ).not.toBeInTheDocument();
+      within(drawer).getByRole("group", { name: "Input source" })
+    ).toBeInTheDocument();
 
     // Sequence groups and actions are shown
     expect(within(drawer).getByText("Greetings")).toBeInTheDocument();
