@@ -16,6 +16,19 @@ import { m } from "@/paraglide/messages";
 import { getPartById } from "@/parts";
 
 export const Route = createFileRoute("/parts/$partId")({
+  head: ({ params }) => {
+    const part = getPartById(params.partId);
+    return {
+      meta: [
+        {
+          title: m.app_page_title({
+            page: part ? part.getName() : m.parts_not_found_title(),
+            app: m.app_name(),
+          }),
+        },
+      ],
+    };
+  },
   validateSearch: validateViewportDisplaySearch,
   component: PartDetailPage,
 });

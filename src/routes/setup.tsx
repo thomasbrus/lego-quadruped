@@ -48,6 +48,16 @@ const SLIDER_JOG_STEP_DEG = 25;
 const HIP_JOG_STEP_DEG = 50;
 
 export const Route = createFileRoute("/setup")({
+  head: () => ({
+    meta: [
+      {
+        title: m.app_page_title({
+          page: m.setup_page_title(),
+          app: m.app_name(),
+        }),
+      },
+    ],
+  }),
   component: SetupPage,
 });
 

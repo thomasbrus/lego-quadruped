@@ -12,6 +12,16 @@ import { m } from "@/paraglide/messages";
 import { SUBMODELS_CATALOG, type SubmodelDefinition } from "@/submodels";
 
 export const Route = createFileRoute("/submodels/")({
+  head: () => ({
+    meta: [
+      {
+        title: m.app_page_title({
+          page: m.submodels_page_title(),
+          app: m.app_name(),
+        }),
+      },
+    ],
+  }),
   validateSearch: validateViewportDisplaySearch,
   component: SubmodelsPage,
 });

@@ -11,6 +11,16 @@ import { m } from "@/paraglide/messages";
 import { PARTS_CATALOG, type PartDefinition } from "@/parts";
 
 export const Route = createFileRoute("/parts/")({
+  head: () => ({
+    meta: [
+      {
+        title: m.app_page_title({
+          page: m.parts_page_title(),
+          app: m.app_name(),
+        }),
+      },
+    ],
+  }),
   validateSearch: validateViewportDisplaySearch,
   component: PartsPage,
 });

@@ -2,6 +2,7 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "app_name": "LEGO Quadruped",
   "app_tagline": "Web control interface for a LEGO Pybricks quadruped.",
+  "app_page_title": "{page} | {app}",
   "app_not_found_code": "404",
   "app_not_found_description": "The page you are looking for does not exist.",
   "common_close": "Close",

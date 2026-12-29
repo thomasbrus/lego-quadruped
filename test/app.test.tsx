@@ -882,3 +882,38 @@ describe("SetupPage", () => {
     );
   });
 });
+
+describe("page titles", () => {
+  it.each([
+    ["/", "LEGO Quadruped"],
+    ["/setup", "Setup | LEGO Quadruped"],
+    ["/submodels", "Submodels | LEGO Quadruped"],
+    ["/submodels/front-hub", "Front Hub | LEGO Quadruped"],
+    ["/submodels/does-not-exist", "Submodel not found | LEGO Quadruped"],
+    ["/parts", "Parts | LEGO Quadruped"],
+    ["/parts/69779", "Technic Gear 20 Tooth | LEGO Quadruped"],
+    ["/parts/does-not-exist", "Part not found | LEGO Quadruped"],
+  ])("sets document title for %s", async (path, expectedTitle) => {
+    renderApp(path);
+
+    await waitFor(() => {
+      expect(document.title).toBe(expectedTitle);
+    });
+  });
+
+  it("resets document title to default when navigating back to the home page", async () => {
+    const user = userEvent.setup();
+    renderApp("/setup");
+
+    await waitFor(() => {
+      expect(document.title).toBe("Setup | LEGO Quadruped");
+    });
+
+    const nav = screen.getByRole("navigation", { name: "Primary navigation" });
+    await user.click(within(nav).getByRole("link", { name: "Robot" }));
+
+    await waitFor(() => {
+      expect(document.title).toBe("LEGO Quadruped");
+    });
+  });
+});

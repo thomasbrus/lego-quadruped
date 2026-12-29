@@ -1,4 +1,5 @@
 import {
+  HeadContent,
   RouterProvider,
   createMemoryHistory,
   createRouter,
@@ -13,7 +14,12 @@ export function renderApp(initialPath = "/") {
     routeTree.options as {
       shellComponent?: ComponentType<{ children: ReactNode }>;
     }
-  ).shellComponent = ({ children }) => <>{children}</>;
+  ).shellComponent = ({ children }) => (
+    <>
+      <HeadContent />
+      {children}
+    </>
+  );
 
   const history = createMemoryHistory({
     initialEntries: [initialPath],

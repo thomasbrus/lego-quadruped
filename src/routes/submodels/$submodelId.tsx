@@ -14,6 +14,19 @@ import { m } from "@/paraglide/messages";
 import { getSubmodelById } from "@/submodels";
 
 export const Route = createFileRoute("/submodels/$submodelId")({
+  head: ({ params }) => {
+    const submodel = getSubmodelById(params.submodelId);
+    return {
+      meta: [
+        {
+          title: m.app_page_title({
+            page: submodel ? submodel.getName() : m.submodels_not_found_title(),
+            app: m.app_name(),
+          }),
+        },
+      ],
+    };
+  },
   validateSearch: validateViewportDisplaySearch,
   component: SubmodelDetailPage,
 });
