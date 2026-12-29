@@ -1,8 +1,5 @@
 import { getSubmodelUsage, QUADRUPED_ASSEMBLY } from "@/assembly";
-import {
-  CatalogSpecs,
-  type CatalogSpecRow,
-} from "@/components/catalog/catalog-specs";
+import type { CatalogSpecRow } from "@/components/catalog/catalog-specs";
 import { m } from "@/paraglide/messages";
 import { getSubmodelDimensions, type SubmodelDefinition } from "@/submodels";
 
@@ -38,16 +35,4 @@ export function getSubmodelSpecRows(
   });
 
   return rows;
-}
-
-interface SubmodelSpecsProps {
-  submodel: SubmodelDefinition;
-  layout?: "list" | "grid";
-}
-
-export function SubmodelSpecs({
-  submodel,
-  layout = "list",
-}: SubmodelSpecsProps) {
-  return <CatalogSpecs rows={getSubmodelSpecRows(submodel)} layout={layout} />;
 }
