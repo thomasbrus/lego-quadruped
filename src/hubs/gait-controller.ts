@@ -37,7 +37,7 @@ import { DEFAULT_ANGLE_TOLERANCE_DEG, maxMotorAngleErrorDeg } from "./motion";
 export type GaitPhase =
   "idle" | "shift" | "lift" | "swing" | "place" | "advance";
 
-export type GaitFaultReason = "tilt" | "stall" | "unreachable";
+export type GaitFaultReason = "stall" | "unreachable";
 
 export interface GaitSnapshot {
   readonly active: boolean;
@@ -84,7 +84,6 @@ const ALL_GROUNDED: Record<LegId, boolean> = {
   RR: true,
 };
 
-const MAX_SAFE_TILT_DEG = 18;
 const GAIT_SETTLE_TOLERANCE_DEG = Math.max(DEFAULT_ANGLE_TOLERANCE_DEG, 3);
 const DEFAULT_GAIT_SPEED_SCALE = 1;
 
@@ -351,16 +350,6 @@ export class GaitController {
 
     for (const hubId of HUB_IDS) {
       const hub = hubSnap.hubs[hubId];
-      if (hub.imu) {
-        if (
-          Math.abs(hub.imu.pitch) > MAX_SAFE_TILT_DEG ||
-          Math.abs(hub.imu.roll) > MAX_SAFE_TILT_DEG
-        ) {
-          this.hubController.emergencyStop();
-          this.abort("tilt");
-          return;
-        }
-      }
       if (hub.ports.some((port) => port.stalled)) {
         this.hubController.emergencyStop();
         this.abort("stall");

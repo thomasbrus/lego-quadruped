@@ -54,8 +54,6 @@ export function getSequenceLabel(id: SequenceId): string {
 
 function getFaultMessage(fault: SequenceFaultReason): string {
   switch (fault) {
-    case "tilt":
-      return m.sequence_fault_tilt();
     case "stall":
       return m.sequence_fault_stall();
     case "unreachable":

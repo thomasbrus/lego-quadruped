@@ -33,8 +33,6 @@ function getPhaseLabel(
 
 function getFaultMessage(fault: GaitFaultReason): string {
   switch (fault) {
-    case "tilt":
-      return m.gait_fault_tilt();
     case "stall":
       return m.gait_fault_stall();
     case "unreachable":

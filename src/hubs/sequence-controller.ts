@@ -22,11 +22,10 @@ import {
 } from "@/robot";
 
 import type { DualHubController } from "./dual-hub-controller";
-import { getAverageHubImu } from "./gait-controller";
 import { HUB_IDS } from "./mapping";
 import { DEFAULT_ANGLE_TOLERANCE_DEG, maxMotorAngleErrorDeg } from "./motion";
 
-export type SequenceFaultReason = "tilt" | "stall" | "unreachable";
+export type SequenceFaultReason = "stall" | "unreachable";
 
 export interface SequenceSnapshot {
   readonly active: boolean;
@@ -50,7 +49,6 @@ const ALL_GROUNDED: Record<LegId, boolean> = {
   RR: true,
 };
 
-const MAX_SAFE_TILT_DEG = 18;
 const SEQUENCE_SETTLE_TOLERANCE_DEG = Math.max(DEFAULT_ANGLE_TOLERANCE_DEG, 3);
 const DEFAULT_SEQUENCE_SPEED_SCALE = 1;
 const MIN_SEQUENCE_SPEED_SCALE = 0.2;
@@ -371,16 +369,6 @@ export class SequenceController {
     const hubSnap = this.hubController.getSnapshot();
     if (!hubSnap.connected || !hubSnap.allSlidersHomed) {
       this.abort();
-      return;
-    }
-
-    const imu = getAverageHubImu(hubSnap);
-    if (
-      imu &&
-      (Math.abs(imu.pitchDeg) > MAX_SAFE_TILT_DEG ||
-        Math.abs(imu.rollDeg) > MAX_SAFE_TILT_DEG)
-    ) {
-      this.faultStop("tilt");
       return;
     }
 
