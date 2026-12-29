@@ -1,8 +1,8 @@
 import { Link } from "@tanstack/react-router";
-import { cn } from "cn";
 import { BlocksIcon, BoxIcon, CpuIcon, ShapesIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Text } from "@/components/ui/text";
 import { HUB_IDS, useDualHub, type HubTransportMode } from "@/hubs";
 import { m } from "@/paraglide/messages";
@@ -19,33 +19,17 @@ function HubModeControl() {
   const { controller, snapshot } = useDualHub();
 
   return (
-    <div
-      role="group"
+    <SegmentedControl
       aria-label={m.hubs_mode_label()}
-      className="inline-flex h-8 items-center rounded-2xl bg-muted p-[3px]"
-    >
-      {MODE_OPTIONS.map((option) => {
-        const active = snapshot.mode === option.value;
-        return (
-          <button
-            key={option.value}
-            type="button"
-            aria-pressed={active}
-            onClick={() => {
-              void controller.setMode(option.value);
-            }}
-            className={cn(
-              "inline-flex h-full items-center justify-center rounded-2xl border border-transparent px-2.5 text-sm font-medium whitespace-nowrap transition-all focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
-              active
-                ? "bg-background text-foreground dark:border-input dark:bg-input/30"
-                : "text-muted-foreground hover:text-foreground"
-            )}
-          >
-            {option.getLabel()}
-          </button>
-        );
-      })}
-    </div>
+      value={snapshot.mode}
+      options={MODE_OPTIONS.map((option) => ({
+        value: option.value,
+        label: option.getLabel(),
+      }))}
+      onValueChange={(mode) => {
+        void controller.setMode(mode);
+      }}
+    />
   );
 }
 

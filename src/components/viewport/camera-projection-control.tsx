@@ -35,7 +35,7 @@ export function CameraProjectionControl({
       <TooltipTrigger
         render={
           <Button
-            variant={isOrtho ? "secondary" : "ghost"}
+            variant="ghost"
             size="sm"
             aria-pressed={isOrtho}
             aria-keyshortcuts={PROJECTION_HOTKEY}

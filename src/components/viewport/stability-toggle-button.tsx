@@ -16,7 +16,7 @@ export function StabilityToggleButton({
 }: StabilityToggleButtonProps) {
   return (
     <Button
-      variant={showStability ? "secondary" : inactiveVariant}
+      variant={inactiveVariant}
       size="sm"
       aria-pressed={showStability}
       onClick={onToggle}

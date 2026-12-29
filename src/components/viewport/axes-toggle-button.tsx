@@ -16,7 +16,7 @@ export function AxesToggleButton({
 }: AxesToggleButtonProps) {
   return (
     <Button
-      variant={showAxes ? "secondary" : inactiveVariant}
+      variant={inactiveVariant}
       size="sm"
       aria-pressed={showAxes}
       onClick={onToggle}
