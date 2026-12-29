@@ -2,8 +2,6 @@ import * as THREE from "three";
 
 import {
   CameraRig,
-  parseCameraState,
-  type CameraState,
   type CameraView,
   type ProjectionMode,
 } from "@/components/viewport/camera-controller";
@@ -17,9 +15,6 @@ import {
 
 export type PreviewCameraView = CameraView;
 export type PreviewProjectionMode = ProjectionMode;
-export type PreviewCameraState = CameraState;
-
-export const parsePreviewCameraState = parseCameraState;
 
 export type PreviewGridMode = "hole-centers" | "stud-edges";
 
@@ -46,8 +41,6 @@ export interface PartPreviewSceneOptions {
   gridMode?: PreviewGridMode;
   enableZoom?: boolean;
   enablePan?: boolean;
-  initialCameraState?: PreviewCameraState;
-  onCameraChange?: (state: PreviewCameraState) => void;
 }
 
 export interface StudGridOffset {
@@ -203,7 +196,6 @@ export class PartPreviewScene implements PreviewRenderTarget {
       enablePan: options.enablePan ?? false,
       enableZoom: options.enableZoom ?? false,
       requireHoverForSpacePan: true,
-      onCameraChange: options.onCameraChange,
       onControlsChange: () => {
         this.needsRender = true;
       },
@@ -218,11 +210,7 @@ export class PartPreviewScene implements PreviewRenderTarget {
     });
 
     this.syncCanvasSize();
-    if (options.initialCameraState) {
-      this.cameraRig.applyCameraState(options.initialCameraState);
-    } else {
-      this.cameraRig.resetCamera();
-    }
+    this.cameraRig.resetCamera();
 
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
@@ -267,18 +255,6 @@ export class PartPreviewScene implements PreviewRenderTarget {
 
   public renderTo(renderer: THREE.WebGLRenderer) {
     renderer.render(this.scene, this.cameraRig.activeCamera);
-  }
-
-  public hasCustomCameraState(): boolean {
-    return this.cameraRig.hasCustomCameraState();
-  }
-
-  public getCameraState(): PreviewCameraState {
-    return this.cameraRig.getCameraState();
-  }
-
-  public applyCameraState(state: PreviewCameraState) {
-    this.cameraRig.applyCameraState(state);
   }
 
   private addLights() {

@@ -17,7 +17,6 @@ type CatalogCardLink =
 interface CatalogCardProps {
   name: string;
   link: CatalogCardLink;
-  cameraStorageKey: string;
   buildMesh: () => THREE.Group;
   showAxes: boolean;
   gridMode: PreviewGridMode;
@@ -28,7 +27,6 @@ interface CatalogCardProps {
 export function CatalogCard({
   name,
   link,
-  cameraStorageKey,
   buildMesh,
   showAxes,
   gridMode,
@@ -38,7 +36,6 @@ export function CatalogCard({
   return (
     <article className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
       <PartPreviewCanvas
-        cameraStorageKey={cameraStorageKey}
         partName={name}
         buildMesh={buildMesh}
         showAxes={showAxes}

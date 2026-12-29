@@ -4,10 +4,10 @@ import {
   QUADRUPED_ASSEMBLY,
   buildChassisAssemblyGroup,
   type RobotAssembly,
+  type Vec3Tuple,
 } from "@/assembly";
 import { createAxisArrowsGroup } from "@/components/parts/axis-arrows";
 import type { HardwareHighlight } from "@/hubs";
-import type { Vec3Tuple } from "@/lib/hmr-camera-state";
 import { disposeObject3D } from "@/parts";
 import {
   LEG_IDS,
@@ -19,8 +19,6 @@ import {
 
 import {
   CameraRig,
-  parseCameraState,
-  type CameraState,
   type CameraView,
   type ProjectionMode,
 } from "./camera-controller";
@@ -41,9 +39,6 @@ import { StabilityOverlay } from "./stability-overlay";
 
 export type RobotCameraView = CameraView;
 export type RobotProjectionMode = ProjectionMode;
-export type RobotCameraState = CameraState;
-
-export const parseRobotCameraState = parseCameraState;
 
 export interface RobotSceneOptions {
   assembly?: RobotAssembly;
@@ -53,8 +48,6 @@ export interface RobotSceneOptions {
   followRobot?: boolean;
   defaultTarget?: Vec3Tuple;
   defaultCameraPos?: Vec3Tuple;
-  initialCameraState?: RobotCameraState;
-  onCameraChange?: (state: RobotCameraState) => void;
 }
 
 interface GhostRig {
@@ -142,15 +135,10 @@ export class RobotScene {
       maxDistance: 180,
       minZoom: 0.4,
       maxZoom: 4,
-      onCameraChange: options.onCameraChange,
     });
 
     this.syncViewportSize();
-    if (options.initialCameraState) {
-      this.cameraRig.applyCameraState(options.initialCameraState);
-    } else {
-      this.cameraRig.resetCamera();
-    }
+    this.cameraRig.resetCamera();
 
     this.addLights();
     this.addGround();
@@ -415,18 +403,6 @@ export class RobotScene {
       }
     }
     this.syncGhostBodyTransform();
-  }
-
-  public hasCustomCameraState(): boolean {
-    return this.cameraRig.hasCustomCameraState();
-  }
-
-  public getCameraState(): RobotCameraState {
-    return this.cameraRig.getCameraState();
-  }
-
-  public applyCameraState(state: RobotCameraState) {
-    this.cameraRig.applyCameraState(state);
   }
 
   public setProjectionMode(mode: RobotProjectionMode) {

@@ -62,7 +62,6 @@ function SubmodelDetailPage() {
       name={submodel.getName()}
       backTo="/submodels"
       backLabel={m.submodels_back_to_list()}
-      cameraStorageKey={`submodel-detail:${submodel.id}`}
       buildMesh={submodel.buildMesh}
       gridMode="stud-edges"
       showAxes={showAxes}

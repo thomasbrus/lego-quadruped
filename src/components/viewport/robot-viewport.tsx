@@ -1,6 +1,7 @@
 import { CpuIcon, XIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
+import type { Vec3Tuple } from "@/assembly";
 import {
   getHubTitle,
   getLegLabel,
@@ -10,13 +11,6 @@ import { PortBadge } from "@/components/hubs/hub-telemetry";
 import { IconButton } from "@/components/ui/icon-button";
 import { Text } from "@/components/ui/text";
 import type { HardwareHighlight } from "@/hubs";
-import {
-  clearHmrCameraState,
-  readHmrCameraState,
-  subscribeBeforeReload,
-  writeHmrCameraState,
-  type Vec3Tuple,
-} from "@/lib/hmr-camera-state";
 import { m } from "@/paraglide/messages";
 import type { LegId, RobotConfig, RobotPoseSolution } from "@/robot";
 
@@ -24,14 +18,8 @@ import { AxesToggleButton } from "./axes-toggle-button";
 import { CameraToolbar } from "./camera-toolbar";
 import type { DirectionalCameraView } from "./camera-view-popover";
 import { CameraZoomControls } from "./camera-zoom-controls";
-import {
-  RobotScene,
-  parseRobotCameraState,
-  type RobotProjectionMode,
-} from "./robot-scene";
+import { RobotScene, type RobotProjectionMode } from "./robot-scene";
 import { StabilityToggleButton } from "./stability-toggle-button";
-
-const ROBOT_CAMERA_STORAGE_KEY = "robot-viewport";
 
 function ViewportHighlightPill({
   highlight,
@@ -96,7 +84,6 @@ interface RobotViewportProps {
   inverted?: boolean;
   defaultTarget?: Vec3Tuple;
   defaultCameraPos?: Vec3Tuple;
-  persistCamera?: boolean;
   showToolbar?: boolean;
   endControls?: ReactNode;
 }
@@ -117,7 +104,6 @@ export function RobotViewport({
   inverted = false,
   defaultTarget,
   defaultCameraPos,
-  persistCamera = true,
   showToolbar = true,
   endControls,
 }: RobotViewportProps) {
@@ -140,18 +126,11 @@ export function RobotViewport({
   const handleResetCamera = () => {
     sceneRef.current?.resetCamera();
     setProjectionMode("perspective");
-    if (persistCamera) {
-      clearHmrCameraState(ROBOT_CAMERA_STORAGE_KEY);
-    }
   };
 
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-
-    const savedCameraState = persistCamera
-      ? readHmrCameraState(ROBOT_CAMERA_STORAGE_KEY, parseRobotCameraState)
-      : null;
 
     try {
       const scene = new RobotScene(el, config, {
@@ -161,29 +140,16 @@ export function RobotViewport({
         followRobot,
         defaultTarget,
         defaultCameraPos,
-        initialCameraState: savedCameraState ?? undefined,
-        onCameraChange: persistCamera
-          ? (state) => writeHmrCameraState(ROBOT_CAMERA_STORAGE_KEY, state)
-          : undefined,
       });
       sceneRef.current = scene;
-      setProjectionMode(savedCameraState?.projectionMode ?? "perspective");
+      setProjectionMode("perspective");
       scene.setGroundedFeet(groundedFeet);
       scene.update(solution);
       scene.updateGhost(ghostSolution);
       scene.setLiveSolutionSampler(sampleLiveSolution ?? null);
       scene.setHardwareHighlight(highlight);
 
-      const persistCurrentState = () => {
-        if (persistCamera && scene.hasCustomCameraState()) {
-          writeHmrCameraState(ROBOT_CAMERA_STORAGE_KEY, scene.getCameraState());
-        }
-      };
-      const unsubscribeReload = subscribeBeforeReload(persistCurrentState);
-
       return () => {
-        unsubscribeReload();
-        persistCurrentState();
         scene.dispose();
         sceneRef.current = null;
       };

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 
-import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
+import { DEFAULT_ROBOT_CONFIG, type Vec3Tuple } from "@/assembly";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -29,7 +29,6 @@ import {
   type HubId,
   type SliderHomingStatus,
 } from "@/hubs";
-import type { Vec3Tuple } from "@/lib/hmr-camera-state";
 import { m } from "@/paraglide/messages";
 import {
   LEG_IDS,
@@ -314,7 +313,6 @@ export function HubSetupWizard({
             inverted={isInvertedView}
             defaultTarget={SETUP_CAMERA_TARGET}
             defaultCameraPos={SETUP_CAMERA_POS}
-            persistCamera={false}
             showToolbar={false}
           />
         </div>

@@ -1,64 +1,12 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
-import { isVec3Tuple, type Vec3Tuple } from "@/lib/hmr-camera-state";
-
 import { SpacePanController } from "./space-pan-controller";
 
 export type CameraView =
   "iso" | "front" | "back" | "left" | "right" | "top" | "bottom";
 
 export type ProjectionMode = "perspective" | "orthographic";
-
-export interface CameraState {
-  projectionMode: ProjectionMode;
-  view: CameraView;
-  position: Vec3Tuple;
-  target: Vec3Tuple;
-  orthoZoom: number;
-}
-
-const VALID_CAMERA_VIEWS: ReadonlySet<string> = new Set<CameraView>([
-  "iso",
-  "front",
-  "back",
-  "left",
-  "right",
-  "top",
-  "bottom",
-]);
-
-const VALID_PROJECTION_MODES: ReadonlySet<string> = new Set<ProjectionMode>([
-  "perspective",
-  "orthographic",
-]);
-
-export function parseCameraState(value: unknown): CameraState | null {
-  if (!value || typeof value !== "object") return null;
-
-  const candidate = value as Record<string, unknown>;
-  if (
-    typeof candidate.projectionMode !== "string" ||
-    !VALID_PROJECTION_MODES.has(candidate.projectionMode) ||
-    typeof candidate.view !== "string" ||
-    !VALID_CAMERA_VIEWS.has(candidate.view) ||
-    !isVec3Tuple(candidate.position) ||
-    !isVec3Tuple(candidate.target) ||
-    typeof candidate.orthoZoom !== "number" ||
-    !Number.isFinite(candidate.orthoZoom) ||
-    candidate.orthoZoom <= 0
-  ) {
-    return null;
-  }
-
-  return {
-    projectionMode: candidate.projectionMode as ProjectionMode,
-    view: candidate.view as CameraView,
-    position: candidate.position,
-    target: candidate.target,
-    orthoZoom: candidate.orthoZoom,
-  };
-}
 
 export interface CameraRigOptions {
   domElement: HTMLElement;
@@ -78,7 +26,6 @@ export interface CameraRigOptions {
   enablePan?: boolean;
   enableZoom?: boolean;
   requireHoverForSpacePan?: boolean;
-  onCameraChange?: (state: CameraState) => void;
   onControlsChange?: () => void;
   onViewReset?: () => void;
   onViewSelected?: (view: CameraView) => void;
@@ -99,13 +46,11 @@ export class CameraRig {
   private readonly minZoom: number;
   private readonly maxZoom: number;
   private readonly zoomFactor: number;
-  private readonly onCameraChange?: (state: CameraState) => void;
   private readonly onControlsChange?: () => void;
   private readonly onViewReset?: () => void;
   private readonly onViewSelected?: (view: CameraView) => void;
   private projectionMode: ProjectionMode = "perspective";
   private currentView: CameraView = "iso";
-  private cameraCustomized = false;
 
   constructor(options: CameraRigOptions) {
     this.defaultTarget = options.defaultTarget.clone();
@@ -119,7 +64,6 @@ export class CameraRig {
     this.minZoom = options.minZoom ?? 0.4;
     this.maxZoom = options.maxZoom ?? 4;
     this.zoomFactor = options.zoomFactor ?? 1.25;
-    this.onCameraChange = options.onCameraChange;
     this.onControlsChange = options.onControlsChange;
     this.onViewReset = options.onViewReset;
     this.onViewSelected = options.onViewSelected;
@@ -149,9 +93,7 @@ export class CameraRig {
     this.controls.maxDistance = this.maxDistance;
     this.controls.minZoom = this.minZoom;
     this.controls.maxZoom = this.maxZoom;
-    this.controls.addEventListener("start", this.handleControlsStart);
     this.controls.addEventListener("change", this.handleControlsChange);
-    this.controls.addEventListener("end", this.handleControlsEnd);
 
     this.spacePanController = this.controls.enablePan
       ? new SpacePanController(
@@ -162,33 +104,12 @@ export class CameraRig {
       : null;
   }
 
-  private handleControlsStart = () => {
-    this.cameraCustomized = true;
-  };
-
   private handleControlsChange = () => {
     this.onControlsChange?.();
   };
 
-  private handleControlsEnd = () => {
-    this.cameraCustomized = true;
-    this.emitCameraState();
-  };
-
-  public emitCameraState(): void {
-    this.onCameraChange?.(this.getCameraState());
-  }
-
   public getCurrentView(): CameraView {
     return this.currentView;
-  }
-
-  public hasCustomCameraState(): boolean {
-    return this.cameraCustomized;
-  }
-
-  public markCustomized(): void {
-    this.cameraCustomized = true;
   }
 
   public setAspect(aspect: number): void {
@@ -201,43 +122,6 @@ export class CameraRig {
     this.orthoCamera.top = this.orthoHalfHeight;
     this.orthoCamera.bottom = -this.orthoHalfHeight;
     this.orthoCamera.updateProjectionMatrix();
-  }
-
-  public getCameraState(): CameraState {
-    const pos = this.activeCamera.position;
-    const target = this.controls.target;
-    return {
-      projectionMode: this.projectionMode,
-      view: this.currentView,
-      position: [pos.x, pos.y, pos.z],
-      target: [target.x, target.y, target.z],
-      orthoZoom: this.orthoCamera.zoom,
-    };
-  }
-
-  public applyCameraState(state: CameraState): void {
-    this.projectionMode = state.projectionMode;
-    this.currentView = state.view;
-    this.activeCamera =
-      state.projectionMode === "orthographic"
-        ? this.orthoCamera
-        : this.perspectiveCamera;
-    this.controls.object = this.activeCamera;
-    this.orthoCamera.zoom = THREE.MathUtils.clamp(
-      state.orthoZoom,
-      this.minZoom,
-      this.maxZoom
-    );
-    this.orthoCamera.updateProjectionMatrix();
-    this.activeCamera.position.set(
-      state.position[0],
-      state.position[1],
-      state.position[2]
-    );
-    this.controls.target.set(state.target[0], state.target[1], state.target[2]);
-    this.controls.update();
-    this.onViewSelected?.(state.view);
-    this.cameraCustomized = true;
   }
 
   public setProjectionMode(mode: ProjectionMode): boolean {
@@ -274,8 +158,6 @@ export class CameraRig {
     this.projectionMode = mode;
     this.controls.object = this.activeCamera;
     this.controls.update();
-    this.cameraCustomized = true;
-    this.emitCameraState();
     return true;
   }
 
@@ -290,7 +172,6 @@ export class CameraRig {
     this.controls.target.copy(this.defaultTarget);
     this.onViewReset?.();
     this.controls.update();
-    this.cameraCustomized = false;
   }
 
   public setCameraView(view: CameraView): void {
@@ -332,8 +213,6 @@ export class CameraRig {
     this.controls.target.copy(t);
     this.onViewSelected?.(view);
     this.controls.update();
-    this.cameraCustomized = true;
-    this.emitCameraState();
   }
 
   public zoomIn(): void {
@@ -353,8 +232,6 @@ export class CameraRig {
       );
       this.orthoCamera.updateProjectionMatrix();
       this.controls.update();
-      this.cameraCustomized = true;
-      this.emitCameraState();
       return;
     }
 
@@ -372,8 +249,6 @@ export class CameraRig {
     offset.setLength(nextDistance);
     this.perspectiveCamera.position.copy(this.controls.target).add(offset);
     this.controls.update();
-    this.cameraCustomized = true;
-    this.emitCameraState();
   }
 
   public translateTarget(dx: number, dy: number, dz: number): void {
@@ -396,9 +271,7 @@ export class CameraRig {
   }
 
   public dispose(): void {
-    this.controls.removeEventListener("start", this.handleControlsStart);
     this.controls.removeEventListener("change", this.handleControlsChange);
-    this.controls.removeEventListener("end", this.handleControlsEnd);
     this.spacePanController?.dispose();
     this.controls.dispose();
   }

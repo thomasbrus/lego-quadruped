@@ -51,7 +51,6 @@ interface CatalogDetailViewProps {
   name: string;
   backTo: CatalogListRoute;
   backLabel: string;
-  cameraStorageKey: string;
   buildMesh: () => THREE.Group;
   gridMode: PreviewGridMode;
   showAxes: boolean;
@@ -65,7 +64,6 @@ export function CatalogDetailView({
   name,
   backTo,
   backLabel,
-  cameraStorageKey,
   buildMesh,
   gridMode,
   showAxes,
@@ -99,7 +97,6 @@ export function CatalogDetailView({
 
       <section className="flex flex-col overflow-hidden rounded-lg border border-border bg-card">
         <PartPreviewCanvas
-          cameraStorageKey={cameraStorageKey}
           partName={name}
           buildMesh={buildMesh}
           showAxes={showAxes}

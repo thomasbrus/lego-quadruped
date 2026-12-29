@@ -77,7 +77,6 @@ function PartDetailPage() {
       name={part.getName()}
       backTo="/parts"
       backLabel={m.parts_back_to_list()}
-      cameraStorageKey={`part-detail:${part.id}`}
       buildMesh={part.buildMesh}
       gridMode="hole-centers"
       showAxes={showAxes}

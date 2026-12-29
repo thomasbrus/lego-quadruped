@@ -42,7 +42,6 @@ function PartCard({
     <CatalogCard
       name={part.getName()}
       link={{ to: "/parts/$partId", params: { partId: part.id } }}
-      cameraStorageKey={`part-card:${part.id}`}
       buildMesh={part.buildMesh}
       showAxes={showAxes}
       gridMode="hole-centers"

@@ -1,7 +1,6 @@
-import type { Vec3Tuple } from "@/lib/hmr-camera-state";
 import type { DriveConfig, EulerDeg, LegId } from "@/robot/types";
 
-export type { Vec3Tuple };
+export type Vec3Tuple = readonly [number, number, number];
 
 /**
  * A rigidly attached submodel instance placed in the robot body frame

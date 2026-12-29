@@ -40,7 +40,6 @@ function SubmodelCard({
         to: "/submodels/$submodelId",
         params: { submodelId: submodel.id },
       }}
-      cameraStorageKey={`submodel-card:${submodel.id}`}
       buildMesh={submodel.buildMesh}
       showAxes={showAxes}
       gridMode="stud-edges"
