@@ -10,6 +10,7 @@ import {
   eulerDegToMat3,
   mulMat3,
   mulMat3Vec3,
+  radToDeg,
   scaleVec3,
   subVec3,
   transposeMat3,
@@ -286,7 +287,7 @@ function fitBodyPoseFromFeet(
   worldFeet: Record<LegId, Vec3>,
   activeLegs: readonly LegId[] = LEG_IDS
 ): BodyPose {
-  const legsToFit = activeLegs.length >= 3 ? activeLegs : LEG_IDS;
+  const legsToFit = activeLegs.length >= 2 ? activeLegs : LEG_IDS;
   let pBar = vec3(0, 0, 0);
   let qBar = vec3(0, 0, 0);
   for (const id of legsToFit) {
@@ -299,11 +300,28 @@ function fitBodyPoseFromFeet(
   const a = legsToFit.map((id) => subVec3(bodyFeet[id], pBar));
   const b = legsToFit.map((id) => subVec3(worldFeet[id], qBar));
 
+  // Seed yaw from 2D XY alignment so Gauss-Newton converges across full 360°
+  // rotations (including near ±180° where starting at yaw = 0 is a saddle).
+  let sinSum = 0;
+  let cosSum = 0;
+  for (let i = 0; i < legsToFit.length; i++) {
+    const ai = a[i];
+    const bi = b[i];
+    if (!ai || !bi) continue;
+    sinSum += ai.x * bi.y - ai.y * bi.x;
+    cosSum += ai.x * bi.x + ai.y * bi.y;
+  }
+
   let roll = 0;
   let pitch = 0;
-  let yaw = 0;
+  let yaw =
+    sinSum !== 0 || cosSum !== 0 ? radToDeg(Math.atan2(sinSum, cosSum)) : 0;
   const eps = 1e-4;
   const damping = 1e-8;
+  // Two diagonal stance feet (trot) leave rotation around the axis connecting
+  // them unconstrained; a light zero-tilt prior resolves that single DOF
+  // without perturbing yaw or along-diagonal tilt.
+  const tiltPrior = legsToFit.length === 2 ? 1e-4 : 0;
 
   for (let iter = 0; iter < 12; iter++) {
     const rot = eulerDegToMat3({ roll, pitch, yaw });
@@ -311,14 +329,14 @@ function fitBodyPoseFromFeet(
     const rotDp = eulerDegToMat3({ roll, pitch: pitch + eps, yaw });
     const rotDy = eulerDegToMat3({ roll, pitch, yaw: yaw + eps });
 
-    let jtj00 = damping;
+    let jtj00 = damping + tiltPrior;
     let jtj01 = 0;
     let jtj02 = 0;
-    let jtj11 = damping;
+    let jtj11 = damping + tiltPrior;
     let jtj12 = 0;
     let jtj22 = damping;
-    let g0 = 0;
-    let g1 = 0;
+    let g0 = tiltPrior * roll;
+    let g1 = tiltPrior * pitch;
     let g2 = 0;
 
     for (let i = 0; i < legsToFit.length; i++) {
@@ -394,7 +412,7 @@ function fitBodyPoseFromFeet(
 }
 
 export interface SolveFromMotorAnglesOptions {
-  /** Grounded stance mask; when 3+ legs are grounded, only stance feet constrain body pose fitting. */
+  /** Grounded stance mask; when 2+ legs are grounded, only stance feet constrain body pose fitting. */
   groundedFeet?: Record<LegId, boolean>;
 }
 

@@ -15,6 +15,7 @@ import {
   createNeutralBodyPose,
   estimateStanceCenterPose,
   solveRobotBodyPose,
+  solveRobotFromMotorAngles,
   type LegId,
   type LegMotorAngles,
 } from "@/robot";
@@ -208,6 +209,36 @@ describe("GaitController with simulated hubs", () => {
 
       const initialFlX = gaitController.getSnapshot().worldFootAnchors.FL.x;
       const initialFrX = gaitController.getSnapshot().worldFootAnchors.FR.x;
+      const config = DEFAULT_ROBOT_CONFIG;
+      let prevSnap = gaitController.getSnapshot();
+      let maxAnchorTransitionJump = 0;
+
+      const unsubscribe = gaitController.subscribe(() => {
+        const snap = gaitController.getSnapshot();
+        if (prevSnap.phase === "place" && snap.stepCount > prevSnap.stepCount) {
+          const motors = hubController.getSnapshot().motorsByLeg;
+          const beforeSettle = solveRobotFromMotorAngles(
+            config,
+            motors,
+            prevSnap.worldFootAnchors,
+            { groundedFeet: prevSnap.groundedFeet }
+          );
+          const afterSettle = solveRobotFromMotorAngles(
+            config,
+            motors,
+            snap.worldFootAnchors,
+            { groundedFeet: snap.groundedFeet }
+          );
+          const jump = Math.hypot(
+            afterSettle.bodyPose.position.x - beforeSettle.bodyPose.position.x,
+            afterSettle.bodyPose.position.y - beforeSettle.bodyPose.position.y,
+            afterSettle.bodyPose.position.z - beforeSettle.bodyPose.position.z
+          );
+          if (jump > maxAnchorTransitionJump) maxAnchorTransitionJump = jump;
+        }
+        prevSnap = snap;
+      });
+
       gaitController.start({ vx: 1, vy: 0, yawRate: 0 });
       await waitFor(
         () =>
@@ -215,12 +246,14 @@ describe("GaitController with simulated hubs", () => {
           !gaitController.getSnapshot().active,
         10000
       );
+      unsubscribe();
 
       const snap = gaitController.getSnapshot();
       expect(snap.fault).toBeNull();
       expect(snap.stepCount).toBeGreaterThanOrEqual(6);
       expect(snap.worldFootAnchors.FL.x).toBeGreaterThan(initialFlX + 3.0);
       expect(snap.worldFootAnchors.FR.x).toBeGreaterThan(initialFrX + 2.0);
+      expect(maxAnchorTransitionJump).toBeLessThan(0.05);
 
       gaitController.requestStop();
       await waitFor(() => !gaitController.getSnapshot().active);

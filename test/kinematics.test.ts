@@ -515,6 +515,77 @@ describe("6-DOF body pose solver", () => {
     }
   });
 
+  it("fits body pose using only the 2 grounded diagonal feet during trot without jumping when swing feet move", () => {
+    const z = config.body.nominalHeight;
+    const groundedFeet: Record<LegId, boolean> = {
+      FL: false,
+      FR: true,
+      RL: true,
+      RR: false,
+    };
+
+    for (const yaw of [0, 35, 180]) {
+      const yawRad = (yaw * Math.PI) / 180;
+      const cosY = Math.cos(yawRad);
+      const sinY = Math.sin(yawRad);
+      const rotatedAnchors = {} as Record<
+        LegId,
+        { x: number; y: number; z: number }
+      >;
+      for (const id of LEG_IDS) {
+        const f = nominalFeet[id];
+        rotatedAnchors[id] = {
+          x: f.x * cosY - f.y * sinY,
+          y: f.x * sinY + f.y * cosY,
+          z: f.z,
+        };
+      }
+
+      const swingBodyPose = {
+        position: { x: 0.5 * cosY, y: 0.5 * sinY, z },
+        orientation: { roll: 0, pitch: 0, yaw },
+      };
+      // Swinging diagonal pair (FL, RR) lifted and moved ahead of their old anchors
+      const liftedTargetFeet = {
+        ...rotatedAnchors,
+        FL: {
+          x: rotatedAnchors.FL.x + 1.0 * cosY,
+          y: rotatedAnchors.FL.y + 1.0 * sinY,
+          z: rotatedAnchors.FL.z + 0.6,
+        },
+        RR: {
+          x: rotatedAnchors.RR.x + 1.0 * cosY,
+          y: rotatedAnchors.RR.y + 1.0 * sinY,
+          z: rotatedAnchors.RR.z + 0.6,
+        },
+      };
+
+      const ik = solveRobotBodyPose(config, swingBodyPose, liftedTargetFeet);
+      expect(ik.feasible).toBe(true);
+      const motorsByLeg = {} as Record<LegId, LegMotorAngles>;
+      for (const id of LEG_IDS) {
+        motorsByLeg[id] = ik.legs[id].motors;
+      }
+
+      // Reconstruct against the stale pre-step anchors with only the 2 stance feet grounded
+      const fk = solveRobotFromMotorAngles(
+        config,
+        motorsByLeg,
+        rotatedAnchors,
+        { groundedFeet }
+      );
+
+      expect(fk.bodyPose.position.x).toBeCloseTo(swingBodyPose.position.x, 3);
+      expect(fk.bodyPose.position.y).toBeCloseTo(swingBodyPose.position.y, 3);
+      expect(fk.bodyPose.position.z).toBeCloseTo(swingBodyPose.position.z, 3);
+      expect(fk.bodyPose.orientation.roll).toBeCloseTo(0, 2);
+      expect(fk.bodyPose.orientation.pitch).toBeCloseTo(0, 2);
+      const yawDiff =
+        ((((fk.bodyPose.orientation.yaw - yaw) % 360) + 540) % 360) - 180;
+      expect(Math.abs(yawDiff)).toBeLessThan(1e-2);
+    }
+  });
+
   it("clamps impossible slider motor angles to mechanical rail limits", () => {
     const rawZeroMotors: Record<LegId, LegMotorAngles> = {
       FL: { hipDeg: 0, rearSliderDeg: 0, frontSliderDeg: 0 },
