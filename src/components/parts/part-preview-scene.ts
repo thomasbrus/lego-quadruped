@@ -3,7 +3,6 @@ import * as THREE from "three";
 import {
   CameraRig,
   type CameraView,
-  type ProjectionMode,
 } from "@/components/viewport/camera-controller";
 import { SCHEMATIC_COLORS, disposeObject3D } from "@/parts";
 
@@ -14,7 +13,6 @@ import {
 } from "./shared-preview-renderer";
 
 export type PreviewCameraView = CameraView;
-export type PreviewProjectionMode = ProjectionMode;
 
 export type PreviewGridMode = "hole-centers" | "stud-edges";
 
@@ -61,7 +59,7 @@ export function computePreviewCameraDistance(
   radius: number,
   fovDeg: number
 ): number {
-  const baseDistance = radius * 2.85 * ISO_CAMERA_OFFSET.length();
+  const baseDistance = radius * 2.45 * ISO_CAMERA_OFFSET.length();
   const { overhang, labelOffset, labelScale } = getAxisArrowMetrics(radius);
   const zLabelTop = size.y / 2 + overhang + labelOffset + labelScale / 2;
 
@@ -88,7 +86,7 @@ export function computeGridAlignedOffset(
 }
 
 export class PartPreviewScene implements PreviewRenderTarget {
-  private static readonly PERSPECTIVE_FOV = 38;
+  private static readonly CAMERA_FOV_DEG = 38;
   private readonly container: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
   public readonly context2d: CanvasRenderingContext2D;
@@ -159,7 +157,7 @@ export class PartPreviewScene implements PreviewRenderTarget {
     const defaultDistance = computePreviewCameraDistance(
       size,
       radius,
-      PartPreviewScene.PERSPECTIVE_FOV
+      PartPreviewScene.CAMERA_FOV_DEG
     );
 
     this.gridCenterY = Math.round(size.y / 2);
@@ -183,16 +181,12 @@ export class PartPreviewScene implements PreviewRenderTarget {
 
     this.cameraRig = new CameraRig({
       domElement: this.canvas,
-      fovDeg: PartPreviewScene.PERSPECTIVE_FOV,
-      near: 0.1,
+      fovDeg: PartPreviewScene.CAMERA_FOV_DEG,
+      near: -200,
       far: 200,
-      orthoNear: -200,
-      orthoFar: 200,
       aspect: width / height,
       defaultTarget,
       defaultCameraPos,
-      minDistance: Math.max(defaultDistance * 0.35, 0.5),
-      maxDistance: Math.min(defaultDistance * 2.5, 160),
       enablePan: options.enablePan ?? false,
       enableZoom: options.enableZoom ?? false,
       requireHoverForSpacePan: true,
@@ -254,7 +248,7 @@ export class PartPreviewScene implements PreviewRenderTarget {
   }
 
   public renderTo(renderer: THREE.WebGLRenderer) {
-    renderer.render(this.scene, this.cameraRig.activeCamera);
+    renderer.render(this.scene, this.cameraRig.camera);
   }
 
   private addLights() {
@@ -347,12 +341,6 @@ export class PartPreviewScene implements PreviewRenderTarget {
   public setAxesVisible(visible: boolean) {
     this.axesGroup.visible = visible;
     this.needsRender = true;
-  }
-
-  public setProjectionMode(mode: PreviewProjectionMode) {
-    if (this.cameraRig.setProjectionMode(mode)) {
-      this.needsRender = true;
-    }
   }
 
   public resetCamera() {

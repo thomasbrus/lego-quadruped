@@ -17,11 +17,7 @@ import {
   type RobotPoseSolution,
 } from "@/robot";
 
-import {
-  CameraRig,
-  type CameraView,
-  type ProjectionMode,
-} from "./camera-controller";
+import { CameraRig, type CameraView } from "./camera-controller";
 import {
   GhostFadeController,
   createGhostDepthMaterial,
@@ -29,6 +25,7 @@ import {
 } from "./ghost-rig";
 import { HardwareHighlighter } from "./hardware-highlighter";
 import { updateHubVisuals, type HubIndicatorsById } from "./hub-visuals";
+import { InfiniteGrid } from "./infinite-grid";
 import {
   createLegVisuals,
   toThreeQuaternion,
@@ -39,7 +36,6 @@ import {
 import { StabilityOverlay } from "./stability-overlay";
 
 export type RobotCameraView = CameraView;
-export type RobotProjectionMode = ProjectionMode;
 
 export interface RobotSceneOptions {
   assembly?: RobotAssembly;
@@ -57,8 +53,16 @@ interface GhostRig {
   readonly fade: GhostFadeController;
 }
 
+const INVERTED_REST_HEIGHT_STUDS = 4;
+const INVERTED_BASE_QUAT = new THREE.Quaternion().setFromAxisAngle(
+  new THREE.Vector3(1, 0, 0),
+  Math.PI
+);
+const TMP_INV_BODY_QUAT = new THREE.Quaternion();
+const TMP_ROOT_POS = new THREE.Vector3();
+
 export class RobotScene {
-  private static readonly PERSPECTIVE_FOV = 42;
+  private static readonly CAMERA_FOV_DEG = 34;
   private readonly container: HTMLElement;
   private readonly config: RobotConfig;
   private readonly renderer: THREE.WebGLRenderer;
@@ -72,13 +76,13 @@ export class RobotScene {
   private readonly highlighter = new HardwareHighlighter();
   private readonly axesGroup: THREE.Group;
   private readonly legVisuals: Record<LegId, LegVisuals>;
+  private readonly groundGrid: InfiniteGrid;
   private readonly stabilityOverlay: StabilityOverlay;
   private showStability = false;
   private groundedFeetOverride: Record<LegId, boolean> | null = null;
   private followRobot = false;
   private lastFollowedBodyPos: { x: number; z: number } | null = null;
   private inverted = false;
-  private lastBodyHeight = 0;
   private lastSolution: RobotPoseSolution | null = null;
   private lastGhostSolution: RobotPoseSolution | null = null;
   private readonly resizeObserver: ResizeObserver;
@@ -124,16 +128,12 @@ export class RobotScene {
 
     this.cameraRig = new CameraRig({
       domElement: this.renderer.domElement,
-      fovDeg: RobotScene.PERSPECTIVE_FOV,
-      near: 0.5,
+      fovDeg: RobotScene.CAMERA_FOV_DEG,
+      near: -500,
       far: 500,
-      orthoNear: -500,
-      orthoFar: 500,
       aspect: width / height,
       defaultTarget,
       defaultCameraPos,
-      minDistance: 16,
-      maxDistance: 180,
       minZoom: 0.4,
       maxZoom: 4,
     });
@@ -142,7 +142,8 @@ export class RobotScene {
     this.cameraRig.resetCamera();
 
     this.addLights();
-    this.addGround();
+    this.groundGrid = new InfiniteGrid();
+    this.scene.add(this.groundGrid.mesh);
 
     this.robotRoot = new THREE.Group();
     this.robotRoot.name = "robot-root";
@@ -207,28 +208,6 @@ export class RobotScene {
     this.scene.add(rim);
   }
 
-  private addGround() {
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(180, 180),
-      new THREE.MeshStandardMaterial({
-        color: 0x181a1f,
-        roughness: 0.95,
-        metalness: 0.05,
-      })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    floor.position.y = -0.02;
-    this.scene.add(floor);
-
-    const fineGrid = new THREE.GridHelper(100, 100, 0x2a2e38, 0x22252e);
-    fineGrid.position.y = 0.0;
-    this.scene.add(fineGrid);
-
-    const majorGrid = new THREE.GridHelper(100, 20, 0x3d4352, 0x323745);
-    majorGrid.position.y = 0.01;
-    this.scene.add(majorGrid);
-  }
-
   public setLiveSolutionSampler(
     sampler: (() => RobotPoseSolution | null) | null
   ) {
@@ -245,12 +224,9 @@ export class RobotScene {
 
   public update(solution: RobotPoseSolution) {
     this.lastSolution = solution;
-    this.lastBodyHeight = solution.bodyPose.position.z;
-    if (this.inverted) {
-      this.robotRoot.position.set(0, this.lastBodyHeight + 4, 0);
-    }
     toThreeVec3(solution.bodyPose.position, this.bodyGroup.position);
     toThreeQuaternion(solution.bodyPose.orientation, this.bodyGroup.quaternion);
+    this.syncInvertedRootTransform();
     this.syncGhostBodyTransform();
 
     if (this.followRobot && !this.inverted) {
@@ -385,20 +361,47 @@ export class RobotScene {
     this.followRobot = follow;
   }
 
+  private syncInvertedRootTransform() {
+    if (!this.inverted) {
+      this.robotRoot.quaternion.identity();
+      this.robotRoot.position.set(0, 0, 0);
+      return;
+    }
+
+    // Cancel bodyGroup's pose so the chassis lies stationary on its back at
+    // y = INVERTED_REST_HEIGHT_STUDS while all legs stay attached and move freely.
+    TMP_INV_BODY_QUAT.copy(this.bodyGroup.quaternion).invert();
+    this.robotRoot.quaternion
+      .copy(INVERTED_BASE_QUAT)
+      .multiply(TMP_INV_BODY_QUAT);
+    TMP_ROOT_POS.copy(this.bodyGroup.position)
+      .applyQuaternion(this.robotRoot.quaternion)
+      .negate();
+    TMP_ROOT_POS.y += INVERTED_REST_HEIGHT_STUDS;
+    this.robotRoot.position.copy(TMP_ROOT_POS);
+  }
+
   public setInverted(inverted: boolean) {
     if (this.inverted === inverted) return;
     this.inverted = inverted;
     if (inverted) {
-      const bodyHeight =
-        this.lastBodyHeight > 0
-          ? this.lastBodyHeight
-          : this.config.body.nominalHeight;
-      this.robotRoot.rotation.set(Math.PI, 0, 0);
-      this.robotRoot.position.set(0, bodyHeight + 4, 0);
+      if (!this.lastSolution) {
+        this.bodyGroup.position.set(0, this.config.body.nominalHeight, 0);
+        this.bodyGroup.quaternion.identity();
+      }
+      this.syncInvertedRootTransform();
+      this.cameraRig.centerTargetXZ(0, 0);
       this.stabilityOverlay.setVisible(false);
     } else {
-      this.robotRoot.rotation.set(0, 0, 0);
-      this.robotRoot.position.set(0, 0, 0);
+      this.syncInvertedRootTransform();
+      this.cameraRig.centerTargetXZ(
+        this.bodyGroup.position.x,
+        this.bodyGroup.position.z
+      );
+      this.lastFollowedBodyPos = {
+        x: this.bodyGroup.position.x,
+        z: this.bodyGroup.position.z,
+      };
       this.stabilityOverlay.setVisible(this.showStability);
       if (this.showStability && this.lastSolution) {
         const analysis = analyzeRobotStability(this.config, this.lastSolution, {
@@ -410,16 +413,22 @@ export class RobotScene {
     this.syncGhostBodyTransform();
   }
 
-  public setProjectionMode(mode: RobotProjectionMode) {
-    this.cameraRig.setProjectionMode(mode);
+  private getRobotFocusXZ(): { x: number; z: number } {
+    if (this.inverted) {
+      return { x: 0, z: 0 };
+    }
+    return {
+      x: this.bodyGroup.position.x,
+      z: this.bodyGroup.position.z,
+    };
   }
 
   public resetCamera() {
-    this.cameraRig.resetCamera();
+    this.cameraRig.resetCamera(this.getRobotFocusXZ());
   }
 
   public setCameraView(view: RobotCameraView) {
-    this.cameraRig.setCameraView(view);
+    this.cameraRig.setCameraView(view, this.getRobotFocusXZ());
   }
 
   public zoomIn() {
@@ -456,7 +465,12 @@ export class RobotScene {
     }
     this.ghostRig?.fade.step(dtSeconds);
     this.cameraRig.update();
-    this.renderer.render(this.scene, this.cameraRig.activeCamera);
+    this.groundGrid.update(
+      this.cameraRig.controls.target.x,
+      this.cameraRig.controls.target.z,
+      this.cameraRig.camera.zoom
+    );
+    this.renderer.render(this.scene, this.cameraRig.camera);
   };
 
   public dispose() {

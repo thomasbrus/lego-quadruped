@@ -8,7 +8,9 @@ import {
   getRoleLabel,
 } from "@/components/hubs/hub-labels";
 import { PortBadge } from "@/components/hubs/hub-telemetry";
+import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
+import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import type { HardwareHighlight } from "@/hubs";
 import { m } from "@/paraglide/messages";
@@ -19,8 +21,8 @@ import { CameraToolbar } from "./camera-toolbar";
 import type { DirectionalCameraView } from "./camera-view-popover";
 import { CameraZoomControls } from "./camera-zoom-controls";
 import type { HubIndicatorsById } from "./hub-visuals";
-import { RobotScene, type RobotProjectionMode } from "./robot-scene";
-import { StabilityToggleButton } from "./stability-toggle-button";
+import { RobotScene } from "./robot-scene";
+import type { ViewportOrientationMode } from "./viewport-search";
 
 function ViewportHighlightPill({
   highlight,
@@ -82,8 +84,9 @@ interface RobotViewportProps {
   showAxes?: boolean;
   onToggleAxes?: () => void;
   showStability?: boolean;
-  onToggleStability?: () => void;
   inverted?: boolean;
+  orientationMode?: ViewportOrientationMode;
+  onChangeOrientationMode?: (mode: ViewportOrientationMode) => void;
   defaultTarget?: Vec3Tuple;
   defaultCameraPos?: Vec3Tuple;
   showToolbar?: boolean;
@@ -103,8 +106,9 @@ export function RobotViewport({
   showAxes = true,
   onToggleAxes,
   showStability = false,
-  onToggleStability,
   inverted = false,
+  orientationMode,
+  onChangeOrientationMode,
   defaultTarget,
   defaultCameraPos,
   showToolbar = true,
@@ -113,22 +117,13 @@ export function RobotViewport({
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<RobotScene | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
-  const [projectionMode, setProjectionMode] =
-    useState<RobotProjectionMode>("perspective");
 
   const handleSelectView = (view: DirectionalCameraView) => {
     sceneRef.current?.setCameraView(view);
-    setProjectionMode("orthographic");
-  };
-
-  const handleChangeProjection = (next: RobotProjectionMode) => {
-    sceneRef.current?.setProjectionMode(next);
-    setProjectionMode(next);
   };
 
   const handleResetCamera = () => {
     sceneRef.current?.resetCamera();
-    setProjectionMode("perspective");
   };
 
   useEffect(() => {
@@ -145,7 +140,6 @@ export function RobotViewport({
         defaultCameraPos,
       });
       sceneRef.current = scene;
-      setProjectionMode("perspective");
       scene.setGroundedFeet(groundedFeet);
       scene.update(solution);
       scene.updateGhost(ghostSolution);
@@ -221,22 +215,43 @@ export function RobotViewport({
       {showToolbar && (
         <div className="pointer-events-none absolute inset-x-2.5 top-2.5 flex flex-wrap items-start justify-between gap-2">
           <CameraToolbar
-            projectionMode={projectionMode}
             onSelectView={handleSelectView}
-            onChangeProjection={handleChangeProjection}
             className="pointer-events-auto"
           >
+            {orientationMode && onChangeOrientationMode && (
+              <div
+                role="group"
+                aria-label={m.viewport_orientation_label()}
+                className="flex items-center gap-0.5"
+              >
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={orientationMode === "upright"}
+                  onClick={() => onChangeOrientationMode("upright")}
+                >
+                  {m.viewport_orientation_upright()}
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-pressed={orientationMode === "inverted"}
+                  onClick={() => onChangeOrientationMode("inverted")}
+                >
+                  {m.viewport_orientation_inverted()}
+                </Button>
+              </div>
+            )}
+            {orientationMode && onChangeOrientationMode && onToggleAxes && (
+              <Separator
+                orientation="vertical"
+                className="mx-0.5 h-4 data-vertical:self-center"
+              />
+            )}
             {onToggleAxes && (
               <AxesToggleButton
                 showAxes={showAxes}
                 onToggle={onToggleAxes}
-                inactiveVariant="ghost"
-              />
-            )}
-            {onToggleStability && (
-              <StabilityToggleButton
-                showStability={showStability}
-                onToggle={onToggleStability}
                 inactiveVariant="ghost"
               />
             )}

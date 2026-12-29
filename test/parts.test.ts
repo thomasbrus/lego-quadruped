@@ -443,8 +443,9 @@ describe("parts schematic models", () => {
 
   it("frames every catalog part so its X, Y, and Z axis labels fit inside the default preview viewport", () => {
     const fov = 38;
+    const aspect = 350 / 256;
     const cameraDirection = new THREE.Vector3(0.78, 0.52, 0.82).normalize();
-    const camera = new THREE.PerspectiveCamera(fov, 350 / 256, 0.1, 200);
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -200, 200);
 
     for (const part of PARTS_CATALOG) {
       const group = part.buildMesh();
@@ -453,7 +454,13 @@ describe("parts schematic models", () => {
       const sphere = box.getBoundingSphere(new THREE.Sphere());
       const radius = Math.max(sphere.radius, 1);
       const distance = computePreviewCameraDistance(size, radius, fov);
+      const halfHeight = distance * Math.tan(THREE.MathUtils.degToRad(fov / 2));
+      const halfWidth = halfHeight * aspect;
 
+      camera.left = -halfWidth;
+      camera.right = halfWidth;
+      camera.top = halfHeight;
+      camera.bottom = -halfHeight;
       camera.position
         .copy(sphere.center)
         .addScaledVector(cameraDirection, distance);

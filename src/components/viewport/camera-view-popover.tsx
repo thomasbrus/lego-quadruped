@@ -49,7 +49,7 @@ export function CameraViewPopover({ onSelectView }: CameraViewPopoverProps) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<Button variant="ghost" size="sm" />}>
-        {m.viewport_camera_views()}
+        {m.viewport_camera()}
         <ChevronDownIcon data-icon="inline-end" className="size-3.5" />
       </PopoverTrigger>
       <PopoverContent side="bottom" align="start" className="w-56">

@@ -33,6 +33,7 @@ import { RobotViewport } from "@/components/viewport/robot-viewport";
 import {
   validateViewportDisplaySearch,
   type ViewportDisplaySearch,
+  type ViewportOrientationMode,
 } from "@/components/viewport/viewport-search";
 import { useRobotGamepad } from "@/hooks/use-robot-gamepad";
 import {
@@ -142,8 +143,11 @@ function RobotPage() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
 
-  const showAxes = search.axes ?? true;
-  const showStability = search.stability ?? false;
+  const showAxes = search.axes ?? false;
+  const orientationMode: ViewportOrientationMode =
+    search.orientation ?? "upright";
+  const inverted = orientationMode === "inverted";
+  const showStability = !inverted;
 
   const {
     controller,
@@ -435,12 +439,22 @@ function RobotPage() {
             hubIndicators={hubSnapshot.hubs}
             showAxes={showAxes}
             onToggleAxes={() =>
-              updateSearch({ axes: showAxes ? false : undefined })
+              updateSearch({ axes: showAxes ? undefined : true })
             }
             showStability={showStability}
-            onToggleStability={() =>
-              updateSearch({ stability: showStability ? undefined : true })
-            }
+            inverted={inverted}
+            orientationMode={orientationMode}
+            onChangeOrientationMode={(nextMode) => {
+              if (nextMode === "inverted" && gaitSnapshot.imuLeveling) {
+                gaitController.setImuLeveling(false);
+              }
+              if (nextMode === "upright" && !gaitSnapshot.active) {
+                gaitController.resetWorldOrigin();
+              }
+              updateSearch({
+                orientation: nextMode === "upright" ? undefined : nextMode,
+              });
+            }}
             endControls={
               <IconButton
                 variant="secondary"

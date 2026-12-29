@@ -6,20 +6,14 @@ import { SpacePanController } from "./space-pan-controller";
 export type CameraView =
   "iso" | "front" | "back" | "left" | "right" | "top" | "bottom";
 
-export type ProjectionMode = "perspective" | "orthographic";
-
 export interface CameraRigOptions {
   domElement: HTMLElement;
   fovDeg: number;
   near: number;
   far: number;
-  orthoNear: number;
-  orthoFar: number;
   aspect: number;
   defaultTarget: THREE.Vector3;
   defaultCameraPos: THREE.Vector3;
-  minDistance: number;
-  maxDistance: number;
   minZoom?: number;
   maxZoom?: number;
   zoomFactor?: number;
@@ -32,35 +26,30 @@ export interface CameraRigOptions {
 }
 
 export class CameraRig {
-  public readonly perspectiveCamera: THREE.PerspectiveCamera;
-  public readonly orthoCamera: THREE.OrthographicCamera;
-  public activeCamera: THREE.PerspectiveCamera | THREE.OrthographicCamera;
+  public readonly camera: THREE.OrthographicCamera;
   public readonly controls: OrbitControls;
   private readonly spacePanController: SpacePanController | null;
   private readonly defaultTarget: THREE.Vector3;
-  private readonly defaultCameraPos: THREE.Vector3;
+  private readonly defaultOffset: THREE.Vector3;
   private readonly defaultDistance: number;
-  private readonly orthoHalfHeight: number;
-  private readonly minDistance: number;
-  private readonly maxDistance: number;
+  private readonly frustumHalfHeight: number;
   private readonly minZoom: number;
   private readonly maxZoom: number;
   private readonly zoomFactor: number;
   private readonly onControlsChange?: () => void;
   private readonly onViewReset?: () => void;
   private readonly onViewSelected?: (view: CameraView) => void;
-  private projectionMode: ProjectionMode = "perspective";
   private currentView: CameraView = "iso";
 
   constructor(options: CameraRigOptions) {
     this.defaultTarget = options.defaultTarget.clone();
-    this.defaultCameraPos = options.defaultCameraPos.clone();
-    this.defaultDistance = this.defaultCameraPos.distanceTo(this.defaultTarget);
-    this.orthoHalfHeight =
+    this.defaultOffset = options.defaultCameraPos
+      .clone()
+      .sub(this.defaultTarget);
+    this.defaultDistance = this.defaultOffset.length();
+    this.frustumHalfHeight =
       this.defaultDistance *
       Math.tan(THREE.MathUtils.degToRad(options.fovDeg / 2));
-    this.minDistance = options.minDistance;
-    this.maxDistance = options.maxDistance;
     this.minZoom = options.minZoom ?? 0.4;
     this.maxZoom = options.maxZoom ?? 4;
     this.zoomFactor = options.zoomFactor ?? 1.25;
@@ -68,29 +57,21 @@ export class CameraRig {
     this.onViewReset = options.onViewReset;
     this.onViewSelected = options.onViewSelected;
 
-    this.perspectiveCamera = new THREE.PerspectiveCamera(
-      options.fovDeg,
-      options.aspect,
+    this.camera = new THREE.OrthographicCamera(
+      -1,
+      1,
+      1,
+      -1,
       options.near,
       options.far
     );
-    this.orthoCamera = new THREE.OrthographicCamera(
-      -1,
-      1,
-      1,
-      -1,
-      options.orthoNear,
-      options.orthoFar
-    );
-    this.activeCamera = this.perspectiveCamera;
+    this.setAspect(options.aspect);
 
-    this.controls = new OrbitControls(this.activeCamera, options.domElement);
+    this.controls = new OrbitControls(this.camera, options.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.enablePan = options.enablePan ?? true;
     this.controls.enableZoom = options.enableZoom ?? true;
-    this.controls.minDistance = this.minDistance;
-    this.controls.maxDistance = this.maxDistance;
     this.controls.minZoom = this.minZoom;
     this.controls.maxZoom = this.maxZoom;
     this.controls.addEventListener("change", this.handleControlsChange);
@@ -113,100 +94,66 @@ export class CameraRig {
   }
 
   public setAspect(aspect: number): void {
-    this.perspectiveCamera.aspect = aspect;
-    this.perspectiveCamera.updateProjectionMatrix();
-
-    const halfWidth = this.orthoHalfHeight * aspect;
-    this.orthoCamera.left = -halfWidth;
-    this.orthoCamera.right = halfWidth;
-    this.orthoCamera.top = this.orthoHalfHeight;
-    this.orthoCamera.bottom = -this.orthoHalfHeight;
-    this.orthoCamera.updateProjectionMatrix();
+    const halfWidth = this.frustumHalfHeight * aspect;
+    this.camera.left = -halfWidth;
+    this.camera.right = halfWidth;
+    this.camera.top = this.frustumHalfHeight;
+    this.camera.bottom = -this.frustumHalfHeight;
+    this.camera.updateProjectionMatrix();
   }
 
-  public setProjectionMode(mode: ProjectionMode): boolean {
-    if (this.projectionMode === mode) return false;
-
-    const target = this.controls.target;
-    if (mode === "orthographic") {
-      const offset = this.perspectiveCamera.position.clone().sub(target);
-      const currentDistance = offset.length() || this.defaultDistance;
-      this.orthoCamera.position.copy(this.perspectiveCamera.position);
-      this.orthoCamera.zoom = THREE.MathUtils.clamp(
-        this.defaultDistance / currentDistance,
-        this.minZoom,
-        this.maxZoom
-      );
-      this.orthoCamera.updateProjectionMatrix();
-      this.activeCamera = this.orthoCamera;
-    } else {
-      const offset = this.orthoCamera.position.clone().sub(target);
-      const nextDistance = THREE.MathUtils.clamp(
-        this.defaultDistance / this.orthoCamera.zoom,
-        this.minDistance,
-        this.maxDistance
-      );
-      if (offset.lengthSq() > 0) {
-        offset.setLength(nextDistance);
-      } else {
-        offset.copy(this.defaultCameraPos).sub(this.defaultTarget);
-      }
-      this.perspectiveCamera.position.copy(target).add(offset);
-      this.activeCamera = this.perspectiveCamera;
-    }
-
-    this.projectionMode = mode;
-    this.controls.object = this.activeCamera;
-    this.controls.update();
-    return true;
+  private resolveTarget(focusXZ?: { x: number; z: number }): THREE.Vector3 {
+    return new THREE.Vector3(
+      focusXZ ? focusXZ.x : this.defaultTarget.x,
+      this.defaultTarget.y,
+      focusXZ ? focusXZ.z : this.defaultTarget.z
+    );
   }
 
-  public resetCamera(): void {
-    this.projectionMode = "perspective";
+  public resetCamera(focusXZ?: { x: number; z: number }): void {
+    const target = this.resolveTarget(focusXZ);
     this.currentView = "iso";
-    this.activeCamera = this.perspectiveCamera;
-    this.controls.object = this.perspectiveCamera;
-    this.orthoCamera.zoom = 1;
-    this.orthoCamera.updateProjectionMatrix();
-    this.perspectiveCamera.position.copy(this.defaultCameraPos);
-    this.controls.target.copy(this.defaultTarget);
+    this.camera.zoom = 1;
+    this.camera.updateProjectionMatrix();
+    this.camera.position.copy(target).add(this.defaultOffset);
+    this.controls.target.copy(target);
     this.onViewReset?.();
     this.controls.update();
   }
 
-  public setCameraView(view: CameraView): void {
+  public setCameraView(
+    view: CameraView,
+    focusXZ?: { x: number; z: number }
+  ): void {
     if (view === "iso") {
-      this.resetCamera();
+      this.resetCamera(focusXZ);
       return;
     }
 
-    this.projectionMode = "orthographic";
     this.currentView = view;
-    this.activeCamera = this.orthoCamera;
-    this.controls.object = this.orthoCamera;
-    this.orthoCamera.zoom = 1;
-    this.orthoCamera.updateProjectionMatrix();
+    this.camera.zoom = 1;
+    this.camera.updateProjectionMatrix();
 
     const d = this.defaultDistance;
-    const t = this.defaultTarget;
+    const t = this.resolveTarget(focusXZ);
     switch (view) {
       case "front":
-        this.orthoCamera.position.set(t.x + d, t.y, t.z);
+        this.camera.position.set(t.x + d, t.y, t.z);
         break;
       case "back":
-        this.orthoCamera.position.set(t.x - d, t.y, t.z);
+        this.camera.position.set(t.x - d, t.y, t.z);
         break;
       case "left":
-        this.orthoCamera.position.set(t.x, t.y, t.z - d);
+        this.camera.position.set(t.x, t.y, t.z - d);
         break;
       case "right":
-        this.orthoCamera.position.set(t.x, t.y, t.z + d);
+        this.camera.position.set(t.x, t.y, t.z + d);
         break;
       case "top":
-        this.orthoCamera.position.set(t.x, t.y + d, t.z + 0.001);
+        this.camera.position.set(t.x, t.y + d, t.z + 0.001);
         break;
       case "bottom":
-        this.orthoCamera.position.set(t.x, t.y - d, t.z + 0.001);
+        this.camera.position.set(t.x, t.y - d, t.z + 0.001);
         break;
     }
 
@@ -224,30 +171,12 @@ export class CameraRig {
   }
 
   private zoomBy(factor: number): void {
-    if (this.projectionMode === "orthographic") {
-      this.orthoCamera.zoom = THREE.MathUtils.clamp(
-        this.orthoCamera.zoom / factor,
-        this.minZoom,
-        this.maxZoom
-      );
-      this.orthoCamera.updateProjectionMatrix();
-      this.controls.update();
-      return;
-    }
-
-    const offset = this.perspectiveCamera.position
-      .clone()
-      .sub(this.controls.target);
-    const currentDistance = offset.length();
-    if (currentDistance === 0) return;
-
-    const nextDistance = THREE.MathUtils.clamp(
-      currentDistance * factor,
-      this.minDistance,
-      this.maxDistance
+    this.camera.zoom = THREE.MathUtils.clamp(
+      this.camera.zoom / factor,
+      this.minZoom,
+      this.maxZoom
     );
-    offset.setLength(nextDistance);
-    this.perspectiveCamera.position.copy(this.controls.target).add(offset);
+    this.camera.updateProjectionMatrix();
     this.controls.update();
   }
 
@@ -258,12 +187,17 @@ export class CameraRig {
     this.controls.target.x += dx;
     this.controls.target.y += dy;
     this.controls.target.z += dz;
-    this.perspectiveCamera.position.x += dx;
-    this.perspectiveCamera.position.y += dy;
-    this.perspectiveCamera.position.z += dz;
-    this.orthoCamera.position.x += dx;
-    this.orthoCamera.position.y += dy;
-    this.orthoCamera.position.z += dz;
+    this.camera.position.x += dx;
+    this.camera.position.y += dy;
+    this.camera.position.z += dz;
+  }
+
+  public centerTargetXZ(x: number, z: number): void {
+    this.translateTarget(
+      x - this.controls.target.x,
+      0,
+      z - this.controls.target.z
+    );
   }
 
   public update(): boolean {

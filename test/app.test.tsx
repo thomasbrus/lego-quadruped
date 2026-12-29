@@ -225,11 +225,11 @@ describe("RobotPage", () => {
     expect(screen.queryByText(/Drag to orbit/i)).not.toBeInTheDocument();
 
     // Camera controls matching the submodel detail viewport
-    const orthoBtn = screen.getByRole("button", { name: "Ortho" });
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
-    expect(orthoBtn).toHaveAttribute("aria-keyshortcuts", "0");
+    expect(
+      screen.queryByRole("button", { name: "Ortho" })
+    ).not.toBeInTheDocument();
 
-    const viewMenuBtn = screen.getByRole("button", { name: "View" });
+    const cameraMenuBtn = screen.getByRole("button", { name: "Camera" });
     const views = [
       ["Front", "1"],
       ["Back", "2"],
@@ -240,37 +240,15 @@ describe("RobotPage", () => {
     ] as const;
 
     for (const [view, key] of views) {
-      await user.click(viewMenuBtn);
+      await user.click(cameraMenuBtn);
       const popover = screen.getByRole("dialog");
       const btn = within(popover).getByRole("button", { name: view });
       expect(btn).toBeInTheDocument();
       expect(btn).toHaveAttribute("aria-keyshortcuts", key);
       expect(within(btn).getByText(key)).toBeInTheDocument();
       await user.click(btn);
-      expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     }
-
-    await user.click(orthoBtn);
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
-
-    // Pressing 0 toggles orthographic projection
-    await user.keyboard("0");
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
-    await user.keyboard("0");
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
-
-    // Pressing 1-6 triggers the corresponding camera view
-    for (const [, key] of views) {
-      if (orthoBtn.getAttribute("aria-pressed") === "true") {
-        await user.click(orthoBtn);
-      }
-      expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
-      await user.keyboard(key);
-      expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
-    }
-
-    await user.click(orthoBtn);
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
 
     expect(screen.getByRole("button", { name: "Zoom in" })).toBeInTheDocument();
     expect(
@@ -278,13 +256,12 @@ describe("RobotPage", () => {
     ).toBeInTheDocument();
     const resetBtn = screen.getByRole("button", { name: "Reset camera" });
     await user.click(resetBtn);
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
 
-    // Axes toggle
+    // Axes toggle (off by default on the robot view)
     const axesBtn = screen.getByRole("button", { name: "Axes" });
-    expect(axesBtn).toHaveAttribute("aria-pressed", "true");
-    await user.click(axesBtn);
     expect(axesBtn).toHaveAttribute("aria-pressed", "false");
+    await user.click(axesBtn);
+    expect(axesBtn).toHaveAttribute("aria-pressed", "true");
 
     // Mobile drawer toggle lives on top of the viewport
     const controlsBtn = within(viewport).getByRole("button", {
@@ -362,10 +339,10 @@ describe("RobotPage", () => {
 
   it("persists axes display toggle in URL search params and restores it on reload", async () => {
     const user = userEvent.setup();
-    const { router } = renderApp("/?axes=false");
+    const { router } = renderApp("/?axes=true");
 
     const axesBtn = await screen.findByRole("button", { name: "Axes" });
-    expect(axesBtn).toHaveAttribute("aria-pressed", "false");
+    expect(axesBtn).toHaveAttribute("aria-pressed", "true");
 
     const nav = screen.getByRole("navigation", { name: "Primary navigation" });
     const navLinks = within(nav).getAllByRole("link");
@@ -381,7 +358,28 @@ describe("RobotPage", () => {
     );
 
     await user.click(axesBtn);
-    expect(axesBtn).toHaveAttribute("aria-pressed", "true");
+    expect(axesBtn).toHaveAttribute("aria-pressed", "false");
+    expect(router.state.location.search).toEqual({});
+
+    const orientationGroup = screen.getByRole("group", {
+      name: "Robot orientation",
+    });
+    const uprightBtn = within(orientationGroup).getByRole("button", {
+      name: "Upright",
+    });
+    const invertedBtn = within(orientationGroup).getByRole("button", {
+      name: "Inverted",
+    });
+
+    expect(uprightBtn).toHaveAttribute("aria-pressed", "true");
+    expect(invertedBtn).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(invertedBtn);
+    expect(invertedBtn).toHaveAttribute("aria-pressed", "true");
+    expect(router.state.location.search).toEqual({ orientation: "inverted" });
+
+    await user.click(uprightBtn);
+    expect(uprightBtn).toHaveAttribute("aria-pressed", "true");
     expect(router.state.location.search).toEqual({});
   });
 
@@ -571,17 +569,19 @@ describe("PartsPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("1 submodel")).toBeInTheDocument();
 
-    const orthoBtn = screen.getByRole("button", { name: "Ortho" });
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.queryByRole("button", { name: "Ortho" })
+    ).not.toBeInTheDocument();
 
-    const viewMenuBtn = screen.getByRole("button", { name: "View" });
-    await user.click(viewMenuBtn);
+    const cameraMenuBtn = screen.getByRole("button", { name: "Camera" });
+    await user.click(cameraMenuBtn);
     await user.click(screen.getByRole("button", { name: "Front" }));
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
+    expect(
+      screen.queryByRole("button", { name: "Front" })
+    ).not.toBeInTheDocument();
 
     const resetBtn = screen.getByRole("button", { name: "Reset camera" });
     await user.click(resetBtn);
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
 
     const axesBtn = screen.getByRole("button", { name: "Axes" });
     expect(axesBtn).toHaveAttribute("aria-pressed", "true");
@@ -746,11 +746,11 @@ describe("SubmodelsPage", () => {
       "/submodels"
     );
 
-    const orthoBtn = screen.getByRole("button", { name: "Ortho" });
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
-    expect(orthoBtn).toHaveAttribute("aria-keyshortcuts", "0");
+    expect(
+      screen.queryByRole("button", { name: "Ortho" })
+    ).not.toBeInTheDocument();
 
-    const viewMenuBtn = screen.getByRole("button", { name: "View" });
+    const cameraMenuBtn = screen.getByRole("button", { name: "Camera" });
     expect(
       screen.queryByRole("button", { name: "Front" })
     ).not.toBeInTheDocument();
@@ -765,26 +765,16 @@ describe("SubmodelsPage", () => {
     ] as const;
 
     for (const [view, key] of submodelViews) {
-      await user.click(viewMenuBtn);
+      await user.click(cameraMenuBtn);
       const btn = screen.getByRole("button", { name: view });
       expect(btn).toBeInTheDocument();
       expect(btn).toHaveAttribute("aria-keyshortcuts", key);
       expect(within(btn).getByText(key)).toBeInTheDocument();
       await user.click(btn);
-      expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
       expect(
         screen.queryByRole("button", { name: view })
       ).not.toBeInTheDocument();
     }
-
-    await user.click(orthoBtn);
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
-    await user.keyboard("3");
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
-    await user.keyboard("0");
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
-    await user.click(orthoBtn);
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "true");
 
     expect(screen.getByRole("button", { name: "Zoom in" })).toBeInTheDocument();
     expect(
@@ -793,7 +783,6 @@ describe("SubmodelsPage", () => {
     const resetBtn = screen.getByRole("button", { name: "Reset camera" });
     expect(resetBtn).toBeInTheDocument();
     await user.click(resetBtn);
-    expect(orthoBtn).toHaveAttribute("aria-pressed", "false");
 
     expect(
       screen.queryByRole("button", { name: "Frame" })
@@ -936,7 +925,7 @@ describe("SetupPage", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText("Upside down")).not.toBeInTheDocument();
 
-    // Home Legs shows Leg Homing controls and allows resetting homing
+    // Home Legs shows Leg Homing controls and allows forgetting homing
     await user.click(
       within(stepper).getByRole("button", { name: /Home Legs/ })
     );

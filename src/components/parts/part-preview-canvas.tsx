@@ -8,11 +8,7 @@ import type { DirectionalCameraView } from "@/components/viewport/camera-view-po
 import { CameraZoomControls } from "@/components/viewport/camera-zoom-controls";
 import { m } from "@/paraglide/messages";
 
-import {
-  PartPreviewScene,
-  type PreviewGridMode,
-  type PreviewProjectionMode,
-} from "./part-preview-scene";
+import { PartPreviewScene, type PreviewGridMode } from "./part-preview-scene";
 
 interface PartPreviewCanvasProps {
   partName: string;
@@ -38,22 +34,13 @@ export function PartPreviewCanvas({
   const containerRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<PartPreviewScene | null>(null);
   const [webglUnavailable, setWebglUnavailable] = useState(false);
-  const [projectionMode, setProjectionMode] =
-    useState<PreviewProjectionMode>("perspective");
 
   const handleSelectView = (view: DirectionalCameraView) => {
     sceneRef.current?.setCameraView(view);
-    setProjectionMode("orthographic");
-  };
-
-  const handleChangeProjection = (next: PreviewProjectionMode) => {
-    sceneRef.current?.setProjectionMode(next);
-    setProjectionMode(next);
   };
 
   const handleResetCamera = () => {
     sceneRef.current?.resetCamera();
-    setProjectionMode("perspective");
   };
 
   useEffect(() => {
@@ -68,7 +55,6 @@ export function PartPreviewCanvas({
         enablePan,
       });
       sceneRef.current = scene;
-      setProjectionMode("perspective");
 
       return () => {
         scene.dispose();
@@ -110,9 +96,7 @@ export function PartPreviewCanvas({
 
       {showViewControls && (
         <CameraToolbar
-          projectionMode={projectionMode}
           onSelectView={handleSelectView}
-          onChangeProjection={handleChangeProjection}
           className="absolute top-2.5 left-2.5"
         />
       )}
