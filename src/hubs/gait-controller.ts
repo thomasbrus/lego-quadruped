@@ -1,9 +1,17 @@
-import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
+import { DEFAULT_ROBOT_CONFIG, getHubDisplayYawDeg } from "@/assembly";
 import {
   ALL_GROUNDED_FEET,
   CRAWL_LEG_SEQUENCE,
+  GAIT_FAULT_LIGHT_COLOR,
+  GAIT_LIGHT_COLORS,
+  GAIT_STOPPING_LIGHT_COLOR,
+  GAIT_TYPE_MATRICES,
+  LEG_IDS,
+  MATRIX_EXPRESSIONS,
+  STANCE_SQUARE_TOLERANCE_STUDS,
   TROT_DIAGONAL_PAIRS,
   ZERO_GAIT_COMMAND,
+  analyzeStanceSquareness,
   clamp,
   cloneWorldFeet,
   computeImuLevelingOrientation,
@@ -14,19 +22,33 @@ import {
   createGroundedFeetExcept,
   estimateStanceCenterPose,
   extractMotorsByLeg,
+  getFootContactMatrix,
+  getGaitDirectionMatrix,
+  getGaitSoundCueTones,
+  getGaitTypeSoundCue,
+  getImuLevelingMatrix,
+  getOrientedMatrixPixels,
+  getSpeedLevelMatrix,
+  getSpeedStepTones,
   isGaitCommandZero,
+  isStanceSquare,
+  planRecoveryFootStep,
   planTrotLiftStep,
   selectCrawlLegSequence,
   selectInitialCrawlLegIndex,
   selectInitialTrotPairIndex,
+  selectNextRecoveryLeg,
   solveRobotBodyPose,
   solveRobotFromMotorAngles,
   type BodyPose,
   type DiagonalPair,
   type GaitCommand,
+  type GaitSoundCue,
   type GaitType,
+  type HubLightColor,
   type LegId,
   type LegMotorAngles,
+  type Matrix5x5,
   type RobotConfig,
   type Vec3,
   type WalkEnvelope,
@@ -44,8 +66,11 @@ export type GaitFaultReason = "stall" | "unreachable";
 export interface GaitSnapshot {
   readonly active: boolean;
   readonly stopping: boolean;
+  readonly recovering: boolean;
+  readonly stanceSquare: boolean;
   readonly gaitType: GaitType;
   readonly imuLeveling: boolean;
+  readonly effectsEnabled: boolean;
   readonly command: GaitCommand;
   readonly speedScale: number;
   readonly phase: GaitPhase;
@@ -55,6 +80,11 @@ export interface GaitSnapshot {
   readonly worldFootAnchors: Record<LegId, Vec3>;
   readonly stepCount: number;
   readonly fault: GaitFaultReason | null;
+}
+
+export interface RecoverStanceOptions {
+  readonly resetOriginOnComplete?: boolean;
+  readonly onComplete?: () => void;
 }
 
 /**
@@ -81,13 +111,25 @@ type GaitListener = () => void;
 
 const GAIT_SETTLE_TOLERANCE_DEG = Math.max(DEFAULT_ANGLE_TOLERANCE_DEG, 3);
 const DEFAULT_GAIT_SPEED_SCALE = 1;
+const OVERLAY_DURATION_MS = 900;
+const SETTLED_SOUND_COOLDOWN_MS = 1500;
+const MAX_RECOVERY_STEPS = 8;
+const LIFTED_FOOT_CLEARANCE_THRESHOLD_STUDS = 0.25;
+
+function lightColorKey(color: HubLightColor): string {
+  return `${color.h},${color.s},${color.v}`;
+}
+
+function matrixKey(pixels: readonly number[]): string {
+  return pixels.join(",");
+}
 
 /**
- * Telemetry-driven gait controller (static crawl and dynamic diagonal trot).
+ * Telemetry-driven gait controller (crawl and trot).
  *
  * Subscribes to `DualHubController` telemetry and advances through stability-verified
- * `runTarget` phases (`shift` -> `lift` -> `swing` -> `place` -> `advance`) only after
- * live hub telemetry confirms motors have converged and no tilt/stall fault occurred.
+ * `runTarget` phases (`shift` -> `lift` -> `swing` -> `place` -> `advance`)
+ * only after live hub telemetry confirms motors have converged and no stall fault occurred.
  */
 export class GaitController {
   private readonly hubController: DualHubController;
@@ -98,8 +140,11 @@ export class GaitController {
 
   private active = false;
   private stopping = false;
+  private recovering = false;
   private gaitType: GaitType = "crawl";
   private imuLeveling = false;
+  private effectsEnabled = true;
+  private feedbackActive = false;
   private command: GaitCommand = ZERO_GAIT_COMMAND;
   private speedScale = DEFAULT_GAIT_SPEED_SCALE;
   private phase: GaitPhase = "idle";
@@ -109,6 +154,14 @@ export class GaitController {
   private worldFootAnchors: Record<LegId, Vec3>;
   private stepCount = 0;
   private fault: GaitFaultReason | null = null;
+
+  private overlayMatrix: Matrix5x5 | null = null;
+  private overlayTimer: ReturnType<typeof setTimeout> | null = null;
+  private visualsOwned = false;
+  private lastLightKey: string | null = null;
+  private lastFrontMatrixKey: string | null = null;
+  private lastRearMatrixKey: string | null = null;
+  private lastSettledSoundAtMs = 0;
 
   private legSequence: readonly LegId[] = CRAWL_LEG_SEQUENCE;
   private legIndex = 0;
@@ -130,6 +183,13 @@ export class GaitController {
   private pendingTargetMotors: Record<LegId, LegMotorAngles> | null = null;
   private phaseCommandDispatched = false;
   private immediateSettleTimer: ReturnType<typeof setTimeout> | null = null;
+  private recoveryTargetCenter: BodyPose | null = null;
+  private recoveryTargetFeet: Record<LegId, Vec3> | null = null;
+  private recoveryStepsTaken = 0;
+  private recoveryResetOriginOnComplete = false;
+  private recoveryOnComplete: (() => void) | null = null;
+  private recoveryUnreachableLegs = new Set<LegId>();
+  private recoveryPlacingLifted = false;
   private snapshot: GaitSnapshot;
 
   constructor(
@@ -152,7 +212,9 @@ export class GaitController {
   }
 
   public detach(): void {
+    this.clearOverlayTimer();
     this.abort(null);
+    this.clearOwnedVisuals();
     this.unsubscribeHub?.();
     this.unsubscribeHub = null;
   }
@@ -172,16 +234,100 @@ export class GaitController {
     return this.envelope;
   }
 
-  public setGaitType(gaitType: GaitType): void {
-    if (this.gaitType === gaitType || this.active) return;
-    this.gaitType = gaitType;
+  public setEffectsEnabled(enabled: boolean): void {
+    if (this.effectsEnabled === enabled) return;
+    this.effectsEnabled = enabled;
+    if (!enabled) {
+      this.clearOverlayTimer();
+      this.overlayMatrix = null;
+      if (this.visualsOwned) {
+        this.clearOwnedVisuals();
+      }
+      this.hubController.stopHubSound();
+    } else {
+      this.syncHubVisuals();
+    }
     this.emit();
+  }
+
+  public setFeedbackActive(active: boolean): void {
+    if (this.feedbackActive === active) return;
+    this.feedbackActive = active;
+    if (!active) {
+      this.clearOverlayTimer();
+      this.overlayMatrix = null;
+    }
+    this.syncHubVisuals();
+  }
+
+  public notifyBlockedGaitSwitch(): void {
+    this.playCue("gait-blocked");
+  }
+
+  public notifySpeedLimit(): void {
+    this.showTransientOverlay(getSpeedLevelMatrix(this.speedScale));
+    this.playCue("gait-speed-limit");
+  }
+
+  public notifyControlTaken(): void {
+    this.playCue("control-take");
+  }
+
+  public notifyControlReleased(): void {
+    this.playCue("control-release");
+  }
+
+  public notifyModeSwitch(mode: "pose" | "sequence" | "gait"): void {
+    this.playCue(
+      mode === "pose"
+        ? "mode-pose"
+        : mode === "sequence"
+          ? "mode-sequence"
+          : "mode-gait"
+    );
+  }
+
+  public notifyResetPose(): void {
+    this.playCue("reset-pose");
+  }
+
+  public notifySequenceSelected(): void {
+    this.playCue("sequence-select");
+  }
+
+  public notifySequenceSpeed(speedScale: number): void {
+    if (!this.effectsEnabled) return;
+    this.hubController.playHubSound("front", getSpeedStepTones(speedScale));
+  }
+
+  public notifySequenceStop(): void {
+    this.playCue("sequence-stop");
+  }
+
+  public notifyEmergencyStop(): void {
+    this.playCue("emergency-stop");
+  }
+
+  public setGaitType(gaitType: GaitType): void {
+    if (this.active) {
+      this.notifyBlockedGaitSwitch();
+      return;
+    }
+    if (this.gaitType === gaitType) return;
+    this.gaitType = gaitType;
+    this.clearOverlayTimer();
+    this.overlayMatrix = null;
+    this.emit();
+    this.syncHubVisuals();
+    this.playCue(getGaitTypeSoundCue(gaitType));
   }
 
   public setImuLeveling(enabled: boolean): void {
     if (this.imuLeveling === enabled) return;
     this.imuLeveling = enabled;
     this.emit();
+    this.showTransientOverlay(getImuLevelingMatrix(enabled));
+    this.playCue(enabled ? "gait-imu-on" : "gait-imu-off");
   }
 
   public setSpeedScale(speedScale: number): void {
@@ -189,6 +335,10 @@ export class GaitController {
     if (Math.abs(next - this.speedScale) < 1e-4) return;
     this.speedScale = next;
     this.emit();
+    this.showTransientOverlay(getSpeedLevelMatrix(next));
+    if (this.effectsEnabled) {
+      this.hubController.playHubSound("front", getSpeedStepTones(next));
+    }
   }
 
   public setCommand(command: GaitCommand): void {
@@ -203,14 +353,29 @@ export class GaitController {
   /** Resets world foot anchors back to the origin (e.g. after Reset Pose). */
   public resetWorldOrigin(): void {
     if (this.active) return;
-    this.worldFootAnchors = computeNominalWorldFeet(this.config);
+    const nominal = computeNominalWorldFeet(this.config);
+    const alreadyNominal =
+      this.fault === null &&
+      LEG_IDS.every(
+        (id) =>
+          this.groundedFeet[id] &&
+          Math.abs(this.worldFootAnchors[id].x - nominal[id].x) < 1e-4 &&
+          Math.abs(this.worldFootAnchors[id].y - nominal[id].y) < 1e-4 &&
+          Math.abs(this.worldFootAnchors[id].z - nominal[id].z) < 1e-4
+      );
+    if (alreadyNominal) return;
+    this.worldFootAnchors = nominal;
     this.groundedFeet = { ...ALL_GROUNDED_FEET };
     this.fault = null;
     this.emit();
+    this.syncHubVisuals();
   }
 
   /** Starts walking in the specified direction (or updates direction if already walking). */
-  public start(command: GaitCommand): void {
+  public start(
+    command: GaitCommand,
+    options?: { playStartSound?: boolean }
+  ): void {
     const hubSnap = this.hubController.getSnapshot();
     if (!hubSnap.connected || !hubSnap.allSlidersHomed) return;
     if (isGaitCommandZero(command)) return;
@@ -222,17 +387,25 @@ export class GaitController {
     };
     this.fault = null;
     this.stopping = false;
+    this.recoveryResetOriginOnComplete = false;
+    this.recoveryOnComplete = null;
 
     if (this.active) {
       this.emit();
+      this.syncHubVisuals();
       return;
     }
 
+    if (options?.playStartSound) {
+      this.playCue("gait-start");
+    }
+
+    const activeEnvelope = this.getWalkEnvelope();
     this.active = true;
     this.groundedFeet = { ...ALL_GROUNDED_FEET };
     const startCenter = estimateStanceCenterPose(
       this.worldFootAnchors,
-      this.envelope.walkHeight
+      activeEnvelope.walkHeight
     );
     this.legSequence = selectCrawlLegSequence(this.command);
     this.legIndex = selectInitialCrawlLegIndex(
@@ -260,13 +433,127 @@ export class GaitController {
   }
 
   /**
-   * Gracefully stops the gait: if a leg is currently lifted, places it safely
-   * onto the ground and settles into a 4-foot stance before going idle.
+   * Gracefully stops the gait: places any lifted leg(s), squares up out-of-position
+   * feet into a nominal rectangle one leg at a time, and settles to neutral height.
    */
   public requestStop(): void {
     if (!this.active) return;
     this.stopping = true;
     this.emit();
+    this.syncHubVisuals();
+  }
+
+  /**
+   * Safely recovers the robot into a level neutral nominal rectangle stance:
+   * places any lifted foot straight down, steps out-of-square feet one at a time
+   * back to their nominal corners, and levels the body at nominal height.
+   */
+  public recoverStance(options?: RecoverStanceOptions): boolean {
+    const hubSnap = this.hubController.getSnapshot();
+    if (!hubSnap.connected || !hubSnap.allSlidersHomed || this.active) {
+      return false;
+    }
+
+    this.fault = null;
+    this.active = true;
+    this.stopping = true;
+    this.recovering = true;
+    this.recoveryResetOriginOnComplete =
+      options?.resetOriginOnComplete ?? false;
+    this.recoveryOnComplete = options?.onComplete ?? null;
+    this.recoveryStepsTaken = 0;
+    this.recoveryUnreachableLegs.clear();
+    this.recoveryPlacingLifted = false;
+    this.pendingFoothold = null;
+    this.pendingTrotFootholds = null;
+    this.shiftedBodyPose = null;
+    this.pendingTargetMotors = null;
+    this.phaseCommandDispatched = false;
+    this.activeLeg = null;
+    this.activeLegs = [];
+
+    const liveSolution = solveRobotFromMotorAngles(
+      this.config,
+      hubSnap.motorsByLeg,
+      this.worldFootAnchors,
+      { groundedFeet: this.groundedFeet }
+    );
+    const liftedLegs = LEG_IDS.filter(
+      (id) =>
+        !this.groundedFeet[id] ||
+        liveSolution.legs[id].achievedFootWorld.z - this.config.leg.tireRadius >
+          LIFTED_FOOT_CLEARANCE_THRESHOLD_STUDS
+    );
+
+    if (liftedLegs.length > 0) {
+      const landedFeet = cloneWorldFeet(this.worldFootAnchors);
+      for (const id of liftedLegs) {
+        const achieved = liveSolution.legs[id].achievedFootWorld;
+        landedFeet[id] = {
+          x: achieved.x,
+          y: achieved.y,
+          z: this.config.leg.tireRadius,
+        };
+      }
+      const straightDownSol = solveRobotBodyPose(
+        this.config,
+        liveSolution.bodyPose,
+        landedFeet
+      );
+      if (straightDownSol.feasible) {
+        this.worldFootAnchors = landedFeet;
+        this.recoveryPlacingLifted = true;
+        this.phase = "place";
+        this.activeLeg = liftedLegs[0]!;
+        this.activeLegs = liftedLegs;
+        this.dispatchMotors(
+          extractMotorsByLeg(straightDownSol),
+          this.speedScale * 0.85
+        );
+        return true;
+      }
+
+      const fallbackSol = solveRobotBodyPose(
+        this.config,
+        liveSolution.bodyPose,
+        this.worldFootAnchors
+      );
+      if (fallbackSol.feasible) {
+        this.recoveryPlacingLifted = true;
+        this.phase = "place";
+        this.activeLeg = liftedLegs[0]!;
+        this.activeLegs = liftedLegs;
+        this.dispatchMotors(
+          extractMotorsByLeg(fallbackSol),
+          this.speedScale * 0.85
+        );
+        return true;
+      }
+
+      this.groundedFeet = { ...ALL_GROUNDED_FEET };
+    }
+
+    const analysis = analyzeStanceSquareness(
+      this.config,
+      this.worldFootAnchors
+    );
+    this.recoveryTargetCenter = analysis.centerPose;
+    this.recoveryTargetFeet = analysis.nominalFeet;
+    this.phase = "idle";
+    this.emit();
+    this.advanceRecoveryPhase();
+    return true;
+  }
+
+  private clearRecoveryState(): void {
+    this.recovering = false;
+    this.recoveryTargetCenter = null;
+    this.recoveryTargetFeet = null;
+    this.recoveryStepsTaken = 0;
+    this.recoveryResetOriginOnComplete = false;
+    this.recoveryOnComplete = null;
+    this.recoveryUnreachableLegs.clear();
+    this.recoveryPlacingLifted = false;
   }
 
   private clearImmediateSettleTimer(): void {
@@ -280,7 +567,9 @@ export class GaitController {
     fault: GaitFaultReason | null,
     resetGroundedFeet: boolean
   ): void {
+    const finishedGracefulStop = this.stopping && fault === null;
     this.clearImmediateSettleTimer();
+    this.clearRecoveryState();
     this.active = false;
     this.stopping = false;
     this.phase = "idle";
@@ -296,7 +585,21 @@ export class GaitController {
     if (fault !== null || !resetGroundedFeet) {
       this.fault = fault;
     }
+    if (fault !== null) {
+      this.clearOverlayTimer();
+      this.overlayMatrix = null;
+    }
     this.emit();
+    this.syncHubVisuals();
+    if (fault !== null) {
+      this.playCue("gait-fault");
+    } else if (finishedGracefulStop) {
+      const now = Date.now();
+      if (now - this.lastSettledSoundAtMs >= SETTLED_SOUND_COOLDOWN_MS) {
+        this.lastSettledSoundAtMs = now;
+        this.playCue("gait-settled");
+      }
+    }
   }
 
   /** Immediately halts the gait without waiting for placement (used by E-Stop or disconnects). */
@@ -312,6 +615,12 @@ export class GaitController {
   }
 
   private handleTelemetry(hubSnap: DualHubSnapshot): void {
+    if (!hubSnap.connected) {
+      this.resetVisualCache();
+    } else if (this.shouldDisplayVisuals() && !this.visualsOwned) {
+      this.syncHubVisuals();
+    }
+
     if (!this.active) return;
 
     if (!hubSnap.connected || !hubSnap.allSlidersHomed) {
@@ -349,6 +658,42 @@ export class GaitController {
     this.phaseCommandDispatched = false;
     this.pendingTargetMotors = null;
 
+    if (this.recovering) {
+      if (this.phase === "place") {
+        if (this.recoveryPlacingLifted) {
+          this.recoveryPlacingLifted = false;
+          this.groundedFeet = { ...ALL_GROUNDED_FEET };
+          const analysis = analyzeStanceSquareness(
+            this.config,
+            this.worldFootAnchors
+          );
+          this.recoveryTargetCenter = analysis.centerPose;
+          this.recoveryTargetFeet = analysis.nominalFeet;
+        } else if (this.activeLeg && this.pendingFoothold) {
+          this.worldFootAnchors = {
+            ...this.worldFootAnchors,
+            [this.activeLeg]: { ...this.pendingFoothold.landingFoot },
+          };
+          this.groundedFeet = { ...ALL_GROUNDED_FEET };
+          this.pendingFoothold = null;
+        }
+      }
+
+      if (this.phase === "advance") {
+        this.groundedFeet = { ...ALL_GROUNDED_FEET };
+        this.activeLeg = null;
+        this.activeLegs = [];
+        this.shiftedBodyPose = null;
+        if (this.stopping) {
+          this.finishRecovery();
+          return;
+        }
+      }
+
+      this.advanceRecoveryPhase();
+      return;
+    }
+
     if (this.phase === "place") {
       if (this.gaitType === "trot" && this.pendingTrotFootholds) {
         this.worldFootAnchors = cloneWorldFeet(
@@ -383,11 +728,170 @@ export class GaitController {
     }
 
     if (this.stopping && (this.phase === "shift" || this.phase === "place")) {
-      this.dispatchAdvanceToCenter();
+      this.beginSquareUpRecovery();
       return;
     }
 
     this.advanceToNextPhase();
+  }
+
+  private beginSquareUpRecovery(): void {
+    const analysis = analyzeStanceSquareness(
+      this.config,
+      this.worldFootAnchors
+    );
+    this.recovering = true;
+    this.phase = "idle";
+    this.activeLeg = null;
+    this.activeLegs = [];
+    this.shiftedBodyPose = null;
+    this.recoveryTargetCenter = analysis.centerPose;
+    this.recoveryTargetFeet = analysis.nominalFeet;
+    this.recoveryStepsTaken = 0;
+    this.recoveryUnreachableLegs.clear();
+    this.recoveryPlacingLifted = false;
+    this.pendingFoothold = null;
+    this.pendingTrotFootholds = null;
+    this.advanceRecoveryPhase();
+  }
+
+  private finishRecovery(): void {
+    const onComplete = this.recoveryOnComplete;
+    const resetOrigin = this.recoveryResetOriginOnComplete;
+    if (resetOrigin) {
+      this.worldFootAnchors = computeNominalWorldFeet(this.config);
+    }
+    this.resetToIdle(null, true);
+    onComplete?.();
+  }
+
+  private advanceRecoveryPhase(): void {
+    if (!this.active) return;
+
+    if (!this.stopping) {
+      if (this.phase === "lift") {
+        this.dispatchPlace(true);
+        return;
+      }
+      if (this.phase === "swing") {
+        this.dispatchPlace(false);
+        return;
+      }
+
+      const startCenter = estimateStanceCenterPose(
+        this.worldFootAnchors,
+        this.envelope.walkHeight
+      );
+      this.clearRecoveryState();
+      this.legSequence = selectCrawlLegSequence(this.command);
+      this.legIndex = selectInitialCrawlLegIndex(
+        this.config,
+        this.worldFootAnchors,
+        startCenter,
+        this.legSequence
+      );
+      this.trotPairIndex = selectInitialTrotPairIndex(
+        this.config,
+        this.worldFootAnchors,
+        startCenter
+      );
+      this.phase = "idle";
+      this.advanceToNextPhase();
+      return;
+    }
+
+    switch (this.phase) {
+      case "shift": {
+        this.dispatchLift();
+        return;
+      }
+      case "lift": {
+        this.dispatchSwing();
+        return;
+      }
+      case "swing": {
+        this.dispatchPlace(false);
+        return;
+      }
+      case "advance": {
+        this.finishRecovery();
+        return;
+      }
+      case "idle":
+      case "place":
+      case "twist": {
+        if (this.recoveryTargetFeet) {
+          while (this.recoveryStepsTaken < MAX_RECOVERY_STEPS) {
+            const nextLeg = selectNextRecoveryLeg(
+              this.worldFootAnchors,
+              this.recoveryTargetFeet,
+              STANCE_SQUARE_TOLERANCE_STUDS,
+              this.recoveryUnreachableLegs
+            );
+            if (!nextLeg) break;
+            if (this.dispatchRecoveryShift(nextLeg)) {
+              return;
+            }
+            this.recoveryUnreachableLegs.add(nextLeg);
+          }
+        }
+        this.dispatchAdvanceToCenter(this.recoveryTargetCenter ?? undefined);
+        return;
+      }
+    }
+  }
+
+  private dispatchRecoveryShift(legId: LegId): boolean {
+    if (!this.recoveryTargetFeet) return false;
+    const hubSnap = this.hubController.getSnapshot();
+    const currentPose = solveRobotFromMotorAngles(
+      this.config,
+      hubSnap.motorsByLeg,
+      this.worldFootAnchors,
+      { groundedFeet: ALL_GROUNDED_FEET }
+    ).bodyPose;
+
+    const shift = computeWeightShiftPose(
+      this.config,
+      currentPose,
+      this.worldFootAnchors,
+      legId,
+      this.envelope.walkHeight,
+      this.envelope.stepHeight
+    );
+    if (!shift) return false;
+
+    const foothold = planRecoveryFootStep(
+      this.config,
+      shift.bodyPose,
+      this.worldFootAnchors,
+      legId,
+      this.recoveryTargetFeet[legId],
+      this.envelope
+    );
+    if (!foothold) return false;
+
+    this.activeLeg = legId;
+    this.activeLegs = [legId];
+    this.groundedFeet = { ...ALL_GROUNDED_FEET };
+    this.shiftedBodyPose = shift.bodyPose;
+    this.pendingFoothold = foothold;
+    this.recoveryStepsTaken += 1;
+
+    if (
+      shift.alreadyStable &&
+      Math.abs(currentPose.position.z - shift.bodyPose.position.z) < 0.2
+    ) {
+      this.dispatchLift();
+      return true;
+    }
+
+    this.phase = "shift";
+    this.dispatchMotors(
+      extractMotorsByLeg(shift.solution),
+      this.speedScale * 0.85
+    );
+    return true;
   }
 
   private advanceToNextPhase(): void {
@@ -410,7 +914,7 @@ export class GaitController {
       }
       case "shift": {
         if (this.stopping) {
-          this.dispatchAdvanceToCenter();
+          this.beginSquareUpRecovery();
           return;
         }
         this.dispatchLift();
@@ -430,7 +934,7 @@ export class GaitController {
       }
       case "place": {
         if (this.stopping) {
-          this.dispatchAdvanceToCenter();
+          this.beginSquareUpRecovery();
           return;
         }
         this.legIndex += 1;
@@ -469,7 +973,7 @@ export class GaitController {
       }
       case "place": {
         if (this.stopping) {
-          this.dispatchAdvanceToCenter();
+          this.beginSquareUpRecovery();
           return;
         }
         this.trotPairIndex =
@@ -478,7 +982,7 @@ export class GaitController {
         return;
       }
       case "shift": {
-        this.dispatchAdvanceToCenter();
+        this.beginSquareUpRecovery();
         return;
       }
     }
@@ -622,13 +1126,17 @@ export class GaitController {
       ? leveledSolution
       : shift.solution;
 
+    const nextLegId =
+      this.legSequence[(this.legIndex + 1) % this.legSequence.length];
     const foothold = computeNextFootholdWorld(
       this.config,
       effectiveShiftPose,
       this.worldFootAnchors,
       legId,
       this.command,
-      this.envelope
+      this.envelope,
+      0.35,
+      { nextLegId }
     );
     if (!foothold) {
       this.abort("unreachable");
@@ -743,22 +1251,31 @@ export class GaitController {
     this.dispatchMotors(extractMotorsByLeg(solution), this.speedScale * 0.85);
   }
 
-  private dispatchAdvanceToCenter(): void {
-    const rawCenter = estimateStanceCenterPose(
-      this.worldFootAnchors,
-      this.envelope.walkHeight
-    );
-    const leveledCenter = this.applyImuLeveling(rawCenter);
+  private dispatchAdvanceToCenter(targetCenter?: BodyPose): void {
+    const rawCenter =
+      targetCenter ??
+      estimateStanceCenterPose(
+        this.worldFootAnchors,
+        this.config.body.nominalHeight
+      );
+    const shouldLevel = this.imuLeveling && !this.recoveryResetOriginOnComplete;
+    const candidateCenter = shouldLevel
+      ? this.applyImuLeveling(rawCenter)
+      : rawCenter;
     const leveledSolution = solveRobotBodyPose(
       this.config,
-      leveledCenter,
+      candidateCenter,
       this.worldFootAnchors
     );
     const solution = leveledSolution.feasible
       ? leveledSolution
       : solveRobotBodyPose(this.config, rawCenter, this.worldFootAnchors);
     if (!solution.feasible) {
-      this.resetToIdle(null, true);
+      if (this.recovering) {
+        this.finishRecovery();
+      } else {
+        this.resetToIdle(null, true);
+      }
       return;
     }
 
@@ -776,6 +1293,7 @@ export class GaitController {
     this.pendingTargetMotors = cloneMotorsByLeg(targetMotors);
     this.phaseCommandDispatched = true;
     this.emit();
+    this.syncHubVisuals();
 
     const commandMagnitude = this.stopping
       ? 1
@@ -804,12 +1322,124 @@ export class GaitController {
     }
   }
 
+  private shouldDisplayVisuals(): boolean {
+    return (
+      this.effectsEnabled &&
+      (this.feedbackActive || this.active || this.fault !== null)
+    );
+  }
+
+  private clearOverlayTimer(): void {
+    if (this.overlayTimer !== null) {
+      clearTimeout(this.overlayTimer);
+      this.overlayTimer = null;
+    }
+  }
+
+  private resetVisualCache(): void {
+    this.visualsOwned = false;
+    this.lastLightKey = null;
+    this.lastFrontMatrixKey = null;
+    this.lastRearMatrixKey = null;
+  }
+
+  private clearOwnedVisuals(): void {
+    if (!this.visualsOwned) return;
+    this.resetVisualCache();
+    this.hubController.clearHubLights();
+    this.hubController.clearHubDisplays();
+  }
+
+  private showTransientOverlay(matrix: Matrix5x5): void {
+    if (!this.shouldDisplayVisuals()) return;
+    this.clearOverlayTimer();
+    this.overlayMatrix = matrix;
+    this.syncHubVisuals();
+    this.overlayTimer = setTimeout(() => {
+      this.overlayTimer = null;
+      this.overlayMatrix = null;
+      this.syncHubVisuals();
+    }, OVERLAY_DURATION_MS);
+  }
+
+  private playCue(cue: GaitSoundCue): void {
+    if (!this.effectsEnabled) return;
+    this.hubController.playHubSound("front", getGaitSoundCueTones(cue));
+  }
+
+  private syncHubVisuals(): void {
+    if (!this.shouldDisplayVisuals()) {
+      this.clearOwnedVisuals();
+      return;
+    }
+
+    if (!this.hubController.getSnapshot().connected) {
+      return;
+    }
+
+    this.visualsOwned = true;
+
+    const lightColor =
+      this.fault !== null
+        ? GAIT_FAULT_LIGHT_COLOR
+        : this.active && this.stopping
+          ? GAIT_STOPPING_LIGHT_COLOR
+          : GAIT_LIGHT_COLORS[this.gaitType];
+
+    const nextLightKey = lightColorKey(lightColor);
+    if (nextLightKey !== this.lastLightKey) {
+      this.lastLightKey = nextLightKey;
+      this.hubController.setHubLights(lightColor, lightColor);
+    }
+
+    const frontMatrix: Matrix5x5 =
+      this.fault !== null
+        ? MATRIX_EXPRESSIONS.alert
+        : (this.overlayMatrix ??
+          (this.active
+            ? getGaitDirectionMatrix(this.command, this.gaitType)
+            : GAIT_TYPE_MATRICES[this.gaitType]));
+
+    const rearMatrix: Matrix5x5 =
+      this.fault !== null
+        ? MATRIX_EXPRESSIONS.alert
+        : this.active
+          ? getFootContactMatrix(this.groundedFeet)
+          : GAIT_TYPE_MATRICES[this.gaitType];
+
+    const frontPixels = getOrientedMatrixPixels(
+      frontMatrix,
+      getHubDisplayYawDeg("front")
+    );
+    const rearPixels = getOrientedMatrixPixels(
+      rearMatrix,
+      getHubDisplayYawDeg("rear")
+    );
+
+    const nextFrontKey = matrixKey(frontPixels);
+    const nextRearKey = matrixKey(rearPixels);
+    if (
+      nextFrontKey !== this.lastFrontMatrixKey ||
+      nextRearKey !== this.lastRearMatrixKey
+    ) {
+      this.lastFrontMatrixKey = nextFrontKey;
+      this.lastRearMatrixKey = nextRearKey;
+      this.hubController.setHubDisplays(frontPixels, rearPixels);
+    }
+  }
+
   private buildSnapshot(): GaitSnapshot {
+    const allFeetGrounded = LEG_IDS.every((id) => this.groundedFeet[id]);
+    const stanceSquare =
+      allFeetGrounded && isStanceSquare(this.config, this.worldFootAnchors);
     return {
       active: this.active,
       stopping: this.stopping,
+      recovering: this.recovering,
+      stanceSquare,
       gaitType: this.gaitType,
       imuLeveling: this.imuLeveling,
+      effectsEnabled: this.effectsEnabled,
       command: { ...this.command },
       speedScale: this.speedScale,
       phase: this.phase,

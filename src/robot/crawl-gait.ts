@@ -20,6 +20,15 @@ import {
   type Vec3,
 } from "./types";
 
+export interface CrawlFootholdOptions {
+  /**
+   * Next leg in the crawl sequence. When provided, the body gently pre-shifts
+   * laterally toward the upcoming 3-foot support triangle during swing while
+   * staying safely inside the current support triangle.
+   */
+  readonly nextLegId?: LegId;
+}
+
 /**
  * Computes a feasible body pose that places the robot's CoM just inside the
  * 3-foot support triangle opposite `liftLegId` (`margin >= targetMarginStuds`),
@@ -193,7 +202,8 @@ export function computeNextFootholdWorld(
   legId: LegId,
   command: GaitCommand,
   envelope: WalkEnvelope,
-  minSwingMarginStuds = 0.35
+  minSwingMarginStuds = 0.35,
+  options: CrawlFootholdOptions = {}
 ): {
   swingBodyPose: BodyPose;
   landingFoot: Vec3;
@@ -312,8 +322,71 @@ export function computeNextFootholdWorld(
           if (stability.marginStuds < minSwingMarginStuds) continue;
         }
 
+        // Pre-shift laterally toward the upcoming leg's support triangle while
+        // preserving full reachability and current 3-foot stability margin.
+        let finalSwingBodyPose = swingBodyPose;
+        const nextLegId = options.nextLegId;
+        if (nextLegId && nextLegId !== legId) {
+          const postLandFeet: Record<LegId, Vec3> = {
+            ...worldFeet,
+            [legId]: landingFoot,
+          };
+          const nextStanceIds = LEG_IDS.filter((id) => id !== nextLegId);
+          const { center: nextIncenter } = computeTriangleIncenter(
+            {
+              x: postLandFeet[nextStanceIds[0]!].x,
+              y: postLandFeet[nextStanceIds[0]!].y,
+            },
+            {
+              x: postLandFeet[nextStanceIds[1]!].x,
+              y: postLandFeet[nextStanceIds[1]!].y,
+            },
+            {
+              x: postLandFeet[nextStanceIds[2]!].x,
+              y: postLandFeet[nextStanceIds[2]!].y,
+            }
+          );
+
+          const dxNext = nextIncenter.x - swingBodyPose.position.x;
+          const dyNext = nextIncenter.y - swingBodyPose.position.y;
+          const localDyNext = -dxNext * swingSin + dyNext * swingCos;
+
+          if (Math.abs(localDyNext) > 0.15) {
+            for (const preFrac of [0.6, 0.4, 0.2, 0.1, 0.05]) {
+              const preDy = localDyNext * preFrac;
+              const candidateBody: BodyPose = {
+                position: {
+                  x: swingBodyPose.position.x - preDy * swingSin,
+                  y: swingBodyPose.position.y + preDy * swingCos,
+                  z: swingBodyPose.position.z,
+                },
+                orientation: swingBodyPose.orientation,
+              };
+              const preSwingSol = solveRobotBodyPose(config, candidateBody, {
+                ...worldFeet,
+                [legId]: liftedTargetFoot,
+              });
+              if (!preSwingSol.feasible) continue;
+
+              const prePlaceSol = solveRobotBodyPose(config, candidateBody, {
+                ...worldFeet,
+                [legId]: landingFoot,
+              });
+              if (!prePlaceSol.feasible) continue;
+
+              const preStability = analyzeRobotStability(config, preSwingSol, {
+                groundedFeet: groundedMask,
+              });
+              if (preStability.marginStuds < minSwingMarginStuds) continue;
+
+              finalSwingBodyPose = candidateBody;
+              break;
+            }
+          }
+        }
+
         return {
-          swingBodyPose,
+          swingBodyPose: finalSwingBodyPose,
           landingFoot,
           liftedStartFoot,
           liftedTargetFoot,

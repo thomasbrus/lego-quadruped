@@ -1,6 +1,7 @@
 export {
   CRAWL_LEG_SEQUENCE,
   DEFAULT_IMU_LEVELING_CONFIG,
+  GAIT_TYPES,
   TROT_DIAGONAL_PAIRS,
   ZERO_GAIT_COMMAND,
   computeImuLevelingOrientation,
@@ -19,6 +20,7 @@ export {
   computeWeightShiftPose,
   selectCrawlLegSequence,
   selectInitialCrawlLegIndex,
+  type CrawlFootholdOptions,
 } from "./crawl-gait";
 export {
   computeTrotPairFootholds,
@@ -27,3 +29,12 @@ export {
   type PlannedTrotLiftStep,
   type TrotPairFootholdPlan,
 } from "./trot-gait";
+export {
+  STANCE_SQUARE_TOLERANCE_STUDS,
+  analyzeStanceSquareness,
+  isStanceSquare,
+  planRecoveryFootStep,
+  selectNextRecoveryLeg,
+  type RecoveryFootStepPlan,
+  type StanceSquareAnalysis,
+} from "./stance-recovery";

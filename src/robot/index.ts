@@ -14,8 +14,11 @@ export type {
 export {
   CRAWL_LEG_SEQUENCE,
   DEFAULT_IMU_LEVELING_CONFIG,
+  GAIT_TYPES,
+  STANCE_SQUARE_TOLERANCE_STUDS,
   TROT_DIAGONAL_PAIRS,
   ZERO_GAIT_COMMAND,
+  analyzeStanceSquareness,
   computeImuLevelingOrientation,
   computeNextFootholdWorld,
   computeTrotPairFootholds,
@@ -24,17 +27,23 @@ export {
   computeWorldFeetForBodyPose,
   estimateStanceCenterPose,
   isGaitCommandZero,
+  isStanceSquare,
+  planRecoveryFootStep,
   planTrotLiftStep,
   selectCrawlLegSequence,
   selectInitialCrawlLegIndex,
   selectInitialTrotPairIndex,
+  selectNextRecoveryLeg,
 } from "./gait";
 export type {
+  CrawlFootholdOptions,
   DiagonalPair,
   GaitCommand,
   GaitType,
   ImuLevelingConfig,
   PlannedTrotLiftStep,
+  RecoveryFootStepPlan,
+  StanceSquareAnalysis,
   TrotPairFootholdPlan,
   WalkEnvelope,
 } from "./gait";
@@ -53,15 +62,28 @@ export type {
 } from "./pose-presets";
 export {
   EMPTY_DISPLAY_PIXELS,
+  GAIT_FAULT_LIGHT_COLOR,
+  GAIT_LIGHT_COLORS,
+  GAIT_SOUND_CUE_SPECS,
+  GAIT_STOPPING_LIGHT_COLOR,
+  GAIT_TYPE_MATRICES,
   MATRIX_EXPRESSIONS,
   SOUND_CUE_SPECS,
   flattenDisplayMatrix,
+  getFootContactMatrix,
+  getGaitDirectionMatrix,
+  getGaitSoundCueTones,
+  getGaitTypeSoundCue,
+  getImuLevelingMatrix,
   getMatrixExpressionPixels,
+  getOrientedMatrixPixels,
   getSoundCueTones,
   getSoundTonesDurationMs,
+  getSpeedLevelMatrix,
+  getSpeedStepTones,
   orientDisplayMatrixForHubYaw,
 } from "./hub-effects";
-export type { Matrix5x5, SoundCueSpec } from "./hub-effects";
+export type { GaitSoundCue, Matrix5x5, SoundCueSpec } from "./hub-effects";
 export {
   SEQUENCES,
   SEQUENCE_GROUPS,

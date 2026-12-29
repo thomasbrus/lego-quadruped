@@ -1,21 +1,37 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
+import { DEFAULT_ROBOT_CONFIG, getHubDisplayYawDeg } from "@/assembly";
 import { DualHubController, GaitController } from "@/hubs";
 import {
   CRAWL_LEG_SEQUENCE,
+  GAIT_FAULT_LIGHT_COLOR,
+  GAIT_LIGHT_COLORS,
+  GAIT_STOPPING_LIGHT_COLOR,
+  GAIT_TYPE_MATRICES,
   LEG_IDS,
+  MATRIX_EXPRESSIONS,
   TROT_DIAGONAL_PAIRS,
+  analyzeStanceSquareness,
   computeImuLevelingOrientation,
   computeNextFootholdWorld,
   computeNominalWorldFeet,
   computeTrotPairFootholds,
   computeWalkEnvelope,
   computeWeightShiftPose,
+  computeWorldFeetForBodyPose,
   createNeutralBodyPose,
   estimateStanceCenterPose,
+  getFootContactMatrix,
+  getGaitDirectionMatrix,
+  getGaitSoundCueTones,
+  getImuLevelingMatrix,
+  getOrientedMatrixPixels,
+  getSpeedLevelMatrix,
+  getSpeedStepTones,
+  planRecoveryFootStep,
   selectCrawlLegSequence,
   selectInitialTrotPairIndex,
+  selectNextRecoveryLeg,
   solveRobotBodyPose,
   solveRobotFromMotorAngles,
   type LegId,
@@ -161,6 +177,88 @@ describe("crawl gait math and workspace", () => {
     expect(trim.roll).toBe(6);
   });
 
+  it("pre-shifts crawl body laterally toward the next leg's support triangle during swing", () => {
+    const envelope = computeWalkEnvelope(config);
+    const neutral = estimateStanceCenterPose(nominalFeet, envelope.walkHeight);
+    const shift = computeWeightShiftPose(
+      config,
+      neutral,
+      nominalFeet,
+      "RL",
+      envelope.walkHeight,
+      envelope.stepHeight
+    )!;
+
+    const withoutPreShift = computeNextFootholdWorld(
+      config,
+      shift.bodyPose,
+      nominalFeet,
+      "RL",
+      { vx: 1, vy: 0, yawRate: 0 },
+      envelope
+    )!;
+    const withPreShift = computeNextFootholdWorld(
+      config,
+      shift.bodyPose,
+      nominalFeet,
+      "RL",
+      { vx: 1, vy: 0, yawRate: 0 },
+      envelope,
+      0.35,
+      { nextLegId: "FL" }
+    )!;
+
+    // Pre-shifting toward FL's support triangle (right side, -Y) moves body further toward -Y
+    expect(withPreShift.swingBodyPose.position.y).toBeLessThan(
+      withoutPreShift.swingBodyPose.position.y
+    );
+  });
+
+  it("detects out-of-square stances and plans statically stable single-leg recovery steps", () => {
+    const envelope = computeWalkEnvelope(config);
+
+    // Nominal feet at origin and at an arbitrary translated/rotated pose are both square
+    expect(analyzeStanceSquareness(config, nominalFeet).isSquare).toBe(true);
+    const shiftedNominal = computeWorldFeetForBodyPose(config, {
+      position: { x: 12, y: -4, z: config.body.nominalHeight },
+      orientation: { roll: 0, pitch: 0, yaw: 35 },
+    });
+    expect(analyzeStanceSquareness(config, shiftedNominal).isSquare).toBe(true);
+
+    // Staggering one leg breaks squareness and selects that leg for recovery
+    const staggered = {
+      ...nominalFeet,
+      FL: { ...nominalFeet.FL, x: nominalFeet.FL.x + 1.4 },
+    };
+    const analysis = analyzeStanceSquareness(config, staggered);
+    expect(analysis.isSquare).toBe(false);
+    expect(analysis.maxErrorStuds).toBeGreaterThan(0.5);
+
+    const nextLeg = selectNextRecoveryLeg(staggered, analysis.nominalFeet);
+    expect(nextLeg).toBe("FL");
+
+    const shift = computeWeightShiftPose(
+      config,
+      analysis.centerPose,
+      staggered,
+      nextLeg!,
+      envelope.walkHeight,
+      envelope.stepHeight
+    );
+    expect(shift).not.toBeNull();
+
+    const step = planRecoveryFootStep(
+      config,
+      shift!.bodyPose,
+      staggered,
+      nextLeg!,
+      analysis.nominalFeet[nextLeg!],
+      envelope
+    );
+    expect(step).not.toBeNull();
+    expect(step!.landingFoot.z).toBeCloseTo(config.leg.tireRadius, 5);
+  });
+
   it("transitions cleanly from any staggered crawl phase into continuous trot without looping or stalling", () => {
     const envelope = computeWalkEnvelope(config);
     const commands = [
@@ -302,9 +400,17 @@ describe("GaitController with simulated hubs", () => {
       expect(snap.worldFootAnchors.FL.x).toBeGreaterThan(initialFlX + 1.5);
 
       gaitController.requestStop();
-      await waitFor(() => !gaitController.getSnapshot().active);
-      expect(gaitController.getSnapshot().phase).toBe("idle");
-      expect(gaitController.getSnapshot().groundedFeet).toEqual({
+      await waitFor(() => !gaitController.getSnapshot().active, 12000);
+      const settledSnap = gaitController.getSnapshot();
+      expect(settledSnap.phase).toBe("idle");
+      expect(settledSnap.stanceSquare).toBe(true);
+      expect(
+        analyzeStanceSquareness(
+          DEFAULT_ROBOT_CONFIG,
+          settledSnap.worldFootAnchors
+        ).isSquare
+      ).toBe(true);
+      expect(settledSnap.groundedFeet).toEqual({
         FL: true,
         FR: true,
         RL: true,
@@ -314,7 +420,7 @@ describe("GaitController with simulated hubs", () => {
       gaitController.dispose();
       await hubController.disconnectAll();
     }
-  }, 15000);
+  }, 20000);
 
   it("trots continuously across multiple diagonal pairs with full symmetric stride", async () => {
     const hubController = new DualHubController(createNeutralMotors());
@@ -374,13 +480,72 @@ describe("GaitController with simulated hubs", () => {
       expect(maxAnchorTransitionJump).toBeLessThan(0.05);
 
       gaitController.requestStop();
-      await waitFor(() => !gaitController.getSnapshot().active);
-      expect(gaitController.getSnapshot().phase).toBe("idle");
+      await waitFor(() => !gaitController.getSnapshot().active, 12000);
+      const settledSnap = gaitController.getSnapshot();
+      expect(settledSnap.phase).toBe("idle");
+      expect(settledSnap.stanceSquare).toBe(true);
     } finally {
       gaitController.dispose();
       await hubController.disconnectAll();
     }
-  }, 15000);
+  }, 20000);
+
+  it("recovers an aborted mid-gait stance back to a neutral nominal rectangle", async () => {
+    const hubController = new DualHubController(createNeutralMotors());
+    const gaitController = new GaitController(hubController);
+
+    try {
+      await hubController.connectSimulated(createNeutralMotors());
+      gaitController.setSpeedScale(1);
+
+      // Walk 2 steps then abort mid-cycle (simulating E-Stop with staggered/lifted feet)
+      gaitController.start({ vx: 1, vy: 0, yawRate: 0 });
+      await waitFor(
+        () =>
+          gaitController.getSnapshot().stepCount >= 2 &&
+          !gaitController.getSnapshot().stanceSquare,
+        10000
+      );
+
+      gaitController.abort();
+      hubController.emergencyStop();
+      expect(gaitController.getSnapshot().active).toBe(false);
+      expect(gaitController.getSnapshot().stanceSquare).toBe(false);
+
+      let completed = false;
+      const started = gaitController.recoverStance({
+        resetOriginOnComplete: true,
+        onComplete: () => {
+          completed = true;
+        },
+      });
+      expect(started).toBe(true);
+      expect(gaitController.getSnapshot().recovering).toBe(true);
+
+      await waitFor(() => !gaitController.getSnapshot().active, 12000);
+
+      const finalSnap = gaitController.getSnapshot();
+      expect(completed).toBe(true);
+      expect(finalSnap.fault).toBeNull();
+      expect(finalSnap.recovering).toBe(false);
+      expect(finalSnap.stanceSquare).toBe(true);
+      expect(finalSnap.groundedFeet).toEqual({
+        FL: true,
+        FR: true,
+        RL: true,
+        RR: true,
+      });
+
+      const nominal = computeNominalWorldFeet(DEFAULT_ROBOT_CONFIG);
+      for (const id of LEG_IDS) {
+        expect(finalSnap.worldFootAnchors[id].x).toBeCloseTo(nominal[id].x, 4);
+        expect(finalSnap.worldFootAnchors[id].y).toBeCloseTo(nominal[id].y, 4);
+      }
+    } finally {
+      gaitController.dispose();
+      await hubController.disconnectAll();
+    }
+  }, 20000);
 
   it("switches from crawl mid-cycle to trot and advances forward without getting stuck", async () => {
     const hubController = new DualHubController(createNeutralMotors());
@@ -432,4 +597,214 @@ describe("GaitController with simulated hubs", () => {
       await hubController.disconnectAll();
     }
   }, 20000);
+
+  it("drives hub lights, 5x5 matrices, and sound cues for gait feedback and control transitions", async () => {
+    const hubController = new DualHubController(createNeutralMotors());
+    const gaitController = new GaitController(hubController);
+
+    try {
+      await hubController.connectSimulated(createNeutralMotors());
+
+      const lightsSpy = vi.spyOn(hubController, "setHubLights");
+      const displaysSpy = vi.spyOn(hubController, "setHubDisplays");
+      const soundSpy = vi.spyOn(hubController, "playHubSound");
+      const clearLightsSpy = vi.spyOn(hubController, "clearHubLights");
+      const clearDisplaysSpy = vi.spyOn(hubController, "clearHubDisplays");
+
+      // Activating gait feedback shows current crawl color and C glyph on both hubs
+      gaitController.setFeedbackActive(true);
+      expect(lightsSpy).toHaveBeenLastCalledWith(
+        GAIT_LIGHT_COLORS.crawl,
+        GAIT_LIGHT_COLORS.crawl
+      );
+      expect(displaysSpy).toHaveBeenLastCalledWith(
+        getOrientedMatrixPixels(
+          GAIT_TYPE_MATRICES.crawl,
+          getHubDisplayYawDeg("front")
+        ),
+        getOrientedMatrixPixels(
+          GAIT_TYPE_MATRICES.crawl,
+          getHubDisplayYawDeg("rear")
+        )
+      );
+
+      // Switching gait updates light color, glyph, and plays signature sound
+      gaitController.setGaitType("trot");
+      expect(lightsSpy).toHaveBeenLastCalledWith(
+        GAIT_LIGHT_COLORS.trot,
+        GAIT_LIGHT_COLORS.trot
+      );
+      expect(displaysSpy).toHaveBeenLastCalledWith(
+        getOrientedMatrixPixels(
+          GAIT_TYPE_MATRICES.trot,
+          getHubDisplayYawDeg("front")
+        ),
+        getOrientedMatrixPixels(
+          GAIT_TYPE_MATRICES.trot,
+          getHubDisplayYawDeg("rear")
+        )
+      );
+      expect(soundSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("gait-trot")
+      );
+
+      // Adjusting speed shows transient speed bar on front matrix and plays pitch-scaled tick
+      gaitController.setSpeedScale(0.6);
+      expect(displaysSpy).toHaveBeenLastCalledWith(
+        getOrientedMatrixPixels(
+          getSpeedLevelMatrix(0.6),
+          getHubDisplayYawDeg("front")
+        ),
+        getOrientedMatrixPixels(
+          GAIT_TYPE_MATRICES.trot,
+          getHubDisplayYawDeg("rear")
+        )
+      );
+      expect(soundSpy).toHaveBeenLastCalledWith(
+        "front",
+        getSpeedStepTones(0.6)
+      );
+
+      // Toggling IMU leveling shows IMU overlay and plays on/off chime
+      gaitController.setImuLeveling(true);
+      expect(displaysSpy).toHaveBeenLastCalledWith(
+        getOrientedMatrixPixels(
+          getImuLevelingMatrix(true),
+          getHubDisplayYawDeg("front")
+        ),
+        getOrientedMatrixPixels(
+          GAIT_TYPE_MATRICES.trot,
+          getHubDisplayYawDeg("rear")
+        )
+      );
+      expect(soundSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("gait-imu-on")
+      );
+
+      // Take/release control and speed limit play their dedicated cues
+      gaitController.notifyControlTaken();
+      expect(soundSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("control-take")
+      );
+      gaitController.notifySpeedLimit();
+      expect(soundSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("gait-speed-limit")
+      );
+
+      // Starting with playStartSound plays start cue; without it (gamepad stick) stays silent
+      const soundCountBeforeSilentStart = soundSpy.mock.calls.length;
+      gaitController.start({ vx: 1, vy: 0, yawRate: 0 });
+      expect(soundSpy.mock.calls.length).toBe(soundCountBeforeSilentStart);
+
+      // Blocked gait switch while active plays denied cue
+      gaitController.setGaitType("crawl");
+      expect(gaitController.getSnapshot().gaitType).toBe("trot");
+      expect(soundSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("gait-blocked")
+      );
+
+      // Requesting stop turns lights amber, and finishing the graceful stop plays settled tick
+      gaitController.requestStop();
+      expect(lightsSpy).toHaveBeenLastCalledWith(
+        GAIT_STOPPING_LIGHT_COLOR,
+        GAIT_STOPPING_LIGHT_COLOR
+      );
+      await waitFor(() => !gaitController.getSnapshot().active);
+      expect(soundSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("gait-settled")
+      );
+
+      // Explicit on-screen start plays the start cue
+      gaitController.start(
+        { vx: 1, vy: 0, yawRate: 0 },
+        { playStartSound: true }
+      );
+      expect(soundSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("gait-start")
+      );
+
+      // Fault sets red lights, alert matrix, and fault sound
+      gaitController.abort("stall");
+      expect(lightsSpy).toHaveBeenLastCalledWith(
+        GAIT_FAULT_LIGHT_COLOR,
+        GAIT_FAULT_LIGHT_COLOR
+      );
+      expect(displaysSpy).toHaveBeenLastCalledWith(
+        getOrientedMatrixPixels(
+          MATRIX_EXPRESSIONS.alert,
+          getHubDisplayYawDeg("front")
+        ),
+        getOrientedMatrixPixels(
+          MATRIX_EXPRESSIONS.alert,
+          getHubDisplayYawDeg("rear")
+        )
+      );
+      expect(soundSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("gait-fault")
+      );
+
+      // Disabling effects clears lights/displays and mutes subsequent cues
+      gaitController.setEffectsEnabled(false);
+      expect(clearLightsSpy).toHaveBeenCalled();
+      expect(clearDisplaysSpy).toHaveBeenCalled();
+      const soundCallsBeforeMuted = soundSpy.mock.calls.length;
+      gaitController.notifyControlReleased();
+      expect(soundSpy.mock.calls.length).toBe(soundCallsBeforeMuted);
+
+      // Re-enabling effects and releasing control clears visuals without errors
+      gaitController.setEffectsEnabled(true);
+      gaitController.resetWorldOrigin();
+      gaitController.notifyControlReleased();
+      expect(soundSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("control-release")
+      );
+      gaitController.setFeedbackActive(false);
+      expect(clearLightsSpy).toHaveBeenCalledTimes(2);
+      expect(clearDisplaysSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      gaitController.dispose();
+      await hubController.disconnectAll();
+    }
+  });
+
+  it("maps gait directions and foot contacts to 5x5 LED matrices", () => {
+    const forward = getGaitDirectionMatrix(
+      { vx: 1, vy: 0, yawRate: 0 },
+      "crawl"
+    );
+    const backward = getGaitDirectionMatrix(
+      { vx: -1, vy: 0, yawRate: 0 },
+      "crawl"
+    );
+    const turnLeft = getGaitDirectionMatrix(
+      { vx: 0, vy: 0, yawRate: 1 },
+      "trot"
+    );
+    const turnRight = getGaitDirectionMatrix(
+      { vx: 0, vy: 0, yawRate: -1 },
+      "trot"
+    );
+    expect(forward).not.toEqual(backward);
+    expect(turnLeft).not.toEqual(turnRight);
+
+    const flLifted = getFootContactMatrix({
+      FL: false,
+      FR: true,
+      RL: true,
+      RR: true,
+    });
+    expect(flLifted[0][0]).toBe(0);
+    expect(flLifted[0][4]).toBe(100);
+    expect(flLifted[4][0]).toBe(100);
+    expect(flLifted[4][4]).toBe(100);
+  });
 });

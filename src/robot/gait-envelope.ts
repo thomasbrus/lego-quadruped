@@ -11,6 +11,8 @@ import {
 
 export type GaitType = "crawl" | "trot";
 
+export const GAIT_TYPES: readonly GaitType[] = ["crawl", "trot"] as const;
+
 export type DiagonalPair = readonly [LegId, LegId];
 
 /**

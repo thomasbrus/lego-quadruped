@@ -26,6 +26,7 @@ export {
   type GaitFaultReason,
   type GaitPhase,
   type GaitSnapshot,
+  type RecoverStanceOptions,
 } from "./gait-controller";
 export {
   SequenceController,
