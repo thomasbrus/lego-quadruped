@@ -107,7 +107,6 @@ describe("crawl gait math and workspace", () => {
       const foothold = computeNextFootholdWorld(
         config,
         shift.bodyPose,
-        neutral,
         nominalFeet,
         "RL",
         cmd,
@@ -120,7 +119,7 @@ describe("crawl gait math and workspace", () => {
     }
   });
 
-  it("plans feasible diagonal pair footholds for trot gait and computes bounded IMU leveling trim", () => {
+  it("plans feasible symmetric diagonal pair footholds for trot gait and computes bounded IMU leveling trim", () => {
     const envelope = computeWalkEnvelope(config);
     const neutral = estimateStanceCenterPose(nominalFeet, envelope.walkHeight);
 
@@ -128,18 +127,21 @@ describe("crawl gait math and workspace", () => {
       const plan = computeTrotPairFootholds(
         config,
         neutral,
-        neutral,
         nominalFeet,
         pair,
         { vx: 1, vy: 0, yawRate: 0 },
         envelope
       );
       expect(plan).not.toBeNull();
+      // Body advances forward past the stance midpoint, and swing feet land ahead of the advanced body
+      expect(plan!.swingBodyPose.position.x).toBeGreaterThan(
+        neutral.position.x
+      );
       expect(plan!.landingFeet[pair[0]].x).toBeGreaterThan(
-        nominalFeet[pair[0]].x
+        nominalFeet[pair[0]].x + 1.0
       );
       expect(plan!.landingFeet[pair[1]].x).toBeGreaterThan(
-        nominalFeet[pair[1]].x
+        nominalFeet[pair[1]].x + 1.0
       );
     }
 
@@ -158,115 +160,6 @@ describe("crawl gait math and workspace", () => {
 });
 
 describe("GaitController with simulated hubs", () => {
-  it("steps through shift -> lift -> swing -> place in Single Phase mode and advances foothold", async () => {
-    const hubController = new DualHubController(createNeutralMotors());
-    const gaitController = new GaitController(hubController);
-
-    try {
-      await hubController.connectSimulated(createNeutralMotors());
-      gaitController.setSpeedScale(1);
-      gaitController.setExecutionMode("step");
-
-      const initialRlX = gaitController.getSnapshot().worldFootAnchors.RL.x;
-
-      // Phase 1: shift weight for RL
-      gaitController.triggerNextPhase({ vx: 1, vy: 0, yawRate: 0 });
-      expect(gaitController.getSnapshot().phase).toBe("shift");
-      expect(gaitController.getSnapshot().activeLeg).toBe("RL");
-      await waitFor(() => gaitController.getSnapshot().awaitingStep);
-
-      // Phase 2: lift RL
-      gaitController.triggerNextPhase();
-      expect(gaitController.getSnapshot().phase).toBe("lift");
-      expect(gaitController.getSnapshot().groundedFeet.RL).toBe(false);
-      await waitFor(() => gaitController.getSnapshot().awaitingStep);
-
-      // Phase 3: swing RL forward
-      gaitController.triggerNextPhase();
-      expect(gaitController.getSnapshot().phase).toBe("swing");
-      await waitFor(() => gaitController.getSnapshot().awaitingStep);
-
-      // Phase 4: place RL on ground
-      gaitController.triggerNextPhase();
-      expect(gaitController.getSnapshot().phase).toBe("place");
-      await waitFor(() => gaitController.getSnapshot().awaitingStep);
-
-      const afterPlace = gaitController.getSnapshot();
-      expect(afterPlace.groundedFeet.RL).toBe(true);
-      expect(afterPlace.stepCount).toBe(1);
-      expect(afterPlace.worldFootAnchors.RL.x).toBeGreaterThan(
-        initialRlX + 0.5
-      );
-
-      // Graceful stop returns to idle with all feet grounded
-      gaitController.requestStop();
-      await waitFor(() => !gaitController.getSnapshot().active);
-      expect(gaitController.getSnapshot().phase).toBe("idle");
-      expect(gaitController.getSnapshot().groundedFeet).toEqual({
-        FL: true,
-        FR: true,
-        RL: true,
-        RR: true,
-      });
-    } finally {
-      gaitController.dispose();
-      await hubController.disconnectAll();
-    }
-  });
-
-  it("steps a diagonal pair together in trot gait mode and advances both feet", async () => {
-    const hubController = new DualHubController(createNeutralMotors());
-    const gaitController = new GaitController(hubController);
-
-    try {
-      await hubController.connectSimulated(createNeutralMotors());
-      gaitController.setGaitType("trot");
-      gaitController.setSpeedScale(1);
-      gaitController.setExecutionMode("step");
-
-      const initialFlX = gaitController.getSnapshot().worldFootAnchors.FL.x;
-      const initialRrX = gaitController.getSnapshot().worldFootAnchors.RR.x;
-
-      // Lift diagonal pair FL + RR
-      gaitController.triggerNextPhase({ vx: 1, vy: 0, yawRate: 0 });
-      expect(gaitController.getSnapshot().phase).toBe("lift");
-      expect(gaitController.getSnapshot().activeLegs).toEqual(["FL", "RR"]);
-      expect(gaitController.getSnapshot().groundedFeet).toEqual({
-        FL: false,
-        FR: true,
-        RL: true,
-        RR: false,
-      });
-      await waitFor(() => gaitController.getSnapshot().awaitingStep);
-
-      // Swing pair forward
-      gaitController.triggerNextPhase();
-      expect(gaitController.getSnapshot().phase).toBe("swing");
-      await waitFor(() => gaitController.getSnapshot().awaitingStep);
-
-      // Place pair on ground
-      gaitController.triggerNextPhase();
-      expect(gaitController.getSnapshot().phase).toBe("place");
-      await waitFor(() => gaitController.getSnapshot().awaitingStep);
-
-      const afterPlace = gaitController.getSnapshot();
-      expect(afterPlace.stepCount).toBe(2);
-      expect(afterPlace.worldFootAnchors.FL.x).toBeGreaterThan(
-        initialFlX + 0.5
-      );
-      expect(afterPlace.worldFootAnchors.RR.x).toBeGreaterThan(
-        initialRrX + 0.5
-      );
-
-      gaitController.requestStop();
-      await waitFor(() => !gaitController.getSnapshot().active);
-      expect(gaitController.getSnapshot().phase).toBe("idle");
-    } finally {
-      gaitController.dispose();
-      await hubController.disconnectAll();
-    }
-  });
-
   it("walks multiple continuous crawl steps forward without hitting unreachable faults", async () => {
     const hubController = new DualHubController(createNeutralMotors());
     const gaitController = new GaitController(hubController);
@@ -274,7 +167,6 @@ describe("GaitController with simulated hubs", () => {
     try {
       await hubController.connectSimulated(createNeutralMotors());
       gaitController.setSpeedScale(1);
-      gaitController.setExecutionMode("continuous");
 
       const initialFlX = gaitController.getSnapshot().worldFootAnchors.FL.x;
       gaitController.start({ vx: 1, vy: 0, yawRate: 0 });
@@ -292,6 +184,47 @@ describe("GaitController with simulated hubs", () => {
 
       gaitController.requestStop();
       await waitFor(() => !gaitController.getSnapshot().active);
+      expect(gaitController.getSnapshot().phase).toBe("idle");
+      expect(gaitController.getSnapshot().groundedFeet).toEqual({
+        FL: true,
+        FR: true,
+        RL: true,
+        RR: true,
+      });
+    } finally {
+      gaitController.dispose();
+      await hubController.disconnectAll();
+    }
+  }, 15000);
+
+  it("trots continuously across multiple diagonal pairs with full symmetric stride", async () => {
+    const hubController = new DualHubController(createNeutralMotors());
+    const gaitController = new GaitController(hubController);
+
+    try {
+      await hubController.connectSimulated(createNeutralMotors());
+      gaitController.setGaitType("trot");
+      gaitController.setSpeedScale(1);
+
+      const initialFlX = gaitController.getSnapshot().worldFootAnchors.FL.x;
+      const initialFrX = gaitController.getSnapshot().worldFootAnchors.FR.x;
+      gaitController.start({ vx: 1, vy: 0, yawRate: 0 });
+      await waitFor(
+        () =>
+          gaitController.getSnapshot().stepCount >= 6 ||
+          !gaitController.getSnapshot().active,
+        10000
+      );
+
+      const snap = gaitController.getSnapshot();
+      expect(snap.fault).toBeNull();
+      expect(snap.stepCount).toBeGreaterThanOrEqual(6);
+      expect(snap.worldFootAnchors.FL.x).toBeGreaterThan(initialFlX + 3.0);
+      expect(snap.worldFootAnchors.FR.x).toBeGreaterThan(initialFrX + 2.0);
+
+      gaitController.requestStop();
+      await waitFor(() => !gaitController.getSnapshot().active);
+      expect(gaitController.getSnapshot().phase).toBe("idle");
     } finally {
       gaitController.dispose();
       await hubController.disconnectAll();

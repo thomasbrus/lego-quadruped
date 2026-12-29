@@ -7,19 +7,13 @@ import {
   RotateCcwIcon,
   RotateCwIcon,
   SquareIcon,
-  StepForwardIcon,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
-import type {
-  GaitExecutionMode,
-  GaitFaultReason,
-  GaitPhase,
-  GaitSnapshot,
-} from "@/hubs";
+import type { GaitFaultReason, GaitPhase, GaitSnapshot } from "@/hubs";
 import { m } from "@/paraglide/messages";
 import type {
   GaitCommand,
@@ -150,10 +144,8 @@ interface GaitPanelProps {
   disabled: boolean;
   onSetGaitType: (gaitType: GaitType) => void;
   onSelectDirection: (command: GaitCommand) => void;
-  onSetExecutionMode: (mode: GaitExecutionMode) => void;
   onSetImuLeveling: (enabled: boolean) => void;
   onSetSpeedScale: (speedScale: number) => void;
-  onNextPhase: () => void;
   onRequestStop: () => void;
 }
 
@@ -163,14 +155,10 @@ export function GaitPanel({
   disabled,
   onSetGaitType,
   onSelectDirection,
-  onSetExecutionMode,
   onSetImuLeveling,
   onSetSpeedScale,
-  onNextPhase,
   onRequestStop,
 }: GaitPanelProps) {
-  const isStepMode = snapshot.executionMode === "step";
-
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
@@ -226,40 +214,6 @@ export function GaitPanel({
                 </Button>
               );
             })}
-          </div>
-        </section>
-
-        <Separator />
-
-        <section className="flex flex-col gap-2">
-          <Text variant="eyebrow" tone="default">
-            {m.gait_mode_heading()}
-          </Text>
-          <div className="grid grid-cols-2 gap-1.5">
-            <Button
-              variant={
-                snapshot.executionMode === "continuous"
-                  ? "secondary"
-                  : "outline"
-              }
-              size="sm"
-              disabled={disabled}
-              aria-pressed={snapshot.executionMode === "continuous"}
-              onClick={() => onSetExecutionMode("continuous")}
-            >
-              {m.gait_mode_continuous()}
-            </Button>
-            <Button
-              variant={
-                snapshot.executionMode === "step" ? "secondary" : "outline"
-              }
-              size="sm"
-              disabled={disabled}
-              aria-pressed={snapshot.executionMode === "step"}
-              onClick={() => onSetExecutionMode("step")}
-            >
-              {m.gait_mode_step()}
-            </Button>
           </div>
         </section>
 
@@ -326,40 +280,18 @@ export function GaitPanel({
         </section>
       </div>
 
-      {(snapshot.active || isStepMode) && (
+      {snapshot.active && (
         <div className="shrink-0 border-t border-border px-4 py-3">
-          <div className="flex items-center gap-2">
-            {isStepMode && (
-              <Button
-                variant="default"
-                size="lg"
-                className="flex-1"
-                disabled={
-                  disabled ||
-                  snapshot.stopping ||
-                  (snapshot.active && !snapshot.awaitingStep)
-                }
-                onClick={onNextPhase}
-              >
-                <StepForwardIcon className="size-4" aria-hidden="true" />
-                {m.gait_next_phase_button()}
-              </Button>
-            )}
-            {snapshot.active && (
-              <Button
-                variant="secondary"
-                size="lg"
-                className={isStepMode ? undefined : "w-full"}
-                disabled={disabled || snapshot.stopping}
-                onClick={onRequestStop}
-              >
-                <SquareIcon className="size-4" aria-hidden="true" />
-                {snapshot.stopping
-                  ? m.gait_stopping_button()
-                  : m.gait_stop_button()}
-              </Button>
-            )}
-          </div>
+          <Button
+            variant="secondary"
+            size="lg"
+            className="w-full"
+            disabled={disabled || snapshot.stopping}
+            onClick={onRequestStop}
+          >
+            <SquareIcon className="size-4" aria-hidden="true" />
+            {snapshot.stopping ? m.gait_stopping_button() : m.common_stop()}
+          </Button>
         </div>
       )}
     </div>

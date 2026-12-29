@@ -18,7 +18,6 @@ export {
   ZERO_GAIT_COMMAND,
   computeImuLevelingOrientation,
   computeNextFootholdWorld,
-  computeSwingBodyPose,
   computeTrotPairFootholds,
   computeWalkEnvelope,
   computeWeightShiftPose,

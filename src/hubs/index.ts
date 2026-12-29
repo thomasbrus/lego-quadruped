@@ -19,7 +19,6 @@ export {
 export {
   GaitController,
   getAverageHubImu,
-  type GaitExecutionMode,
   type GaitFaultReason,
   type GaitPhase,
   type GaitSnapshot,

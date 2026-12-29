@@ -422,94 +422,22 @@ export function computeWeightShiftPose(
 }
 
 /**
- * Advances the body smoothly by a fraction of the stride during a leg's swing
- * phase while keeping the CoM strictly inside the 3-foot stance triangle and
- * verifying both swing and landing IK feasibility.
- */
-export function computeSwingBodyPose(
-  config: RobotConfig,
-  shiftedBodyPose: BodyPose,
-  worldFeet: Record<LegId, Vec3>,
-  legId: LegId,
-  liftedTargetFoot: Vec3,
-  landingFoot: Vec3,
-  command: GaitCommand,
-  envelope: WalkEnvelope,
-  minMarginStuds = 0.35
-): BodyPose {
-  const vx = clamp(command.vx, -1, 1);
-  const vy = clamp(command.vy, -1, 1);
-  const yawRate = clamp(command.yawRate, -1, 1);
-
-  const yawRad = degToRad(shiftedBodyPose.orientation.yaw);
-  const cosY = Math.cos(yawRad);
-  const sinY = Math.sin(yawRad);
-
-  // One quarter of a full 4-leg cycle displacement per leg swing
-  const dxLocal = (vx * envelope.stepLengthX) / 4;
-  const dyLocal = (vy * envelope.stepLengthY) / 4;
-  const dYawDeg = (yawRate * envelope.stepYawDeg) / 4;
-
-  const groundedMask: Record<LegId, boolean> = {
-    FL: legId !== "FL",
-    FR: legId !== "FR",
-    RL: legId !== "RL",
-    RR: legId !== "RR",
-  };
-
-  for (const frac of [1, 0.75, 0.5, 0.25]) {
-    const candidate: BodyPose = {
-      position: {
-        x:
-          shiftedBodyPose.position.x + (dxLocal * cosY - dyLocal * sinY) * frac,
-        y:
-          shiftedBodyPose.position.y + (dxLocal * sinY + dyLocal * cosY) * frac,
-        z: shiftedBodyPose.position.z,
-      },
-      orientation: {
-        roll: shiftedBodyPose.orientation.roll,
-        pitch: shiftedBodyPose.orientation.pitch,
-        yaw: shiftedBodyPose.orientation.yaw + dYawDeg * frac,
-      },
-    };
-
-    const swingSol = solveRobotBodyPose(config, candidate, {
-      ...worldFeet,
-      [legId]: liftedTargetFoot,
-    });
-    if (!swingSol.feasible) continue;
-
-    const placeSol = solveRobotBodyPose(config, candidate, {
-      ...worldFeet,
-      [legId]: landingFoot,
-    });
-    if (!placeSol.feasible) continue;
-
-    const stability = analyzeRobotStability(config, swingSol, {
-      groundedFeet: groundedMask,
-    });
-    if (stability.marginStuds >= minMarginStuds) {
-      return candidate;
-    }
-  }
-
-  return shiftedBodyPose;
-}
-
-/**
- * Computes the next world-space foothold for `legId` given the current stance
- * body frame and an omnidirectional `GaitCommand`, scaling back automatically
- * if needed so both the swing apex and landing stay strictly IK-feasible.
+ * Plans a steady-state staggered symmetric crawl step for `legId`:
+ * while `legId` swings forward to `+halfStride` ahead of the post-swing body,
+ * the body glides smoothly forward by `1/4` of a full stride (keeping the CoM
+ * strictly inside the 3-foot stance triangle) so all 4 legs remain evenly
+ * staggered across `-halfStride .. +halfStride`.
  */
 export function computeNextFootholdWorld(
   config: RobotConfig,
   shiftedBodyPose: BodyPose,
-  cycleStartPose: BodyPose,
   worldFeet: Record<LegId, Vec3>,
   legId: LegId,
   command: GaitCommand,
-  envelope: WalkEnvelope
+  envelope: WalkEnvelope,
+  minSwingMarginStuds = 0.35
 ): {
+  swingBodyPose: BodyPose;
   landingFoot: Vec3;
   liftedStartFoot: Vec3;
   liftedTargetFoot: Vec3;
@@ -518,30 +446,27 @@ export function computeNextFootholdWorld(
   const vy = clamp(command.vy, -1, 1);
   const yawRate = clamp(command.yawRate, -1, 1);
 
-  const yawRad = degToRad(cycleStartPose.orientation.yaw);
+  const yawRad = degToRad(shiftedBodyPose.orientation.yaw);
   const cosY = Math.cos(yawRad);
   const sinY = Math.sin(yawRad);
 
-  const dxLocal = vx * envelope.stepLengthX;
-  const dyLocal = vy * envelope.stepLengthY;
-  const dYawDeg = yawRate * envelope.stepYawDeg;
+  const halfDxLocal = vx * envelope.stepLengthX * 0.75;
+  const halfDyLocal = vy * envelope.stepLengthY * 0.75;
+  const halfDYawDeg = yawRate * envelope.stepYawDeg * 0.75;
 
-  const targetBodyPose: BodyPose = {
-    position: {
-      x: cycleStartPose.position.x + dxLocal * cosY - dyLocal * sinY,
-      y: cycleStartPose.position.y + dxLocal * sinY + dyLocal * cosY,
-      z: envelope.walkHeight,
-    },
-    orientation: {
-      roll: 0,
-      pitch: 0,
-      yaw: cycleStartPose.orientation.yaw + dYawDeg,
-    },
+  // Body advances 1/4 of a full stride (= 0.5 * halfStride) per leg swing
+  const bodyDxLocal = halfDxLocal * 0.5;
+  const bodyDyLocal = halfDyLocal * 0.5;
+  const bodyDYawDeg = halfDYawDeg * 0.5;
+
+  const groundedMask: Record<LegId, boolean> = {
+    FL: legId !== "FL",
+    FR: legId !== "FR",
+    RL: legId !== "RL",
+    RR: legId !== "RR",
   };
 
-  const fullTargetFeet = computeWorldFeetForBodyPose(config, targetBodyPose);
   const currentFoot = worldFeet[legId];
-  const fullLanding = fullTargetFeet[legId];
   const liftCandidates = [
     envelope.stepHeight,
     Number((envelope.stepHeight * 0.75).toFixed(2)),
@@ -549,41 +474,98 @@ export function computeNextFootholdWorld(
     0.6,
   ];
 
-  // Back off stride fraction (and lift height if needed) so lift, swing, and landing stay feasible
   for (const liftHeight of liftCandidates) {
     const liftZ = config.leg.tireRadius + liftHeight;
-    for (const frac of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
-      const landingFoot: Vec3 = {
-        x: currentFoot.x + (fullLanding.x - currentFoot.x) * frac,
-        y: currentFoot.y + (fullLanding.y - currentFoot.y) * frac,
-        z: config.leg.tireRadius,
-      };
-      const liftedStartFoot: Vec3 = {
-        x: currentFoot.x,
-        y: currentFoot.y,
-        z: liftZ,
-      };
-      const liftedTargetFoot: Vec3 = {
-        x: landingFoot.x,
-        y: landingFoot.y,
-        z: liftZ,
-      };
-
-      const checkLift = solveRobotBodyPose(config, shiftedBodyPose, {
+    const liftedStartFoot: Vec3 = {
+      x: currentFoot.x,
+      y: currentFoot.y,
+      z: liftZ,
+    };
+    if (
+      !solveRobotBodyPose(config, shiftedBodyPose, {
         ...worldFeet,
         [legId]: liftedStartFoot,
-      });
-      const checkSwing = solveRobotBodyPose(config, shiftedBodyPose, {
-        ...worldFeet,
-        [legId]: liftedTargetFoot,
-      });
-      const checkPlace = solveRobotBodyPose(config, shiftedBodyPose, {
-        ...worldFeet,
-        [legId]: landingFoot,
-      });
+      }).feasible
+    ) {
+      continue;
+    }
 
-      if (checkLift.feasible && checkSwing.feasible && checkPlace.feasible) {
-        return { landingFoot, liftedStartFoot, liftedTargetFoot };
+    for (const frac of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
+      // Try advancing the body smoothly during swing; scale back body glide if
+      // needed to preserve the 3-foot stability margin and stance leg reach.
+      for (const bodyFrac of [1, 0.75, 0.5, 0.25, 0]) {
+        const bf = frac * bodyFrac;
+        const swingBodyPose: BodyPose = {
+          position: {
+            x:
+              shiftedBodyPose.position.x +
+              (bodyDxLocal * cosY - bodyDyLocal * sinY) * bf,
+            y:
+              shiftedBodyPose.position.y +
+              (bodyDxLocal * sinY + bodyDyLocal * cosY) * bf,
+            z: shiftedBodyPose.position.z,
+          },
+          orientation: {
+            roll: shiftedBodyPose.orientation.roll,
+            pitch: shiftedBodyPose.orientation.pitch,
+            yaw: shiftedBodyPose.orientation.yaw + bodyDYawDeg * bf,
+          },
+        };
+
+        // Place the swinging leg at `+halfStride` ahead of `swingBodyPose`
+        const swingYawRad = degToRad(swingBodyPose.orientation.yaw);
+        const swingCos = Math.cos(swingYawRad);
+        const swingSin = Math.sin(swingYawRad);
+        const footLeadPose: BodyPose = {
+          position: {
+            x:
+              swingBodyPose.position.x +
+              (halfDxLocal * swingCos - halfDyLocal * swingSin) * frac,
+            y:
+              swingBodyPose.position.y +
+              (halfDxLocal * swingSin + halfDyLocal * swingCos) * frac,
+            z: swingBodyPose.position.z,
+          },
+          orientation: {
+            roll: 0,
+            pitch: 0,
+            yaw: swingBodyPose.orientation.yaw + halfDYawDeg * frac,
+          },
+        };
+        const landingFoot = computeWorldFeetForBodyPose(config, footLeadPose)[
+          legId
+        ];
+        const liftedTargetFoot: Vec3 = {
+          x: landingFoot.x,
+          y: landingFoot.y,
+          z: liftZ,
+        };
+
+        const swingSol = solveRobotBodyPose(config, swingBodyPose, {
+          ...worldFeet,
+          [legId]: liftedTargetFoot,
+        });
+        if (!swingSol.feasible) continue;
+
+        const placeSol = solveRobotBodyPose(config, swingBodyPose, {
+          ...worldFeet,
+          [legId]: landingFoot,
+        });
+        if (!placeSol.feasible) continue;
+
+        if (bodyFrac > 0) {
+          const stability = analyzeRobotStability(config, swingSol, {
+            groundedFeet: groundedMask,
+          });
+          if (stability.marginStuds < minSwingMarginStuds) continue;
+        }
+
+        return {
+          swingBodyPose,
+          landingFoot,
+          liftedStartFoot,
+          liftedTargetFoot,
+        };
       }
     }
   }
@@ -592,18 +574,20 @@ export function computeNextFootholdWorld(
 }
 
 /**
- * Plans feasible lift, swing, and landing footholds for a diagonal leg pair
- * during a trot gait, keeping both legs strictly within IK limits.
+ * Plans a full symmetric trot half-cycle for a diagonal leg pair:
+ * while the lifted pair swings forward to `+halfStride` ahead of the body,
+ * the body glides forward so the grounded stance pair sweeps smoothly from
+ * ahead of the body (`+halfStride`) all the way behind it (`-halfStride`).
  */
 export function computeTrotPairFootholds(
   config: RobotConfig,
-  bodyPose: BodyPose,
-  cycleStartPose: BodyPose,
+  currentBodyPose: BodyPose,
   worldFeet: Record<LegId, Vec3>,
   pair: DiagonalPair,
   command: GaitCommand,
   envelope: WalkEnvelope
 ): {
+  swingBodyPose: BodyPose;
   landingFeet: Record<LegId, Vec3>;
   liftedStartFeet: Record<LegId, Vec3>;
   liftedTargetFeet: Record<LegId, Vec3>;
@@ -612,29 +596,25 @@ export function computeTrotPairFootholds(
   const vy = clamp(command.vy, -1, 1);
   const yawRate = clamp(command.yawRate, -1, 1);
 
-  const yawRad = degToRad(cycleStartPose.orientation.yaw);
+  const yawRad = degToRad(currentBodyPose.orientation.yaw);
   const cosY = Math.cos(yawRad);
   const sinY = Math.sin(yawRad);
 
-  const dxLocal = vx * envelope.stepLengthX;
-  const dyLocal = vy * envelope.stepLengthY;
-  const dYawDeg = yawRate * envelope.stepYawDeg;
-
-  const targetBodyPose: BodyPose = {
-    position: {
-      x: cycleStartPose.position.x + dxLocal * cosY - dyLocal * sinY,
-      y: cycleStartPose.position.y + dxLocal * sinY + dyLocal * cosY,
-      z: envelope.walkHeight,
-    },
-    orientation: {
-      roll: bodyPose.orientation.roll,
-      pitch: bodyPose.orientation.pitch,
-      yaw: cycleStartPose.orientation.yaw + dYawDeg,
-    },
-  };
-
-  const fullTargetFeet = computeWorldFeetForBodyPose(config, targetBodyPose);
   const [legA, legB] = pair;
+  const stancePair = LEG_IDS.filter((id) => id !== legA && id !== legB);
+
+  // Measure the stance pair's midpoint relative to the body so the body sweeps
+  // from whatever stance lead it currently has (0 on first step, +half on steady-state)
+  // all the way to -half behind the body.
+  const stanceMidX =
+    (worldFeet[stancePair[0]!].x + worldFeet[stancePair[1]!].x) / 2;
+  const stanceMidY =
+    (worldFeet[stancePair[0]!].y + worldFeet[stancePair[1]!].y) / 2;
+
+  const halfDxLocal = vx * envelope.stepLengthX * 0.75;
+  const halfDyLocal = vy * envelope.stepLengthY * 0.75;
+  const halfDYawDeg = yawRate * envelope.stepYawDeg * 0.75;
+
   const liftCandidates = [
     envelope.stepHeight,
     Number((envelope.stepHeight * 0.75).toFixed(2)),
@@ -644,31 +624,61 @@ export function computeTrotPairFootholds(
 
   for (const liftHeight of liftCandidates) {
     const liftZ = config.leg.tireRadius + liftHeight;
+    const liftedStartFeet: Record<LegId, Vec3> = {
+      ...worldFeet,
+      [legA]: { x: worldFeet[legA].x, y: worldFeet[legA].y, z: liftZ },
+      [legB]: { x: worldFeet[legB].x, y: worldFeet[legB].y, z: liftZ },
+    };
+    if (
+      !solveRobotBodyPose(config, currentBodyPose, liftedStartFeet).feasible
+    ) {
+      continue;
+    }
+
     for (const frac of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
-      const landingA: Vec3 = {
-        x:
-          worldFeet[legA].x +
-          (fullTargetFeet[legA].x - worldFeet[legA].x) * frac,
-        y:
-          worldFeet[legA].y +
-          (fullTargetFeet[legA].y - worldFeet[legA].y) * frac,
-        z: config.leg.tireRadius,
-      };
-      const landingB: Vec3 = {
-        x:
-          worldFeet[legB].x +
-          (fullTargetFeet[legB].x - worldFeet[legB].x) * frac,
-        y:
-          worldFeet[legB].y +
-          (fullTargetFeet[legB].y - worldFeet[legB].y) * frac,
-        z: config.leg.tireRadius,
+      const leadX = (halfDxLocal * cosY - halfDyLocal * sinY) * frac;
+      const leadY = (halfDxLocal * sinY + halfDyLocal * cosY) * frac;
+      const leadYaw = halfDYawDeg * frac;
+
+      // Advance body to `+halfStride` past the grounded stance midpoint
+      // (so the stance pair ends at `-halfStride` behind the body).
+      const swingBodyPose: BodyPose = {
+        position: {
+          x: stanceMidX + leadX,
+          y: stanceMidY + leadY,
+          z: currentBodyPose.position.z,
+        },
+        orientation: {
+          roll: currentBodyPose.orientation.roll,
+          pitch: currentBodyPose.orientation.pitch,
+          yaw: currentBodyPose.orientation.yaw + leadYaw,
+        },
       };
 
-      const liftedStartFeet: Record<LegId, Vec3> = {
-        ...worldFeet,
-        [legA]: { x: worldFeet[legA].x, y: worldFeet[legA].y, z: liftZ },
-        [legB]: { x: worldFeet[legB].x, y: worldFeet[legB].y, z: liftZ },
+      // Place the swinging diagonal pair at `+halfStride` ahead of `swingBodyPose`
+      const swingYawRad = degToRad(swingBodyPose.orientation.yaw);
+      const swingCos = Math.cos(swingYawRad);
+      const swingSin = Math.sin(swingYawRad);
+      const footLeadPose: BodyPose = {
+        position: {
+          x:
+            swingBodyPose.position.x +
+            (halfDxLocal * swingCos - halfDyLocal * swingSin) * frac,
+          y:
+            swingBodyPose.position.y +
+            (halfDxLocal * swingSin + halfDyLocal * swingCos) * frac,
+          z: swingBodyPose.position.z,
+        },
+        orientation: {
+          roll: 0,
+          pitch: 0,
+          yaw: swingBodyPose.orientation.yaw + leadYaw,
+        },
       };
+      const targetFeet = computeWorldFeetForBodyPose(config, footLeadPose);
+
+      const landingA = targetFeet[legA];
+      const landingB = targetFeet[legB];
       const liftedTargetFeet: Record<LegId, Vec3> = {
         ...worldFeet,
         [legA]: { x: landingA.x, y: landingA.y, z: liftZ },
@@ -680,12 +690,20 @@ export function computeTrotPairFootholds(
         [legB]: landingB,
       };
 
-      const checkLift = solveRobotBodyPose(config, bodyPose, liftedStartFeet);
-      const checkSwing = solveRobotBodyPose(config, bodyPose, liftedTargetFeet);
-      const checkPlace = solveRobotBodyPose(config, bodyPose, landingFeet);
+      const checkSwing = solveRobotBodyPose(
+        config,
+        swingBodyPose,
+        liftedTargetFeet
+      );
+      const checkPlace = solveRobotBodyPose(config, swingBodyPose, landingFeet);
 
-      if (checkLift.feasible && checkSwing.feasible && checkPlace.feasible) {
-        return { landingFeet, liftedStartFeet, liftedTargetFeet };
+      if (checkSwing.feasible && checkPlace.feasible) {
+        return {
+          swingBodyPose,
+          landingFeet,
+          liftedStartFeet,
+          liftedTargetFeet,
+        };
       }
     }
   }

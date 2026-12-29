@@ -8,7 +8,6 @@ import {
   computeImuLevelingOrientation,
   computeNextFootholdWorld,
   computeNominalWorldFeet,
-  computeSwingBodyPose,
   computeTrotPairFootholds,
   computeWalkEnvelope,
   computeWeightShiftPose,
@@ -33,8 +32,6 @@ import type { DualHubController, DualHubSnapshot } from "./dual-hub-controller";
 import { HUB_IDS, cloneMotorsByLeg } from "./mapping";
 import { DEFAULT_ANGLE_TOLERANCE_DEG, maxMotorAngleErrorDeg } from "./motion";
 
-export type GaitExecutionMode = "continuous" | "step";
-
 export type GaitPhase =
   "idle" | "shift" | "lift" | "swing" | "place" | "advance";
 
@@ -43,10 +40,8 @@ export type GaitFaultReason = "tilt" | "stall" | "unreachable";
 export interface GaitSnapshot {
   readonly active: boolean;
   readonly stopping: boolean;
-  readonly awaitingStep: boolean;
   readonly gaitType: GaitType;
   readonly imuLeveling: boolean;
-  readonly executionMode: GaitExecutionMode;
   readonly command: GaitCommand;
   readonly speedScale: number;
   readonly phase: GaitPhase;
@@ -136,10 +131,8 @@ export class GaitController {
 
   private active = false;
   private stopping = false;
-  private awaitingStep = false;
   private gaitType: GaitType = "crawl";
   private imuLeveling = false;
-  private executionMode: GaitExecutionMode = "continuous";
   private command: GaitCommand = ZERO_GAIT_COMMAND;
   private speedScale = DEFAULT_GAIT_SPEED_SCALE;
   private phase: GaitPhase = "idle";
@@ -153,15 +146,16 @@ export class GaitController {
   private legSequence: readonly LegId[] = CRAWL_LEG_SEQUENCE;
   private legIndex = 0;
   private trotPairIndex = 0;
-  private cycleStartPose: BodyPose | null = null;
   private shiftedBodyPose: BodyPose | null = null;
   private pendingFoothold: {
+    swingBodyPose: BodyPose;
     landingFoot: Vec3;
     liftedStartFoot: Vec3;
     liftedTargetFoot: Vec3;
   } | null = null;
   private pendingTrotFootholds: {
     pair: DiagonalPair;
+    swingBodyPose: BodyPose;
     landingFeet: Record<LegId, Vec3>;
     liftedStartFeet: Record<LegId, Vec3>;
     liftedTargetFeet: Record<LegId, Vec3>;
@@ -223,18 +217,6 @@ export class GaitController {
     this.emit();
   }
 
-  public setExecutionMode(mode: GaitExecutionMode): void {
-    if (this.executionMode === mode) return;
-    this.executionMode = mode;
-    if (mode === "continuous" && this.active && this.awaitingStep) {
-      this.awaitingStep = false;
-      this.emit();
-      this.advanceToNextPhase();
-      return;
-    }
-    this.emit();
-  }
-
   public setSpeedScale(speedScale: number): void {
     const next = clamp(speedScale, 0.2, 1);
     if (Math.abs(next - this.speedScale) < 1e-4) return;
@@ -279,26 +261,15 @@ export class GaitController {
     this.stopping = false;
 
     if (this.active) {
-      if (this.awaitingStep && this.executionMode === "continuous") {
-        this.awaitingStep = false;
-        this.emit();
-        this.advanceToNextPhase();
-      } else {
-        this.emit();
-      }
+      this.emit();
       return;
     }
 
     this.active = true;
-    this.awaitingStep = false;
     this.groundedFeet = { ...ALL_GROUNDED };
     this.legSequence = selectCrawlLegSequence(this.command);
     this.legIndex = 0;
     this.trotPairIndex = 0;
-    this.cycleStartPose = estimateStanceCenterPose(
-      this.worldFootAnchors,
-      this.envelope.walkHeight
-    );
     this.shiftedBodyPose = null;
     this.pendingFoothold = null;
     this.pendingTrotFootholds = null;
@@ -313,38 +284,12 @@ export class GaitController {
   }
 
   /**
-   * Executes the next single phase when in Single Phase mode (or starts a new
-   * crawl in Single Phase mode if currently idle).
-   */
-  public triggerNextPhase(command?: GaitCommand): void {
-    if (!this.active) {
-      this.executionMode = "step";
-      const nextCmd = command ?? this.command;
-      if (isGaitCommandZero(nextCmd)) return;
-      this.start(nextCmd);
-      return;
-    }
-
-    if (this.awaitingStep) {
-      this.awaitingStep = false;
-      this.emit();
-      this.advanceToNextPhase();
-    }
-  }
-
-  /**
    * Gracefully stops the gait: if a leg is currently lifted, places it safely
    * onto the ground and settles into a 4-foot stance before going idle.
    */
   public requestStop(): void {
     if (!this.active) return;
     this.stopping = true;
-    if (this.awaitingStep) {
-      this.awaitingStep = false;
-      this.emit();
-      this.advanceToNextPhase();
-      return;
-    }
     this.emit();
   }
 
@@ -355,7 +300,6 @@ export class GaitController {
     if (!this.active && !fault) return;
     this.active = false;
     this.stopping = false;
-    this.awaitingStep = false;
     this.phase = "idle";
     this.activeLeg = null;
     this.activeLegs = [];
@@ -400,11 +344,7 @@ export class GaitController {
       }
     }
 
-    if (
-      this.awaitingStep ||
-      !this.phaseCommandDispatched ||
-      !this.pendingTargetMotors
-    ) {
+    if (!this.phaseCommandDispatched || !this.pendingTargetMotors) {
       return;
     }
 
@@ -451,10 +391,6 @@ export class GaitController {
       this.activeLeg = null;
       this.activeLegs = [];
       this.shiftedBodyPose = null;
-      this.cycleStartPose = estimateStanceCenterPose(
-        this.worldFootAnchors,
-        this.envelope.walkHeight
-      );
       if (this.stopping) {
         this.finishToIdle();
         return;
@@ -471,12 +407,6 @@ export class GaitController {
 
     if (this.stopping && this.phase === "place") {
       this.dispatchAdvanceToCenter();
-      return;
-    }
-
-    if (this.executionMode === "step" && !this.stopping) {
-      this.awaitingStep = true;
-      this.emit();
       return;
     }
 
@@ -530,11 +460,6 @@ export class GaitController {
         }
         this.legIndex += 1;
         if (this.legIndex >= this.legSequence.length) {
-          // Body already advanced smoothly during swing phases; start the next cycle directly.
-          this.cycleStartPose = estimateStanceCenterPose(
-            this.worldFootAnchors,
-            this.envelope.walkHeight
-          );
           this.legSequence = selectCrawlLegSequence(this.command);
           this.legIndex = 0;
         }
@@ -574,13 +499,10 @@ export class GaitController {
           this.dispatchAdvanceToCenter();
           return;
         }
-        this.trotPairIndex += 1;
-        if (this.trotPairIndex >= TROT_DIAGONAL_PAIRS.length) {
-          this.dispatchAdvanceToCenter();
-        } else {
-          const nextPair = TROT_DIAGONAL_PAIRS[this.trotPairIndex]!;
-          this.dispatchTrotLift(nextPair);
-        }
+        this.trotPairIndex =
+          (this.trotPairIndex + 1) % TROT_DIAGONAL_PAIRS.length;
+        const nextPair = TROT_DIAGONAL_PAIRS[this.trotPairIndex]!;
+        this.dispatchTrotLift(nextPair);
         return;
       }
       case "shift": {
@@ -606,18 +528,21 @@ export class GaitController {
   }
 
   private dispatchTrotLift(pair: DiagonalPair): void {
-    const cycleStart =
-      this.cycleStartPose ??
+    const rawBody =
+      this.shiftedBodyPose ??
       estimateStanceCenterPose(this.worldFootAnchors, this.envelope.walkHeight);
-    this.cycleStartPose = cycleStart;
+    const currentBody = this.applyImuLeveling({
+      position: {
+        x: rawBody.position.x,
+        y: rawBody.position.y,
+        z: this.envelope.walkHeight,
+      },
+      orientation: { roll: 0, pitch: 0, yaw: rawBody.orientation.yaw },
+    });
 
-    const stanceBody = this.applyImuLeveling(
-      estimateStanceCenterPose(this.worldFootAnchors, this.envelope.walkHeight)
-    );
     const plan = computeTrotPairFootholds(
       this.config,
-      stanceBody,
-      cycleStart,
+      currentBody,
       this.worldFootAnchors,
       pair,
       this.command,
@@ -630,7 +555,7 @@ export class GaitController {
 
     const solution = solveRobotBodyPose(
       this.config,
-      stanceBody,
+      currentBody,
       plan.liftedStartFeet
     );
     if (!solution.feasible) {
@@ -638,7 +563,7 @@ export class GaitController {
       return;
     }
 
-    this.shiftedBodyPose = stanceBody;
+    this.shiftedBodyPose = currentBody;
     this.pendingTrotFootholds = { pair, ...plan };
     this.activeLeg = pair[0];
     this.activeLegs = pair;
@@ -648,14 +573,14 @@ export class GaitController {
   }
 
   private dispatchTrotSwing(): void {
-    if (!this.shiftedBodyPose || !this.pendingTrotFootholds) {
+    if (!this.pendingTrotFootholds) {
       this.abort("unreachable");
       return;
     }
-    const { pair, liftedTargetFeet } = this.pendingTrotFootholds;
+    const { pair, swingBodyPose, liftedTargetFeet } = this.pendingTrotFootholds;
     const solution = solveRobotBodyPose(
       this.config,
-      this.shiftedBodyPose,
+      swingBodyPose,
       liftedTargetFeet
     );
     if (!solution.feasible) {
@@ -663,6 +588,8 @@ export class GaitController {
       return;
     }
 
+    // Body glides continuously forward while the lifted diagonal pair swings ahead
+    this.shiftedBodyPose = swingBodyPose;
     this.phase = "swing";
     this.groundedFeet = groundedExcept(pair);
     this.dispatchMotors(extractMotors(solution), this.speedScale);
@@ -721,11 +648,6 @@ export class GaitController {
       return;
     }
 
-    const cycleStart =
-      this.cycleStartPose ??
-      estimateStanceCenterPose(this.worldFootAnchors, this.envelope.walkHeight);
-    this.cycleStartPose = cycleStart;
-
     const leveledShiftPose = this.applyImuLeveling(shift.bodyPose);
     const leveledSolution = solveRobotBodyPose(
       this.config,
@@ -742,7 +664,6 @@ export class GaitController {
     const foothold = computeNextFootholdWorld(
       this.config,
       effectiveShiftPose,
-      cycleStart,
       this.worldFootAnchors,
       legId,
       this.command,
@@ -802,26 +723,16 @@ export class GaitController {
   }
 
   private dispatchSwing(): void {
-    if (!this.activeLeg || !this.shiftedBodyPose || !this.pendingFoothold) {
+    if (!this.activeLeg || !this.pendingFoothold) {
       this.abort("unreachable");
       return;
     }
 
     const legId = this.activeLeg;
-    // Glide the body smoothly forward during the leg swing while staying inside the 3-foot triangle
-    const swingBodyPose = computeSwingBodyPose(
-      this.config,
-      this.shiftedBodyPose,
-      this.worldFootAnchors,
-      legId,
-      this.pendingFoothold.liftedTargetFoot,
-      this.pendingFoothold.landingFoot,
-      this.command,
-      this.envelope
-    );
+    const { swingBodyPose, liftedTargetFoot } = this.pendingFoothold;
     const swungFeet: Record<LegId, Vec3> = {
       ...this.worldFootAnchors,
-      [legId]: this.pendingFoothold.liftedTargetFoot,
+      [legId]: liftedTargetFoot,
     };
     const solution = solveRobotBodyPose(this.config, swingBodyPose, swungFeet);
     if (!solution.feasible) {
@@ -918,7 +829,6 @@ export class GaitController {
   private finishToIdle(): void {
     this.active = false;
     this.stopping = false;
-    this.awaitingStep = false;
     this.phase = "idle";
     this.activeLeg = null;
     this.activeLegs = [];
@@ -934,10 +844,8 @@ export class GaitController {
     return {
       active: this.active,
       stopping: this.stopping,
-      awaitingStep: this.awaitingStep,
       gaitType: this.gaitType,
       imuLeveling: this.imuLeveling,
-      executionMode: this.executionMode,
       command: { ...this.command },
       speedScale: this.speedScale,
       phase: this.phase,

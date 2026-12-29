@@ -40,7 +40,6 @@ import {
   analyzeRobotStability,
   computeNominalWorldFeet,
   createNeutralBodyPose,
-  isGaitCommandZero,
   resolveBodyPosePreset,
   solveRobotBodyPose,
   solveRobotFromMotorAngles,
@@ -267,15 +266,6 @@ function RobotPage() {
     gaitController.start(command);
   };
 
-  const handleNextPhase = () => {
-    if (!hubSnapshot.connected || !hubSnapshot.allSlidersHomed) return;
-    setStagedPose(commandedPose);
-    const fallbackCommand: GaitCommand = isGaitCommandZero(gaitSnapshot.command)
-      ? { vx: 1, vy: 0, yawRate: 0 }
-      : gaitSnapshot.command;
-    gaitController.triggerNextPhase(fallbackCommand);
-  };
-
   const handleSelectPreset = (preset: BodyPosePreset) => {
     executePose(resolveBodyPosePreset(config, preset));
   };
@@ -385,11 +375,7 @@ function RobotPage() {
                   {m.calibration_status_unhomed()}
                 </Badge>
               ) : gaitSnapshot.active ? (
-                <Badge variant="secondary">
-                  {gaitSnapshot.awaitingStep
-                    ? m.gait_status_paused()
-                    : m.gait_status_walking()}
-                </Badge>
+                <Badge variant="secondary">{m.gait_status_walking()}</Badge>
               ) : hasStagedChanges && !stagedSolution.feasible ? (
                 <Badge variant="destructive">{m.pose_status_limited()}</Badge>
               ) : hubSnapshot.isMoving ? (
@@ -486,16 +472,12 @@ function RobotPage() {
                       disabled={!hubSnapshot.connected}
                       onSetGaitType={(type) => gaitController.setGaitType(type)}
                       onSelectDirection={handleSelectDirection}
-                      onSetExecutionMode={(mode) =>
-                        gaitController.setExecutionMode(mode)
-                      }
                       onSetImuLeveling={(enabled) =>
                         gaitController.setImuLeveling(enabled)
                       }
                       onSetSpeedScale={(scale) =>
                         gaitController.setSpeedScale(scale)
                       }
-                      onNextPhase={handleNextPhase}
                       onRequestStop={() => gaitController.requestStop()}
                     />
                   ) : (
