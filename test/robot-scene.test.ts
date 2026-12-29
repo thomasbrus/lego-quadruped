@@ -7,6 +7,7 @@ import {
   QUADRUPED_ASSEMBLY,
   buildChassisAssemblyGroup,
   getHubChassisPartTarget,
+  getHubDisplayYawDeg,
   resolveChassisPartObject,
 } from "@/assembly";
 import { HardwareHighlighter } from "@/components/viewport/hardware-highlighter";
@@ -360,6 +361,61 @@ describe("updateHubVisuals", () => {
     expect(
       (frontOnLed.material as THREE.MeshStandardMaterial).emissiveIntensity
     ).toBe(0);
+
+    disposeObject3D(bodyGroup);
+  });
+
+  it("orients 5x5 matrix expressions facing +X forward according to hub yaw", () => {
+    const bodyGroup = new THREE.Group();
+    bodyGroup.add(buildChassisAssemblyGroup(QUADRUPED_ASSEMBLY));
+    bodyGroup.updateMatrixWorld(true);
+
+    const winkPixels = getMatrixExpressionPixels(
+      "wink",
+      getHubDisplayYawDeg("front")
+    );
+    updateHubVisuals(bodyGroup, {
+      front: {
+        light: { on: false, h: 0, s: 100, v: 100 },
+        display: { pixels: winkPixels },
+      },
+      rear: {
+        light: { on: false, h: 0, s: 100, v: 100 },
+        display: { pixels: EMPTY_DISPLAY_PIXELS },
+      },
+    });
+
+    const frontHub = resolveChassisPartObject(
+      bodyGroup,
+      getHubChassisPartTarget("front")
+    )!;
+
+    // Collect world positions of all lit LEDs on the front hub
+    const litPositions: THREE.Vector3[] = [];
+    for (let row = 0; row < 5; row++) {
+      for (let col = 0; col < 5; col++) {
+        const led = frontHub.getObjectByName(
+          getHubDisplayLedObjectName(row, col)
+        ) as THREE.Mesh;
+        const mat = led.material as THREE.MeshStandardMaterial;
+        if (mat.emissiveIntensity > 0) {
+          litPositions.push(led.getWorldPosition(new THREE.Vector3()));
+        }
+      }
+    }
+
+    // In "wink", the open eye is the frontmost (+X) lit pixel and sits on the robot's left (-Z)
+    const maxX = Math.max(...litPositions.map((p) => p.x));
+    const minX = Math.min(...litPositions.map((p) => p.x));
+    const frontmost = litPositions.filter((p) => Math.abs(p.x - maxX) < 1e-3);
+    const rearmost = litPositions.filter((p) => Math.abs(p.x - minX) < 1e-3);
+
+    expect(frontmost).toHaveLength(1); // single open left eye at exprRow=1
+    expect(rearmost).toHaveLength(3); // 3-pixel smile bottom at exprRow=4
+
+    const meanSmileZ =
+      rearmost.reduce((sum, p) => sum + p.z, 0) / rearmost.length;
+    expect(frontmost[0]!.z).toBeLessThan(meanSmileZ); // left eye is toward -Z
 
     disposeObject3D(bodyGroup);
   });

@@ -14,6 +14,7 @@ export {
   QUADRUPED_ASSEMBLY,
   getActuatorChassisPartTarget,
   getHubChassisPartTarget,
+  getHubDisplayYawDeg,
   resolveChassisPartObject,
   type ChassisPartTarget,
 } from "./quadruped";

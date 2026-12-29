@@ -56,6 +56,7 @@ export {
   getMatrixExpressionPixels,
   getSoundCueTones,
   getSoundTonesDurationMs,
+  orientDisplayMatrixForHubYaw,
 } from "./hub-effects";
 export type { Matrix5x5, SoundCueSpec } from "./hub-effects";
 export {

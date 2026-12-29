@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
+import { DEFAULT_ROBOT_CONFIG, getHubDisplayYawDeg } from "@/assembly";
 import { DualHubController, SequenceController } from "@/hubs";
 import {
   LEG_IDS,
@@ -208,10 +208,10 @@ describe("hub effects (matrix expressions & sound cues)", () => {
       expect(snap.hubs.front.light.on).toBe(true);
       expect(snap.hubs.rear.light.on).toBe(true);
       expect(snap.hubs.front.display.pixels).toEqual(
-        getMatrixExpressionPixels("playful")
+        getMatrixExpressionPixels("playful", getHubDisplayYawDeg("front"))
       );
       expect(snap.hubs.rear.display.pixels).toEqual(
-        getMatrixExpressionPixels("playful")
+        getMatrixExpressionPixels("playful", getHubDisplayYawDeg("rear"))
       );
       expect(playSpy).toHaveBeenCalledWith("front", getSoundCueTones("bark"));
 

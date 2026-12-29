@@ -74,10 +74,39 @@ export function flattenDisplayMatrix(matrix: Matrix5x5): readonly number[] {
   return flat;
 }
 
+export function orientDisplayMatrixForHubYaw(
+  matrix: Matrix5x5,
+  hubYawDeg: number
+): Matrix5x5 {
+  // In hub-local coordinates, row 0 sits at -X (USB end) and col 0 at +Z, so a
+  // hub mounted at yaw = 180° around +Y already faces +X forward natively.
+  const cwQuarterTurns = ((Math.round((hubYawDeg - 180) / 90) % 4) + 4) % 4;
+  if (cwQuarterTurns === 0) return matrix;
+
+  const rows: number[][] = [];
+  for (let r = 0; r < 5; r++) {
+    const row: number[] = [];
+    for (let c = 0; c < 5; c++) {
+      if (cwQuarterTurns === 1) {
+        row.push(matrix[4 - c]![r]!);
+      } else if (cwQuarterTurns === 2) {
+        row.push(matrix[4 - r]![4 - c]!);
+      } else {
+        row.push(matrix[c]![4 - r]!);
+      }
+    }
+    rows.push(row);
+  }
+  return rows as unknown as Matrix5x5;
+}
+
 export function getMatrixExpressionPixels(
-  expression: MatrixExpression
+  expression: MatrixExpression,
+  hubYawDeg = 180
 ): readonly number[] {
-  return flattenDisplayMatrix(MATRIX_EXPRESSIONS[expression]);
+  return flattenDisplayMatrix(
+    orientDisplayMatrixForHubYaw(MATRIX_EXPRESSIONS[expression], hubYawDeg)
+  );
 }
 
 export interface SoundCueSpec {

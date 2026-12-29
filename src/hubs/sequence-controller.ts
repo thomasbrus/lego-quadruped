@@ -1,4 +1,4 @@
-import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
+import { DEFAULT_ROBOT_CONFIG, getHubDisplayYawDeg } from "@/assembly";
 import {
   LEG_IDS,
   clamp,
@@ -256,8 +256,15 @@ export class SequenceController {
       }
     }
     if (effects.matrix) {
-      const pixels = getMatrixExpressionPixels(effects.matrix);
-      this.hubController.setHubDisplays(pixels, pixels);
+      const frontPixels = getMatrixExpressionPixels(
+        effects.matrix,
+        getHubDisplayYawDeg("front")
+      );
+      const rearPixels = getMatrixExpressionPixels(
+        effects.matrix,
+        getHubDisplayYawDeg("rear")
+      );
+      this.hubController.setHubDisplays(frontPixels, rearPixels);
     }
     if (effects.sound) {
       const tones = getSoundCueTones(effects.sound, this.speedScale);

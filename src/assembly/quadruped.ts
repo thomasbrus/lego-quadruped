@@ -3,6 +3,7 @@ import type * as THREE from "three";
 import type { ActuatorRole, HubId } from "@/hubs";
 import { WORM_LENGTH_STUDS, WORM_SLIDER_THICKNESS_STUDS } from "@/parts";
 import type { LegId, RobotConfig } from "@/robot";
+import { getSubmodelById } from "@/submodels";
 
 import { deriveRobotConfig } from "./builder";
 import type { RobotAssembly } from "./types";
@@ -57,6 +58,24 @@ const ACTUATOR_CHASSIS_TARGETS: Record<
 
 export function getHubChassisPartTarget(hubId: HubId): ChassisPartTarget {
   return HUB_CHASSIS_TARGETS[hubId];
+}
+
+export function getHubDisplayYawDeg(
+  hubId: HubId,
+  assembly: RobotAssembly = QUADRUPED_ASSEMBLY
+): number {
+  const target = HUB_CHASSIS_TARGETS[hubId];
+  const chassisEntry = assembly.chassis.find(
+    (entry) => entry.id === target.chassisId
+  );
+  if (!chassisEntry) return 0;
+  const submodel = getSubmodelById(chassisEntry.submodelId);
+  const partEntry = submodel?.parts.find(
+    (part) => part.label === target.partLabel
+  );
+  return (
+    (chassisEntry.rotationDeg?.[1] ?? 0) + (partEntry?.rotationDeg?.[1] ?? 0)
+  );
 }
 
 export function getActuatorChassisPartTarget(
