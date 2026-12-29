@@ -1,5 +1,3 @@
-import { CheckIcon, RotateCcwIcon } from "lucide-react";
-
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
@@ -103,7 +101,7 @@ function PosePresetGroups({
               return (
                 <Button
                   key={preset.id}
-                  variant={isActive ? "secondary" : "outline"}
+                  variant="outline"
                   size="sm"
                   disabled={disabled}
                   aria-pressed={isActive}
@@ -123,29 +121,19 @@ function PosePresetGroups({
 interface BodyPosePanelProps {
   config: RobotConfig;
   pose: BodyPose;
-  hasStagedChanges: boolean;
-  isStagedFeasible: boolean;
   connected: boolean;
   lockedByGait?: boolean;
   onStagePose: (pose: BodyPose) => void;
   onSelectPreset: (preset: BodyPosePreset) => void;
-  onApplyPose: () => void;
-  onCancelStagedPose: () => void;
-  onResetPose: () => void;
 }
 
 export function BodyPosePanel({
   config,
   pose,
-  hasStagedChanges,
-  isStagedFeasible,
   connected,
   lockedByGait = false,
   onStagePose,
   onSelectPreset,
-  onApplyPose,
-  onCancelStagedPose,
-  onResetPose,
 }: BodyPosePanelProps) {
   const controlsDisabled = !connected || lockedByGait;
   const nominalZ = config.body.nominalHeight;
@@ -166,143 +154,110 @@ export function BodyPosePanel({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
-        {lockedByGait && (
-          <div className="rounded-lg border border-border bg-muted/40 px-3 py-2">
-            <Text variant="body" tone="muted">
-              {m.gait_pose_locked_notice()}
-            </Text>
-          </div>
-        )}
-        <section className="flex flex-col gap-2.5">
-          <Text variant="eyebrow" tone="default">
-            {m.pose_presets_heading()}
+    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+      {lockedByGait && (
+        <div className="rounded-lg border border-border bg-muted/40 px-3 py-2">
+          <Text variant="body" tone="muted">
+            {m.gait_pose_locked_notice()}
           </Text>
-          <PosePresetGroups
-            config={config}
-            pose={pose}
-            disabled={controlsDisabled}
-            onSelectPreset={onSelectPreset}
-          />
-        </section>
+        </div>
+      )}
+      <section className="flex flex-col gap-2.5">
+        <Text variant="eyebrow" tone="default">
+          {m.pose_presets_heading()}
+        </Text>
+        <PosePresetGroups
+          config={config}
+          pose={pose}
+          disabled={controlsDisabled}
+          onSelectPreset={onSelectPreset}
+        />
+      </section>
 
-        <Separator />
+      <Separator />
 
-        <section className="flex flex-col gap-3.5">
-          <Text variant="eyebrow" tone="default">
-            {m.pose_translation_heading()}
-          </Text>
-          <AxisSlider
-            label={m.pose_axis_x()}
-            value={pose.position.x}
-            min={-4}
-            max={4}
-            step={0.1}
-            unit={m.common_studs()}
-            defaultValue={0}
-            disabled={controlsDisabled}
-            onChange={(v) => updatePosition("x", v)}
-          />
-          <AxisSlider
-            label={m.pose_axis_y()}
-            value={pose.position.y}
-            min={-7}
-            max={7}
-            step={0.1}
-            unit={m.common_studs()}
-            defaultValue={0}
-            disabled={controlsDisabled}
-            onChange={(v) => updatePosition("y", v)}
-          />
-          <AxisSlider
-            label={m.pose_axis_z()}
-            value={pose.position.z}
-            min={standingHeightRange.min}
-            max={standingHeightRange.max}
-            step={0.01}
-            unit={m.common_studs()}
-            defaultValue={nominalZ}
-            disabled={controlsDisabled}
-            onChange={(v) => updatePosition("z", v)}
-          />
-        </section>
+      <section className="flex flex-col gap-3.5">
+        <Text variant="eyebrow" tone="default">
+          {m.pose_translation_heading()}
+        </Text>
+        <AxisSlider
+          label={m.pose_axis_x()}
+          value={pose.position.x}
+          min={-4}
+          max={4}
+          step={0.1}
+          unit={m.common_studs()}
+          defaultValue={0}
+          disabled={controlsDisabled}
+          onChange={(v) => updatePosition("x", v)}
+        />
+        <AxisSlider
+          label={m.pose_axis_y()}
+          value={pose.position.y}
+          min={-7}
+          max={7}
+          step={0.1}
+          unit={m.common_studs()}
+          defaultValue={0}
+          disabled={controlsDisabled}
+          onChange={(v) => updatePosition("y", v)}
+        />
+        <AxisSlider
+          label={m.pose_axis_z()}
+          value={pose.position.z}
+          min={standingHeightRange.min}
+          max={standingHeightRange.max}
+          step={0.01}
+          unit={m.common_studs()}
+          defaultValue={nominalZ}
+          disabled={controlsDisabled}
+          onChange={(v) => updatePosition("z", v)}
+        />
+      </section>
 
-        <Separator />
+      <Separator />
 
-        <section className="flex flex-col gap-3.5">
-          <Text variant="eyebrow" tone="default">
-            {m.pose_rotation_heading()}
-          </Text>
-          <AxisSlider
-            label={m.pose_axis_roll()}
-            value={pose.orientation.roll}
-            min={-15}
-            max={15}
-            step={0.5}
-            precision={1}
-            unit={m.common_deg()}
-            defaultValue={0}
-            disabled={controlsDisabled}
-            onChange={(v) => updateOrientation("roll", v)}
-          />
-          <AxisSlider
-            label={m.pose_axis_pitch()}
-            value={pose.orientation.pitch}
-            min={-15}
-            max={15}
-            step={0.5}
-            precision={1}
-            unit={m.common_deg()}
-            defaultValue={0}
-            disabled={controlsDisabled}
-            onChange={(v) => updateOrientation("pitch", v)}
-          />
-          <AxisSlider
-            label={m.pose_axis_yaw()}
-            value={pose.orientation.yaw}
-            min={-15}
-            max={15}
-            step={0.5}
-            precision={1}
-            unit={m.common_deg()}
-            defaultValue={0}
-            disabled={controlsDisabled}
-            onChange={(v) => updateOrientation("yaw", v)}
-          />
-        </section>
-      </div>
-
-      <div className="shrink-0 border-t border-border px-4 py-3">
-        {hasStagedChanges ? (
-          <div className="flex items-center gap-2">
-            <Button
-              variant="default"
-              size="lg"
-              className="flex-1"
-              disabled={controlsDisabled || !isStagedFeasible}
-              onClick={onApplyPose}
-            >
-              <CheckIcon className="size-4" />
-              {m.pose_apply_button()}
-            </Button>
-            <Button variant="secondary" size="lg" onClick={onCancelStagedPose}>
-              {m.common_cancel()}
-            </Button>
-          </div>
-        ) : (
-          <Button
-            variant="secondary"
-            size="lg"
-            className="w-full"
-            disabled={controlsDisabled}
-            onClick={onResetPose}
-          >
-            <RotateCcwIcon className="size-4" />
-            {m.pose_reset_button()}
-          </Button>
-        )}
-      </div>
+      <section className="flex flex-col gap-3.5">
+        <Text variant="eyebrow" tone="default">
+          {m.pose_rotation_heading()}
+        </Text>
+        <AxisSlider
+          label={m.pose_axis_roll()}
+          value={pose.orientation.roll}
+          min={-15}
+          max={15}
+          step={0.5}
+          precision={1}
+          unit={m.common_deg()}
+          defaultValue={0}
+          disabled={controlsDisabled}
+          onChange={(v) => updateOrientation("roll", v)}
+        />
+        <AxisSlider
+          label={m.pose_axis_pitch()}
+          value={pose.orientation.pitch}
+          min={-15}
+          max={15}
+          step={0.5}
+          precision={1}
+          unit={m.common_deg()}
+          defaultValue={0}
+          disabled={controlsDisabled}
+          onChange={(v) => updateOrientation("pitch", v)}
+        />
+        <AxisSlider
+          label={m.pose_axis_yaw()}
+          value={pose.orientation.yaw}
+          min={-15}
+          max={15}
+          step={0.5}
+          precision={1}
+          unit={m.common_deg()}
+          defaultValue={0}
+          disabled={controlsDisabled}
+          onChange={(v) => updateOrientation("yaw", v)}
+        />
+      </section>
     </div>
   );
 }

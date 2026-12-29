@@ -4,8 +4,13 @@ import {
   CheckIcon,
   ChevronRightIcon,
   CpuIcon,
+  Gamepad2Icon,
   MenuIcon,
   OctagonXIcon,
+  PlayIcon,
+  RotateCcwIcon,
+  SlidersHorizontalIcon,
+  SquareIcon,
   UnfoldHorizontalIcon,
   XIcon,
 } from "lucide-react";
@@ -14,26 +19,27 @@ import { useEffect, useRef, useState } from "react";
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import { BodyPosePanel } from "@/components/controls/body-pose-panel";
 import { GaitPanel } from "@/components/controls/gait-panel";
-import { HubsPanel } from "@/components/controls/hubs-panel";
+import { GamepadPanel } from "@/components/controls/gamepad-panel";
 import { AppHeader } from "@/components/layout/app-header";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
 import { RobotViewport } from "@/components/viewport/robot-viewport";
 import {
   validateViewportDisplaySearch,
   type ViewportDisplaySearch,
 } from "@/components/viewport/viewport-search";
+import { useRobotGamepad } from "@/hooks/use-robot-gamepad";
 import {
   getAverageHubImu,
-  isSameHardwareHighlight,
   resolveDisplayMotorsByLeg,
   useDualHub,
-  type HardwareHighlight,
 } from "@/hubs";
+import type { ControlMode, InputSource } from "@/lib/gamepad";
 import { m } from "@/paraglide/messages";
 import {
   LEG_IDS,
@@ -55,6 +61,8 @@ export const Route = createFileRoute("/")({
   validateSearch: validateViewportDisplaySearch,
   component: RobotPage,
 });
+
+const DEFAULT_GAIT_COMMAND: GaitCommand = { vx: 1, vy: 0, yawRate: 0 };
 
 function extractMotorsByLeg(
   solution: RobotPoseSolution
@@ -159,9 +167,11 @@ function RobotPage() {
 
   const [commandedPose, setCommandedPose] = useState<BodyPose>(getInitialPose);
   const [stagedPose, setStagedPose] = useState<BodyPose>(getInitialPose);
+  const [selectedGaitCommand, setSelectedGaitCommand] =
+    useState<GaitCommand>(DEFAULT_GAIT_COMMAND);
+  const [controlMode, setControlMode] = useState<ControlMode>("pose");
+  const [inputSource, setInputSource] = useState<InputSource>("on-screen");
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [selectedHighlight, setSelectedHighlight] =
-    useState<HardwareHighlight | null>(null);
   const wasGaitActiveRef = useRef(gaitSnapshot.active);
 
   useEffect(() => {
@@ -177,12 +187,6 @@ function RobotPage() {
     wasGaitActiveRef.current = gaitSnapshot.active;
   }, [config, controller, gaitController, gaitSnapshot.active]);
 
-  const handleToggleHighlight = (target: HardwareHighlight) => {
-    setSelectedHighlight((prev) =>
-      isSameHardwareHighlight(prev, target) ? null : target
-    );
-  };
-
   const updateSearch = (patch: Partial<ViewportDisplaySearch>) => {
     void navigate({
       search: (prev) => ({ ...prev, ...patch }),
@@ -191,18 +195,14 @@ function RobotPage() {
   };
 
   useEffect(() => {
-    if (!drawerOpen && !selectedHighlight) return;
+    if (!drawerOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (drawerOpen) {
-        setDrawerOpen(false);
-      } else {
-        setSelectedHighlight(null);
-      }
+      setDrawerOpen(false);
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [drawerOpen, selectedHighlight]);
+  }, [drawerOpen]);
 
   const actualSolution = solveRobotFromMotorAngles(
     config,
@@ -215,11 +215,15 @@ function RobotPage() {
     groundedFeet: activeGroundedFeet,
     imu: gaitSnapshot.imuLeveling ? averageImu : null,
   });
-  const stagedSolution = solveRobotBodyPose(config, stagedPose, nominalFeet);
+  const stagedSolution = solveRobotBodyPose(
+    config,
+    stagedPose,
+    activeWorldFeet
+  );
   const commandedSolution = solveRobotBodyPose(
     config,
     commandedPose,
-    nominalFeet
+    activeWorldFeet
   );
 
   const hasStagedChanges =
@@ -245,7 +249,7 @@ function RobotPage() {
       }
     : undefined;
 
-  const executePose = (nextPose: BodyPose) => {
+  const executePose = (nextPose: BodyPose, resetOrigin = false) => {
     if (
       !hubSnapshot.connected ||
       !hubSnapshot.allSlidersHomed ||
@@ -253,26 +257,41 @@ function RobotPage() {
     ) {
       return;
     }
-    gaitController.resetWorldOrigin();
+    if (resetOrigin) {
+      gaitController.resetWorldOrigin();
+    }
+    const targetFeet = resetOrigin ? nominalFeet : activeWorldFeet;
     setStagedPose(nextPose);
     setCommandedPose(nextPose);
-    const nextSolution = solveRobotBodyPose(config, nextPose, nominalFeet);
+    const nextSolution = solveRobotBodyPose(config, nextPose, targetFeet);
     controller.moveToTargets(extractMotorsByLeg(nextSolution));
   };
 
   const handleSelectDirection = (command: GaitCommand) => {
+    setSelectedGaitCommand(command);
+    if (
+      gaitSnapshot.active &&
+      !gaitSnapshot.stopping &&
+      hubSnapshot.connected &&
+      hubSnapshot.allSlidersHomed
+    ) {
+      gaitController.start(command);
+    }
+  };
+
+  const handleStartGait = () => {
     if (!hubSnapshot.connected || !hubSnapshot.allSlidersHomed) return;
     setStagedPose(commandedPose);
-    gaitController.start(command);
+    gaitController.start(selectedGaitCommand);
   };
 
   const handleSelectPreset = (preset: BodyPosePreset) => {
-    executePose(resolveBodyPosePreset(config, preset));
+    executePose(resolveBodyPosePreset(config, preset), true);
   };
 
   const handleApplyPose = () => {
     if (!stagedSolution.feasible) return;
-    executePose(stagedPose);
+    executePose(stagedPose, false);
   };
 
   const handleCancelStagedPose = () => {
@@ -280,7 +299,7 @@ function RobotPage() {
   };
 
   const handleResetPose = () => {
-    executePose(createNeutralBodyPose(config));
+    executePose(createNeutralBodyPose(config), true);
   };
 
   const handleEmergencyStop = () => {
@@ -293,6 +312,46 @@ function RobotPage() {
     );
     setCommandedPose(stoppedSolution.bodyPose);
     setStagedPose(stoppedSolution.bodyPose);
+  };
+
+  const handleGamepadTakeControl = () => {
+    setStagedPose(commandedPose);
+    if (inputSource !== "gamepad") {
+      if (gaitController.getSnapshot().active) {
+        gaitController.requestStop();
+      }
+      setInputSource("gamepad");
+    }
+  };
+
+  const gamepadState = useRobotGamepad({
+    enabled: hubSnapshot.connected && hubSnapshot.allSlidersHomed,
+    mode: controlMode,
+    config,
+    nominalFeet,
+    currentHeightZ: commandedPose.position.z,
+    currentLateralY: commandedPose.position.y,
+    gaitController,
+    onModeChange: setControlMode,
+    onTakeControl: handleGamepadTakeControl,
+    onLivePose: executePose,
+    onResetPose: handleResetPose,
+    onEmergencyStop: handleEmergencyStop,
+  });
+
+  const handleInputSourceChange = (nextSource: InputSource) => {
+    if (nextSource === inputSource) return;
+    if (nextSource === "on-screen") {
+      if (gamepadState.inControl) {
+        gamepadState.releaseControl();
+      }
+    } else {
+      setStagedPose(commandedPose);
+      if (gaitController.getSnapshot().active) {
+        gaitController.requestStop();
+      }
+    }
+    setInputSource(nextSource);
   };
 
   const activePoseSolution = hasStagedChanges
@@ -312,8 +371,6 @@ function RobotPage() {
             sampleLiveSolution={sampleLiveSolution}
             groundedFeet={activeGroundedFeet ?? null}
             followRobot={gaitSnapshot.active}
-            highlight={hubSnapshot.connected ? selectedHighlight : null}
-            onClearHighlight={() => setSelectedHighlight(null)}
             showAxes={showAxes}
             onToggleAxes={() =>
               updateSearch({ axes: showAxes ? false : undefined })
@@ -407,8 +464,114 @@ function RobotPage() {
           </div>
 
           {hubSnapshot.connected ? (
-            <>
-              <div className="shrink-0 border-b border-border px-4 py-3">
+            <div className="flex min-h-0 flex-1 flex-col">
+              <Tabs
+                value={controlMode}
+                onValueChange={(value) => setControlMode(value as ControlMode)}
+                className="w-full shrink-0 border-b border-border"
+              >
+                <TabsList
+                  variant="line"
+                  aria-label={m.controls_mode_label()}
+                  className="w-full gap-0 p-0 group-data-horizontal/tabs:h-10"
+                >
+                  <TabsTrigger
+                    value="pose"
+                    className="h-full rounded-none group-data-horizontal/tabs:after:bottom-0"
+                  >
+                    {m.controls_tab_pose()}
+                  </TabsTrigger>
+                  <TabsTrigger
+                    value="gait"
+                    className="h-full rounded-none group-data-horizontal/tabs:after:bottom-0"
+                  >
+                    {m.controls_tab_gait()}
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+
+              <div className="shrink-0 border-b border-border px-4 py-2">
+                <SegmentedControl
+                  aria-label={m.controls_input_label()}
+                  fullWidth
+                  value={inputSource}
+                  options={[
+                    {
+                      value: "on-screen",
+                      label: (
+                        <>
+                          <SlidersHorizontalIcon
+                            className="size-3.5"
+                            aria-hidden="true"
+                          />
+                          {m.controls_input_on_screen()}
+                        </>
+                      ),
+                    },
+                    {
+                      value: "gamepad",
+                      label: (
+                        <>
+                          <Gamepad2Icon
+                            className="size-3.5"
+                            aria-hidden="true"
+                          />
+                          {m.controls_input_gamepad()}
+                          {gamepadState.activeGamepad && (
+                            <span
+                              aria-hidden="true"
+                              className={cn(
+                                "size-1.5 rounded-full",
+                                gamepadState.inControl
+                                  ? "animate-pulse bg-primary"
+                                  : "bg-emerald-500"
+                              )}
+                            />
+                          )}
+                        </>
+                      ),
+                    },
+                  ]}
+                  onValueChange={handleInputSourceChange}
+                />
+              </div>
+
+              {!hubSnapshot.allSlidersHomed ? (
+                <HomingRequiredState />
+              ) : inputSource === "gamepad" ? (
+                <GamepadPanel
+                  mode={controlMode}
+                  gamepadState={gamepadState}
+                  gaitSnapshot={gaitSnapshot}
+                  stability={stabilityAnalysis}
+                />
+              ) : controlMode === "pose" ? (
+                <BodyPosePanel
+                  config={config}
+                  pose={stagedPose}
+                  connected={hubSnapshot.connected}
+                  lockedByGait={gaitSnapshot.active}
+                  onStagePose={setStagedPose}
+                  onSelectPreset={handleSelectPreset}
+                />
+              ) : (
+                <GaitPanel
+                  snapshot={gaitSnapshot}
+                  selectedCommand={selectedGaitCommand}
+                  stability={stabilityAnalysis}
+                  disabled={!hubSnapshot.connected}
+                  onSetGaitType={(type) => gaitController.setGaitType(type)}
+                  onSelectDirection={handleSelectDirection}
+                  onSetImuLeveling={(enabled) =>
+                    gaitController.setImuLeveling(enabled)
+                  }
+                  onSetSpeedScale={(scale) =>
+                    gaitController.setSpeedScale(scale)
+                  }
+                />
+              )}
+
+              <div className="flex shrink-0 flex-col gap-2 border-t border-border px-4 py-3">
                 <Button
                   variant="destructive"
                   size="lg"
@@ -418,85 +581,102 @@ function RobotPage() {
                   <OctagonXIcon className="size-4" />
                   {m.controls_emergency_stop()}
                 </Button>
+
+                {hubSnapshot.allSlidersHomed &&
+                  (inputSource === "gamepad" ? (
+                    gamepadState.inControl ? (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="lg"
+                        className="w-full"
+                        disabled={controlMode === "pose" && gaitSnapshot.active}
+                        onClick={() => gamepadState.releaseControl()}
+                      >
+                        <SquareIcon className="size-4" aria-hidden="true" />
+                        {m.gamepad_release_control_button()}
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="default"
+                        size="lg"
+                        className="w-full"
+                        disabled={
+                          (controlMode === "pose" && gaitSnapshot.active) ||
+                          gamepadState.activeGamepad === null
+                        }
+                        onClick={() => gamepadState.takeControl()}
+                      >
+                        <PlayIcon
+                          className="size-4 fill-current"
+                          aria-hidden="true"
+                        />
+                        {m.gamepad_take_control_button()}
+                      </Button>
+                    )
+                  ) : controlMode === "pose" ? (
+                    hasStagedChanges ? (
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="default"
+                          size="lg"
+                          className="flex-1"
+                          disabled={!stagedSolution.feasible}
+                          onClick={handleApplyPose}
+                        >
+                          <CheckIcon className="size-4" />
+                          {m.pose_apply_button()}
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="lg"
+                          onClick={handleCancelStagedPose}
+                        >
+                          {m.common_cancel()}
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="secondary"
+                        size="lg"
+                        className="w-full"
+                        disabled={gaitSnapshot.active}
+                        onClick={handleResetPose}
+                      >
+                        <RotateCcwIcon className="size-4" />
+                        {m.pose_reset_button()}
+                      </Button>
+                    )
+                  ) : gaitSnapshot.active ? (
+                    <Button
+                      variant="secondary"
+                      size="lg"
+                      className="w-full"
+                      disabled={gaitSnapshot.stopping}
+                      onClick={() => gaitController.requestStop()}
+                    >
+                      <SquareIcon className="size-4" aria-hidden="true" />
+                      {gaitSnapshot.stopping
+                        ? m.gait_stopping_button()
+                        : m.common_stop()}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="default"
+                      size="lg"
+                      className="w-full"
+                      onClick={handleStartGait}
+                    >
+                      <PlayIcon
+                        className="size-4 fill-current"
+                        aria-hidden="true"
+                      />
+                      {m.gait_start_button()}
+                    </Button>
+                  ))}
               </div>
-
-              <Tabs
-                defaultValue="pose"
-                className="flex min-h-0 flex-1 flex-col gap-0"
-              >
-                <div className="shrink-0 border-b border-border px-4 py-2">
-                  <TabsList className="w-full">
-                    <TabsTrigger value="pose">
-                      {m.controls_tab_pose()}
-                    </TabsTrigger>
-                    <TabsTrigger value="gait">
-                      {m.controls_tab_gait()}
-                    </TabsTrigger>
-                    <TabsTrigger value="hubs">
-                      {m.controls_tab_hubs()}
-                    </TabsTrigger>
-                  </TabsList>
-                </div>
-
-                <TabsContent
-                  value="pose"
-                  className="flex min-h-0 flex-1 flex-col data-hidden:hidden"
-                >
-                  {hubSnapshot.allSlidersHomed ? (
-                    <BodyPosePanel
-                      config={config}
-                      pose={stagedPose}
-                      hasStagedChanges={hasStagedChanges}
-                      isStagedFeasible={stagedSolution.feasible}
-                      connected={hubSnapshot.connected}
-                      lockedByGait={gaitSnapshot.active}
-                      onStagePose={setStagedPose}
-                      onSelectPreset={handleSelectPreset}
-                      onApplyPose={handleApplyPose}
-                      onCancelStagedPose={handleCancelStagedPose}
-                      onResetPose={handleResetPose}
-                    />
-                  ) : (
-                    <HomingRequiredState />
-                  )}
-                </TabsContent>
-
-                <TabsContent
-                  value="gait"
-                  className="flex min-h-0 flex-1 flex-col data-hidden:hidden"
-                >
-                  {hubSnapshot.allSlidersHomed ? (
-                    <GaitPanel
-                      snapshot={gaitSnapshot}
-                      stability={stabilityAnalysis}
-                      disabled={!hubSnapshot.connected}
-                      onSetGaitType={(type) => gaitController.setGaitType(type)}
-                      onSelectDirection={handleSelectDirection}
-                      onSetImuLeveling={(enabled) =>
-                        gaitController.setImuLeveling(enabled)
-                      }
-                      onSetSpeedScale={(scale) =>
-                        gaitController.setSpeedScale(scale)
-                      }
-                      onRequestStop={() => gaitController.requestStop()}
-                    />
-                  ) : (
-                    <HomingRequiredState />
-                  )}
-                </TabsContent>
-
-                <TabsContent
-                  value="hubs"
-                  className="min-h-0 flex-1 overflow-y-auto p-4"
-                >
-                  <HubsPanel
-                    snapshot={hubSnapshot}
-                    selectedHighlight={selectedHighlight}
-                    onToggleHighlight={handleToggleHighlight}
-                  />
-                </TabsContent>
-              </Tabs>
-            </>
+            </div>
           ) : (
             <HubsRequiredState />
           )}

@@ -6,24 +6,19 @@ import {
   CompassIcon,
   RotateCcwIcon,
   RotateCwIcon,
-  SquareIcon,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RadioCard, RadioGroup } from "@/components/ui/radio-group";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
-import type { GaitFaultReason, GaitPhase, GaitSnapshot } from "@/hubs";
+import type { GaitSnapshot } from "@/hubs";
 import { m } from "@/paraglide/messages";
-import type {
-  GaitCommand,
-  GaitType,
-  LegId,
-  StabilityAnalysis,
-  StabilityStatus,
-} from "@/robot";
+import type { GaitCommand, GaitType, StabilityAnalysis } from "@/robot";
 
 import { AxisSlider } from "./axis-slider";
+import { GaitStatusCard } from "./gait-status-card";
 
 interface DirectionPreset {
   readonly id:
@@ -87,213 +82,127 @@ function DirectionIcon({ id }: { id: DirectionPreset["id"] }) {
   }
 }
 
-function getPhaseLabel(
-  phase: GaitPhase,
-  activeLegs: readonly LegId[],
-  stopping: boolean
-): string {
-  if (stopping && phase !== "idle") {
-    return m.gait_status_stopping();
-  }
-  const leg = activeLegs.length > 0 ? activeLegs.join(" + ") : "FL";
-  switch (phase) {
-    case "idle":
-      return m.gait_status_idle();
-    case "shift":
-      return m.gait_phase_shift({ leg });
-    case "lift":
-      return m.gait_phase_lift({ leg });
-    case "swing":
-      return m.gait_phase_swing({ leg });
-    case "place":
-      return m.gait_phase_place({ leg });
-    case "advance":
-      return m.gait_phase_advance();
-  }
-}
-
-function getFaultMessage(fault: GaitFaultReason): string {
-  switch (fault) {
-    case "tilt":
-      return m.gait_fault_tilt();
-    case "stall":
-      return m.gait_fault_stall();
-    case "unreachable":
-      return m.gait_fault_unreachable();
-  }
-}
-
-function getStabilityLabel(status: StabilityStatus): string {
-  switch (status) {
-    case "stable":
-      return m.viewport_stability_stable();
-    case "unstable":
-      return m.viewport_stability_unstable();
-  }
-}
-
-function getStabilityVariant(
-  status: StabilityStatus
-): "success" | "destructive" {
-  return status === "stable" ? "success" : "destructive";
-}
-
 interface GaitPanelProps {
   snapshot: GaitSnapshot;
+  selectedCommand: GaitCommand;
   stability: StabilityAnalysis;
   disabled: boolean;
   onSetGaitType: (gaitType: GaitType) => void;
   onSelectDirection: (command: GaitCommand) => void;
   onSetImuLeveling: (enabled: boolean) => void;
   onSetSpeedScale: (speedScale: number) => void;
-  onRequestStop: () => void;
 }
 
 export function GaitPanel({
   snapshot,
+  selectedCommand,
   stability,
   disabled,
   onSetGaitType,
   onSelectDirection,
   onSetImuLeveling,
   onSetSpeedScale,
-  onRequestStop,
 }: GaitPanelProps) {
+  const activeCommand = snapshot.active ? snapshot.command : selectedCommand;
+  const activeDirectionId =
+    DIRECTION_PRESETS.find((preset) =>
+      isSameCommand(activeCommand, preset.command)
+    )?.id ?? "";
+
+  const handleDirectionChange = (value: string) => {
+    const preset = DIRECTION_PRESETS.find((item) => item.id === value);
+    if (preset) {
+      onSelectDirection(preset.command);
+    }
+  };
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
-        <section className="flex flex-col gap-2">
-          <Text variant="eyebrow" tone="default">
-            {m.gait_type_heading()}
-          </Text>
-          <div className="grid grid-cols-2 gap-1.5">
-            <Button
-              variant={snapshot.gaitType === "crawl" ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={snapshot.gaitType === "crawl"}
-              disabled={disabled || snapshot.active}
-              onClick={() => onSetGaitType("crawl")}
-            >
-              {m.gait_type_crawl()}
-            </Button>
-            <Button
-              variant={snapshot.gaitType === "trot" ? "secondary" : "outline"}
-              size="sm"
-              aria-pressed={snapshot.gaitType === "trot"}
-              disabled={disabled || snapshot.active}
-              onClick={() => onSetGaitType("trot")}
-            >
-              {m.gait_type_trot()}
-            </Button>
-          </div>
-        </section>
+    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+      <section className="flex flex-col gap-2">
+        <Text variant="eyebrow" tone="default">
+          {m.gait_type_heading()}
+        </Text>
+        <RadioGroup
+          aria-label={m.gait_type_heading()}
+          className="grid-cols-2"
+          value={snapshot.gaitType}
+          disabled={disabled || snapshot.active}
+          onValueChange={onSetGaitType}
+        >
+          <RadioCard value="crawl">
+            <span className="truncate">{m.gait_type_crawl()}</span>
+          </RadioCard>
+          <RadioCard value="trot">
+            <span className="truncate">{m.gait_type_trot()}</span>
+          </RadioCard>
+        </RadioGroup>
+      </section>
 
-        <Separator />
+      <Separator />
 
-        <section className="flex flex-col gap-2">
-          <Text variant="eyebrow" tone="default">
-            {m.gait_direction_heading()}
-          </Text>
-          <div className="grid grid-cols-2 gap-1.5">
-            {DIRECTION_PRESETS.map((preset) => {
-              const isSelected =
-                snapshot.active &&
-                !snapshot.stopping &&
-                isSameCommand(snapshot.command, preset.command);
-              return (
-                <Button
-                  key={preset.id}
-                  variant={isSelected ? "default" : "outline"}
-                  size="lg"
-                  disabled={disabled}
-                  aria-pressed={isSelected}
-                  onClick={() => onSelectDirection(preset.command)}
-                >
-                  <DirectionIcon id={preset.id} />
-                  {getDirectionLabel(preset.id)}
-                </Button>
-              );
-            })}
-          </div>
-        </section>
+      <section className="flex flex-col gap-2">
+        <Text variant="eyebrow" tone="default">
+          {m.gait_direction_heading()}
+        </Text>
+        <RadioGroup
+          aria-label={m.gait_direction_heading()}
+          className="grid-cols-2"
+          value={activeDirectionId}
+          disabled={disabled}
+          onValueChange={handleDirectionChange}
+        >
+          {DIRECTION_PRESETS.map((preset) => (
+            <RadioCard key={preset.id} value={preset.id}>
+              <DirectionIcon id={preset.id} />
+              <span className="truncate">{getDirectionLabel(preset.id)}</span>
+            </RadioCard>
+          ))}
+        </RadioGroup>
+      </section>
 
-        <Separator />
+      <Separator />
 
-        <section className="flex flex-col gap-3">
-          <AxisSlider
-            label={m.gait_speed_label()}
-            value={Math.round(snapshot.speedScale * 100)}
-            min={20}
-            max={100}
-            step={5}
-            precision={0}
-            unit={m.gait_speed_unit()}
-            defaultValue={60}
-            disabled={disabled}
-            onChange={(percent) => onSetSpeedScale(percent / 100)}
-          />
-          <Button
-            variant={snapshot.imuLeveling ? "secondary" : "outline"}
-            size="sm"
-            className="w-full justify-between"
-            aria-pressed={snapshot.imuLeveling}
-            disabled={disabled}
-            onClick={() => onSetImuLeveling(!snapshot.imuLeveling)}
-          >
-            <span className="inline-flex items-center gap-2">
-              <CompassIcon className="size-3.5" aria-hidden="true" />
-              {m.gait_imu_leveling_label()}
-            </span>
-            <Badge variant={snapshot.imuLeveling ? "success" : "secondary"}>
-              {snapshot.imuLeveling
-                ? m.gait_imu_leveling_on()
-                : m.gait_imu_leveling_off()}
-            </Badge>
-          </Button>
-        </section>
+      <section className="flex flex-col gap-3">
+        <AxisSlider
+          label={m.gait_speed_label()}
+          value={Math.round(snapshot.speedScale * 100)}
+          min={20}
+          max={100}
+          step={5}
+          precision={0}
+          unit={m.gait_speed_unit()}
+          defaultValue={60}
+          disabled={disabled}
+          onChange={(percent) => onSetSpeedScale(percent / 100)}
+        />
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-full justify-between"
+          aria-pressed={snapshot.imuLeveling}
+          disabled={disabled}
+          onClick={() => onSetImuLeveling(!snapshot.imuLeveling)}
+        >
+          <span className="inline-flex items-center gap-2">
+            <CompassIcon className="size-3.5" aria-hidden="true" />
+            {m.gait_imu_leveling_label()}
+          </span>
+          <Badge variant={snapshot.imuLeveling ? "success" : "secondary"}>
+            {snapshot.imuLeveling
+              ? m.gait_imu_leveling_on()
+              : m.gait_imu_leveling_off()}
+          </Badge>
+        </Button>
+      </section>
 
-        <Separator />
+      <Separator />
 
-        <section className="flex flex-col gap-2">
-          <Text variant="eyebrow" tone="default">
-            {m.gait_status_heading()}
-          </Text>
-          <div className="flex flex-col gap-2 rounded-lg border border-border bg-muted/30 p-3">
-            <div className="flex items-center justify-between gap-2">
-              <Text variant="label">
-                {getPhaseLabel(
-                  snapshot.phase,
-                  snapshot.activeLegs,
-                  snapshot.stopping
-                )}
-              </Text>
-              <Badge variant={getStabilityVariant(stability.status)}>
-                {getStabilityLabel(stability.status)}
-              </Badge>
-            </div>
-            {snapshot.fault && (
-              <Text variant="body" tone="destructive">
-                {getFaultMessage(snapshot.fault)}
-              </Text>
-            )}
-          </div>
-        </section>
-      </div>
-
-      {snapshot.active && (
-        <div className="shrink-0 border-t border-border px-4 py-3">
-          <Button
-            variant="secondary"
-            size="lg"
-            className="w-full"
-            disabled={disabled || snapshot.stopping}
-            onClick={onRequestStop}
-          >
-            <SquareIcon className="size-4" aria-hidden="true" />
-            {snapshot.stopping ? m.gait_stopping_button() : m.common_stop()}
-          </Button>
-        </div>
-      )}
+      <section className="flex flex-col gap-2">
+        <Text variant="eyebrow" tone="default">
+          {m.gait_status_heading()}
+        </Text>
+        <GaitStatusCard snapshot={snapshot} stability={stability} />
+      </section>
     </div>
   );
 }

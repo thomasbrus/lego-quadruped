@@ -28,12 +28,61 @@ describe("RobotPage", () => {
     expect(
       within(drawer).getByRole("heading", { name: "Controls" })
     ).toBeInTheDocument();
+
+    const controlModeTabs = within(drawer).getByRole("tablist", {
+      name: "Control mode",
+    });
+    const poseModeTab = within(controlModeTabs).getByRole("tab", {
+      name: "Pose",
+    });
+    const gaitModeTab = within(controlModeTabs).getByRole("tab", {
+      name: "Gait",
+    });
+    expect(poseModeTab).toHaveAttribute("aria-selected", "true");
+    expect(gaitModeTab).toHaveAttribute("aria-selected", "false");
+
+    const inputSourceGroup = within(drawer).getByRole("group", {
+      name: "Input source",
+    });
+    const onScreenInputBtn = within(inputSourceGroup).getByRole("button", {
+      name: "On-screen",
+    });
+    const gamepadInputBtn = within(inputSourceGroup).getByRole("button", {
+      name: "Gamepad",
+    });
+    expect(onScreenInputBtn).toHaveAttribute("aria-pressed", "true");
+    expect(gamepadInputBtn).toHaveAttribute("aria-pressed", "false");
     expect(
-      within(drawer).getByRole("tab", { name: "Pose" })
-    ).toBeInTheDocument();
+      within(drawer).queryByRole("tab", { name: "Hubs" })
+    ).not.toBeInTheDocument();
+
+    // On-screen mode does not render controller chrome
     expect(
-      within(drawer).getByRole("tab", { name: "Hubs" })
+      within(drawer).queryByRole("region", { name: "Controller" })
+    ).not.toBeInTheDocument();
+
+    // Switching to Gamepad shows the controller preview, pose bindings, and Take Control footer
+    await user.click(gamepadInputBtn);
+    expect(gamepadInputBtn).toHaveAttribute("aria-pressed", "true");
+    expect(onScreenInputBtn).toHaveAttribute("aria-pressed", "false");
+    const controllerRegion = within(drawer).getByRole("region", {
+      name: "Controller",
+    });
+    expect(
+      within(controllerRegion).getByRole("img", {
+        name: "Controller preview waiting for connection",
+      })
     ).toBeInTheDocument();
+    expect(within(drawer).getByText("Shift (X / Y)")).toBeInTheDocument();
+    expect(within(drawer).getByText("Height (Up)")).toBeInTheDocument();
+    expect(within(drawer).getByText("Height (Down)")).toBeInTheDocument();
+    expect(
+      within(drawer).getByRole("button", { name: "Take Control" })
+    ).toBeDisabled();
+
+    await user.click(onScreenInputBtn);
+    expect(onScreenInputBtn).toHaveAttribute("aria-pressed", "true");
+
     expect(within(drawer).getByText("X (Forward / Back)")).toBeInTheDocument();
 
     const zSliderGroup = within(drawer).getByRole("group", {
@@ -80,68 +129,91 @@ describe("RobotPage", () => {
     await user.click(resetPoseButton);
     expect(lookLeftPreset).toHaveAttribute("aria-pressed", "false");
 
-    // Hubs tab displays Front and Rear hubs with leg-grouped port telemetry
-    await user.click(within(drawer).getByRole("tab", { name: "Hubs" }));
+    // Switching to Gait mode shows gait controls and gait controller legend
+    await user.click(gaitModeTab);
+    expect(gaitModeTab).toHaveAttribute("aria-selected", "true");
+    expect(poseModeTab).toHaveAttribute("aria-selected", "false");
+    const gaitTypeGroup = within(drawer).getByRole("radiogroup", {
+      name: "Type",
+    });
+    const crawlRadio = within(gaitTypeGroup).getByRole("radio", {
+      name: "Crawl",
+    });
+    const trotRadio = within(gaitTypeGroup).getByRole("radio", {
+      name: "Trot",
+    });
+    expect(crawlRadio).toBeChecked();
+    expect(trotRadio).not.toBeChecked();
+
+    const directionGroup = within(drawer).getByRole("radiogroup", {
+      name: "Direction",
+    });
+    const forwardRadio = within(directionGroup).getByRole("radio", {
+      name: "Forward",
+    });
+    const backwardRadio = within(directionGroup).getByRole("radio", {
+      name: "Backward",
+    });
+    const turnLeftRadio = within(directionGroup).getByRole("radio", {
+      name: "Turn Left",
+    });
+    const startBtn = within(drawer).getByRole("button", { name: "Start" });
+    expect(forwardRadio).toBeChecked();
+    expect(backwardRadio).not.toBeChecked();
+    expect(startBtn).toBeEnabled();
+    expect(within(drawer).getByText("Standing")).toBeInTheDocument();
+
+    // Selecting a direction configures it without starting the gait
+    await user.click(backwardRadio);
+    expect(backwardRadio).toBeChecked();
+    expect(forwardRadio).not.toBeChecked();
+    expect(within(drawer).getByText("Standing")).toBeInTheDocument();
+    expect(crawlRadio).not.toHaveAttribute("aria-disabled", "true");
+
+    // Starting the gait begins walking and enables live direction switching
+    await user.click(startBtn);
+    expect(within(drawer).getByText("Walking")).toBeInTheDocument();
+    expect(crawlRadio).toHaveAttribute("aria-disabled", "true");
+    expect(trotRadio).toHaveAttribute("aria-disabled", "true");
+    expect(within(drawer).getByRole("button", { name: "Stop" })).toBeEnabled();
+
+    await user.click(turnLeftRadio);
+    expect(turnLeftRadio).toBeChecked();
+    expect(backwardRadio).not.toBeChecked();
+    expect(within(drawer).getByText("Walking")).toBeInTheDocument();
+
+    await user.click(within(drawer).getByRole("button", { name: "Stop" }));
     expect(
-      within(drawer).getByRole("heading", { name: "Front Hub" })
-    ).toBeInTheDocument();
+      within(drawer).getByRole("button", { name: "Stopping…" })
+    ).toBeDisabled();
+
+    // Emergency Stop returns to idle immediately so the test can switch back to Pose
+    await user.click(
+      within(drawer).getByRole("button", { name: "Emergency Stop" })
+    );
+    expect(within(drawer).getByRole("button", { name: "Start" })).toBeEnabled();
+    expect(turnLeftRadio).toBeChecked();
+
+    // Switching to Gamepad in Gait mode shows gait status/settings, gait bindings, and Take Control footer
+    await user.click(gamepadInputBtn);
+    expect(within(drawer).getByText("Walk")).toBeInTheDocument();
+    expect(within(drawer).getByText("Crawl / Trot")).toBeInTheDocument();
+    expect(within(drawer).getByText("Speed (Increase)")).toBeInTheDocument();
+    expect(within(drawer).getByText("IMU Leveling")).toBeInTheDocument();
+    expect(within(drawer).getByText("Crawl")).toBeInTheDocument();
+    expect(within(drawer).getByText("Speed 60%")).toBeInTheDocument();
     expect(
-      within(drawer).getByRole("heading", { name: "Rear Hub" })
-    ).toBeInTheDocument();
-    expect(within(drawer).getByText("Front Left")).toBeInTheDocument();
-    expect(within(drawer).getByText("Front Right")).toBeInTheDocument();
-    expect(within(drawer).getByText("Rear Left")).toBeInTheDocument();
-    expect(within(drawer).getByText("Rear Right")).toBeInTheDocument();
+      within(drawer).getByRole("button", { name: "Take Control" })
+    ).toBeDisabled();
+    expect(
+      within(drawer).queryByRole("button", { name: "Start" })
+    ).not.toBeInTheDocument();
+
+    await user.click(onScreenInputBtn);
+    await user.click(poseModeTab);
+    expect(poseModeTab).toHaveAttribute("aria-selected", "true");
 
     const viewport = screen.getByRole("main");
-    const firstPortButton = within(drawer).getAllByRole("button", {
-      name: /Hip.*Medium/i,
-    })[0]!;
-    expect(firstPortButton).toHaveAttribute("aria-pressed", "false");
-
-    // Hovering a motor row does not trigger a highlight
-    await user.hover(firstPortButton);
-    expect(
-      within(viewport).queryByRole("button", { name: "Clear highlight" })
-    ).not.toBeInTheDocument();
-
-    // Clicking selects the motor and shows a dismissible pill in the viewport
-    await user.click(firstPortButton);
-    expect(firstPortButton).toHaveAttribute("aria-pressed", "true");
-    expect(
-      within(viewport).getByText("Front Hub · Front Right Hip")
-    ).toBeInTheDocument();
-
-    // Switching back to Pose keeps the highlight active until cleared
-    await user.click(within(drawer).getByRole("tab", { name: "Pose" }));
-    expect(
-      within(viewport).getByText("Front Hub · Front Right Hip")
-    ).toBeInTheDocument();
-
-    // Clearing via the viewport pill dismisses the highlight
-    await user.click(
-      within(viewport).getByRole("button", { name: "Clear highlight" })
-    );
-    expect(
-      within(viewport).queryByRole("button", { name: "Clear highlight" })
-    ).not.toBeInTheDocument();
-
-    // Selecting a hub and pressing Escape clears the highlight
-    await user.click(within(drawer).getByRole("tab", { name: "Hubs" }));
-    const frontHubButton = within(drawer).getByRole("button", {
-      name: /Front Hub/i,
-    });
-    await user.click(frontHubButton);
-    expect(frontHubButton).toHaveAttribute("aria-pressed", "true");
-    expect(within(viewport).getByText("Front Hub")).toBeInTheDocument();
-
-    await user.keyboard("{Escape}");
-    expect(frontHubButton).toHaveAttribute("aria-pressed", "false");
-    expect(
-      within(viewport).queryByRole("button", { name: "Clear highlight" })
-    ).not.toBeInTheDocument();
-
-    await user.click(within(drawer).getByRole("tab", { name: "Pose" }));
 
     // Removed tabs, hint, and redundant simulation badge
     expect(
@@ -284,10 +356,7 @@ describe("RobotPage", () => {
       within(drawer).queryByRole("button", { name: "Emergency Stop" })
     ).not.toBeInTheDocument();
     expect(
-      within(drawer).queryByRole("tab", { name: "Pose" })
-    ).not.toBeInTheDocument();
-    expect(
-      within(drawer).queryByRole("tab", { name: "Hubs" })
+      within(drawer).queryByRole("group", { name: "Control mode" })
     ).not.toBeInTheDocument();
   });
 
