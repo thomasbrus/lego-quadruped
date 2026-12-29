@@ -15,14 +15,12 @@ export const GAMEPAD_BUTTON = {
   TAKE_CONTROL: 0, // A / Cross
   RELEASE_CONTROL: 1, // B / Circle
   RESET_POSE: 2, // X / Square
-  IMU_TOGGLE: 3, // Y / Triangle
-  GAIT_PREV: 4, // LB / L1
-  GAIT_NEXT: 5, // RB / R1
-  POSE_DOWN: 4, // LB / L1
-  POSE_UP: 5, // RB / R1
+  MODE_PREV: 4, // LB / L1
+  MODE_NEXT: 5, // RB / R1
   ROLL_LEFT: 6, // LT / L2
   ROLL_RIGHT: 7, // RT / R2
-  SWITCH_MODE: 8, // View / Share
+  SEQUENCE_STOP: 6, // LT / L2
+  SEQUENCE_PLAY: 7, // RT / R2
   EMERGENCY_STOP: 9, // Menu / Options
   DPAD_UP: 12,
   DPAD_DOWN: 13,
@@ -34,20 +32,34 @@ export const GAMEPAD_MAPPED_INPUTS: Record<
   ControlMode,
   readonly GamepadInputRef[]
 > = {
-  sequence: [],
+  sequence: [
+    { kind: "button", index: GAMEPAD_BUTTON.TAKE_CONTROL },
+    { kind: "button", index: GAMEPAD_BUTTON.RELEASE_CONTROL },
+    { kind: "button", index: GAMEPAD_BUTTON.RESET_POSE },
+    { kind: "button", index: GAMEPAD_BUTTON.MODE_PREV },
+    { kind: "button", index: GAMEPAD_BUTTON.MODE_NEXT },
+    { kind: "button", index: GAMEPAD_BUTTON.SEQUENCE_STOP },
+    { kind: "button", index: GAMEPAD_BUTTON.SEQUENCE_PLAY },
+    { kind: "button", index: GAMEPAD_BUTTON.EMERGENCY_STOP },
+    { kind: "button", index: GAMEPAD_BUTTON.DPAD_UP },
+    { kind: "button", index: GAMEPAD_BUTTON.DPAD_DOWN },
+    { kind: "button", index: GAMEPAD_BUTTON.DPAD_LEFT },
+    { kind: "button", index: GAMEPAD_BUTTON.DPAD_RIGHT },
+  ],
   gait: [
     { kind: "axis", index: 0 },
     { kind: "axis", index: 1 },
     { kind: "axis", index: 2 },
     { kind: "button", index: GAMEPAD_BUTTON.TAKE_CONTROL },
     { kind: "button", index: GAMEPAD_BUTTON.RELEASE_CONTROL },
-    { kind: "button", index: GAMEPAD_BUTTON.IMU_TOGGLE },
-    { kind: "button", index: GAMEPAD_BUTTON.GAIT_PREV },
-    { kind: "button", index: GAMEPAD_BUTTON.GAIT_NEXT },
-    { kind: "button", index: GAMEPAD_BUTTON.SWITCH_MODE },
+    { kind: "button", index: GAMEPAD_BUTTON.RESET_POSE },
+    { kind: "button", index: GAMEPAD_BUTTON.MODE_PREV },
+    { kind: "button", index: GAMEPAD_BUTTON.MODE_NEXT },
     { kind: "button", index: GAMEPAD_BUTTON.EMERGENCY_STOP },
     { kind: "button", index: GAMEPAD_BUTTON.DPAD_UP },
     { kind: "button", index: GAMEPAD_BUTTON.DPAD_DOWN },
+    { kind: "button", index: GAMEPAD_BUTTON.DPAD_LEFT },
+    { kind: "button", index: GAMEPAD_BUTTON.DPAD_RIGHT },
   ],
   pose: [
     { kind: "axis", index: 0 },
@@ -57,11 +69,10 @@ export const GAMEPAD_MAPPED_INPUTS: Record<
     { kind: "button", index: GAMEPAD_BUTTON.TAKE_CONTROL },
     { kind: "button", index: GAMEPAD_BUTTON.RELEASE_CONTROL },
     { kind: "button", index: GAMEPAD_BUTTON.RESET_POSE },
-    { kind: "button", index: GAMEPAD_BUTTON.POSE_DOWN },
-    { kind: "button", index: GAMEPAD_BUTTON.POSE_UP },
+    { kind: "button", index: GAMEPAD_BUTTON.MODE_PREV },
+    { kind: "button", index: GAMEPAD_BUTTON.MODE_NEXT },
     { kind: "button", index: GAMEPAD_BUTTON.ROLL_LEFT },
     { kind: "button", index: GAMEPAD_BUTTON.ROLL_RIGHT },
-    { kind: "button", index: GAMEPAD_BUTTON.SWITCH_MODE },
     { kind: "button", index: GAMEPAD_BUTTON.EMERGENCY_STOP },
     { kind: "button", index: GAMEPAD_BUTTON.DPAD_UP },
     { kind: "button", index: GAMEPAD_BUTTON.DPAD_DOWN },
@@ -186,8 +197,6 @@ export function evaluateGamepadGait(
  * Evaluates hybrid Spot-style 6-DOF pose control:
  * - Standing height (`z`) and lateral shift (`y`) are sticky and nudged
  *   incrementally by the D-Pad.
- * - LB / RB momentarily hold the body at min / max reachable height and spring
- *   back to the sticky height on release.
  * - Translation (`x`, `y`) and rotation (`roll`, `pitch`, `yaw`) from sticks
  *   and triggers are spring-back offsets around the sticky baseline.
  */
@@ -204,8 +213,6 @@ export function evaluateGamepadPose(
   const dpadDown = readButtonPressed(gamepad, GAMEPAD_BUTTON.DPAD_DOWN);
   const dpadLeft = readButtonPressed(gamepad, GAMEPAD_BUTTON.DPAD_LEFT);
   const dpadRight = readButtonPressed(gamepad, GAMEPAD_BUTTON.DPAD_RIGHT);
-  const poseDown = readButtonPressed(gamepad, GAMEPAD_BUTTON.POSE_DOWN);
-  const poseUp = readButtonPressed(gamepad, GAMEPAD_BUTTON.POSE_UP);
 
   const heightDir = (dpadUp ? 1 : 0) - (dpadDown ? 1 : 0);
   const nextStickyZ = clamp(
@@ -252,14 +259,6 @@ export function evaluateGamepadPose(
     nextStickyY = rawStickyY * bestScale;
   }
 
-  const bumperHeightDir = (poseUp ? 1 : 0) - (poseDown ? 1 : 0);
-  const targetZ =
-    bumperHeightDir > 0
-      ? range.max
-      : bumperHeightDir < 0
-        ? range.min
-        : nextStickyZ;
-
   const lx = gamepad.axes[0] ?? 0;
   const ly = gamepad.axes[1] ?? 0;
   const rx = gamepad.axes[2] ?? 0;
@@ -285,7 +284,7 @@ export function evaluateGamepadPose(
     POSE_GAMEPAD_LIMITS.roll;
 
   const rawPose: BodyPose = {
-    position: { x, y, z: targetZ },
+    position: { x, y, z: nextStickyZ },
     orientation: { roll, pitch, yaw },
   };
 
@@ -293,19 +292,19 @@ export function evaluateGamepadPose(
     return { pose: rawPose, nextStickyZ, nextStickyY };
   }
 
-  // Smoothly scale back offsets toward the feasible anchor at `targetZ`
-  const anchorY = bumperHeightDir === 0 ? nextStickyY : 0;
+  // Smoothly scale back offsets toward the feasible anchor at `nextStickyZ`
+  const anchorY = nextStickyY;
   const deltaY = y - anchorY;
   let lo = 0;
   let hi = 1;
   let bestPose: BodyPose = {
-    position: { x: 0, y: anchorY, z: targetZ },
+    position: { x: 0, y: anchorY, z: nextStickyZ },
     orientation: { roll: 0, pitch: 0, yaw: 0 },
   };
   for (let i = 0; i < 6; i++) {
     const mid = (lo + hi) / 2;
     const candidate: BodyPose = {
-      position: { x: x * mid, y: anchorY + deltaY * mid, z: targetZ },
+      position: { x: x * mid, y: anchorY + deltaY * mid, z: nextStickyZ },
       orientation: {
         roll: roll * mid,
         pitch: pitch * mid,

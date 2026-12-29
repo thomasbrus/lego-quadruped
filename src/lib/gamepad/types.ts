@@ -2,6 +2,12 @@ export type GamepadLayout = "xbox" | "playstation" | "nintendo";
 
 export type ControlMode = "pose" | "sequence" | "gait";
 
+export const CONTROL_MODES: readonly ControlMode[] = [
+  "pose",
+  "sequence",
+  "gait",
+] as const;
+
 export type InputSource = "on-screen" | "gamepad";
 
 export interface GamepadButtonSnapshot {

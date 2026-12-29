@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import {
+  CONTROL_MODES,
   GAMEPAD_BUTTON,
+  GAMEPAD_MAPPED_INPUTS,
   applyDeadzoneAndCurve,
   detectGamepadLayout,
   evaluateGamepadGait,
@@ -187,48 +189,43 @@ describe("evaluateGamepadPose", () => {
     ).toBe(true);
   });
 
-  it("holds min/max reachable height with LB/RB and springs back on release", () => {
+  it("maps mode switching to LB/RB across all modes and LT/RT to stop/play in sequence mode", () => {
+    for (const mode of CONTROL_MODES) {
+      const inputs = GAMEPAD_MAPPED_INPUTS[mode];
+      expect(inputs).toContainEqual({
+        kind: "button",
+        index: GAMEPAD_BUTTON.MODE_PREV,
+      });
+      expect(inputs).toContainEqual({
+        kind: "button",
+        index: GAMEPAD_BUTTON.MODE_NEXT,
+      });
+    }
+
+    expect(GAMEPAD_MAPPED_INPUTS.sequence).toContainEqual({
+      kind: "button",
+      index: GAMEPAD_BUTTON.SEQUENCE_PLAY,
+    });
+    expect(GAMEPAD_MAPPED_INPUTS.sequence).toContainEqual({
+      kind: "button",
+      index: GAMEPAD_BUTTON.SEQUENCE_STOP,
+    });
+
+    // LB/RB no longer override standing height in pose mode
     const startZ = config.body.nominalHeight;
-
-    const lowered = evaluateGamepadPose(
+    const withBumpers = evaluateGamepadPose(
       makeGamepad({
-        buttons: { [GAMEPAD_BUTTON.POSE_DOWN]: { pressed: true } },
+        buttons: {
+          [GAMEPAD_BUTTON.MODE_PREV]: { pressed: true },
+          [GAMEPAD_BUTTON.MODE_NEXT]: { pressed: true },
+        },
       }),
       config,
       nominalFeet,
       startZ,
       0.016
     );
-    expect(lowered.pose.position.z).toBeCloseTo(heightRange.min, 5);
-    expect(lowered.nextStickyZ).toBeCloseTo(startZ, 5);
-    expect(solveRobotBodyPose(config, lowered.pose, nominalFeet).feasible).toBe(
-      true
-    );
-
-    const raised = evaluateGamepadPose(
-      makeGamepad({
-        buttons: { [GAMEPAD_BUTTON.POSE_UP]: { pressed: true } },
-      }),
-      config,
-      nominalFeet,
-      startZ,
-      0.016
-    );
-    expect(raised.pose.position.z).toBeCloseTo(heightRange.max, 5);
-    expect(raised.nextStickyZ).toBeCloseTo(startZ, 5);
-    expect(solveRobotBodyPose(config, raised.pose, nominalFeet).feasible).toBe(
-      true
-    );
-
-    // Releasing LB/RB springs back to sticky baseline height
-    const released = evaluateGamepadPose(
-      makeGamepad(),
-      config,
-      nominalFeet,
-      raised.nextStickyZ,
-      0.016
-    );
-    expect(released.pose.position.z).toBeCloseTo(startZ, 5);
+    expect(withBumpers.pose.position.z).toBeCloseTo(startZ, 5);
   });
 
   it("maps sticks and triggers to 6-DOF pose and clamps extreme combinations to IK-feasible poses", () => {

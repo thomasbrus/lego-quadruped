@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { GaitController } from "@/hubs";
+import type { GaitController, SequenceController } from "@/hubs";
 import {
+  CONTROL_MODES,
   GAMEPAD_BUTTON,
   evaluateGamepadGait,
   evaluateGamepadPose,
@@ -12,16 +13,19 @@ import {
 } from "@/lib/gamepad";
 import { m } from "@/paraglide/messages";
 import {
+  GAIT_TYPES,
+  SEQUENCES,
   clamp,
   type BodyPose,
   type LegId,
   type RobotConfig,
+  type SequenceId,
   type Vec3,
 } from "@/robot";
 
 const UI_UPDATE_INTERVAL_MS = 33;
 const POSE_DISPATCH_INTERVAL_MS = 75;
-const GAIT_SPEED_STEP = 0.1;
+const SPEED_STEP = 0.1;
 
 function arePosesClose(a: BodyPose, b: BodyPose): boolean {
   return (
@@ -42,6 +46,11 @@ export interface UseRobotGamepadOptions {
   currentHeightZ: number;
   currentLateralY?: number;
   gaitController: GaitController;
+  sequenceController: SequenceController;
+  selectedSequenceId: SequenceId;
+  onSelectSequence: (id: SequenceId) => void;
+  onStartSequence: (id: SequenceId) => void;
+  onStopSequence: () => void;
   onModeChange: (mode: ControlMode) => void;
   onTakeControl?: () => void;
   onLivePose: (pose: BodyPose) => void;
@@ -68,6 +77,11 @@ export function useRobotGamepad({
   currentHeightZ,
   currentLateralY = 0,
   gaitController,
+  sequenceController,
+  selectedSequenceId,
+  onSelectSequence,
+  onStartSequence,
+  onStopSequence,
   onModeChange,
   onTakeControl,
   onLivePose,
@@ -95,6 +109,16 @@ export function useRobotGamepad({
   nominalFeetRef.current = nominalFeet;
   const gaitControllerRef = useRef(gaitController);
   gaitControllerRef.current = gaitController;
+  const sequenceControllerRef = useRef(sequenceController);
+  sequenceControllerRef.current = sequenceController;
+  const selectedSequenceIdRef = useRef(selectedSequenceId);
+  selectedSequenceIdRef.current = selectedSequenceId;
+  const onSelectSequenceRef = useRef(onSelectSequence);
+  onSelectSequenceRef.current = onSelectSequence;
+  const onStartSequenceRef = useRef(onStartSequence);
+  onStartSequenceRef.current = onStartSequence;
+  const onStopSequenceRef = useRef(onStopSequence);
+  onStopSequenceRef.current = onStopSequence;
   const onModeChangeRef = useRef(onModeChange);
   onModeChangeRef.current = onModeChange;
   const onTakeControlRef = useRef(onTakeControl);
@@ -110,6 +134,7 @@ export function useRobotGamepad({
   const stickyYRef = useRef(currentLateralY);
   const prevButtonsRef = useRef<Record<number, boolean>>({});
   const gamepadWalkingRef = useRef(false);
+  const gamepadSequenceRef = useRef(false);
   const lastPoseSentRef = useRef<BodyPose | null>(null);
   const lastPoseSentAtRef = useRef(0);
 
@@ -121,14 +146,22 @@ export function useRobotGamepad({
     }
   }, [inControl, currentHeightZ, currentLateralY]);
 
-  const releaseControl = (reason?: string) => {
+  const releaseControl = (reason?: string, options?: { silent?: boolean }) => {
+    const wasInControl = inControlRef.current;
     if (gamepadWalkingRef.current) {
       gamepadWalkingRef.current = false;
       gaitControllerRef.current.requestStop();
     }
+    if (gamepadSequenceRef.current) {
+      gamepadSequenceRef.current = false;
+      sequenceControllerRef.current.requestStop();
+    }
     lastPoseSentRef.current = null;
     inControlRef.current = false;
     setInControl(false);
+    if (wasInControl && !options?.silent) {
+      gaitControllerRef.current.notifyControlReleased();
+    }
     if (reason) {
       setFailsafeReason(reason);
     }
@@ -139,12 +172,16 @@ export function useRobotGamepad({
   const takeControl = () => {
     if (!enabledRef.current) return;
     if (snapshotGamepads().length === 0) return;
+    const wasInControl = inControlRef.current;
     stickyZRef.current = currentHeightZ;
     stickyYRef.current = currentLateralY;
     lastPoseSentRef.current = null;
     setFailsafeReason(null);
     inControlRef.current = true;
     setInControl(true);
+    if (!wasInControl) {
+      gaitControllerRef.current.notifyControlTaken();
+    }
     onTakeControlRef.current?.();
   };
   const takeControlRef = useRef(takeControl);
@@ -242,19 +279,19 @@ export function useRobotGamepad({
           GAMEPAD_BUTTON.RELEASE_CONTROL
         );
         const estopPressed = justPressed(chosen, GAMEPAD_BUTTON.EMERGENCY_STOP);
-        const switchModePressed = justPressed(
-          chosen,
-          GAMEPAD_BUTTON.SWITCH_MODE
-        );
+        const modePrevPressed = justPressed(chosen, GAMEPAD_BUTTON.MODE_PREV);
+        const modeNextPressed = justPressed(chosen, GAMEPAD_BUTTON.MODE_NEXT);
         const resetPosePressed = justPressed(chosen, GAMEPAD_BUTTON.RESET_POSE);
-        const imuTogglePressed = justPressed(chosen, GAMEPAD_BUTTON.IMU_TOGGLE);
-        const lbPressed = justPressed(chosen, GAMEPAD_BUTTON.GAIT_PREV);
-        const rbPressed = justPressed(chosen, GAMEPAD_BUTTON.GAIT_NEXT);
+        const ltPressed = justPressed(chosen, GAMEPAD_BUTTON.SEQUENCE_STOP);
+        const rtPressed = justPressed(chosen, GAMEPAD_BUTTON.SEQUENCE_PLAY);
         const dpadUpPressed = justPressed(chosen, GAMEPAD_BUTTON.DPAD_UP);
         const dpadDownPressed = justPressed(chosen, GAMEPAD_BUTTON.DPAD_DOWN);
+        const dpadLeftPressed = justPressed(chosen, GAMEPAD_BUTTON.DPAD_LEFT);
+        const dpadRightPressed = justPressed(chosen, GAMEPAD_BUTTON.DPAD_RIGHT);
 
         if (estopPressed) {
-          releaseControlRef.current();
+          releaseControlRef.current(undefined, { silent: true });
+          gaitControllerRef.current.notifyEmergencyStop();
           onEmergencyStopRef.current();
         } else if (releaseControlPressed && inControlRef.current) {
           releaseControlRef.current();
@@ -265,51 +302,121 @@ export function useRobotGamepad({
         if (inControlRef.current) {
           const gaitCtrl = gaitControllerRef.current;
           const gaitSnap = gaitCtrl.getSnapshot();
+          const seqCtrl = sequenceControllerRef.current;
+          const seqSnap = seqCtrl.getSnapshot();
 
-          if (switchModePressed && !gaitSnap.active) {
-            const nextMode: ControlMode =
-              modeRef.current === "pose" ? "gait" : "pose";
-            modeRef.current = nextMode;
-            onModeChangeRef.current(nextMode);
-            lastPoseSentRef.current = null;
+          if (!seqSnap.active) {
+            gamepadSequenceRef.current = false;
+          }
+
+          if (modePrevPressed || modeNextPressed) {
+            if (gaitSnap.active || seqSnap.active) {
+              gaitCtrl.notifyBlockedGaitSwitch();
+            } else {
+              const currentIdx = CONTROL_MODES.indexOf(modeRef.current);
+              const delta = modeNextPressed ? 1 : -1;
+              const nextIdx =
+                (currentIdx + delta + CONTROL_MODES.length) %
+                CONTROL_MODES.length;
+              const nextMode = CONTROL_MODES[nextIdx]!;
+              modeRef.current = nextMode;
+              onModeChangeRef.current(nextMode);
+              lastPoseSentRef.current = null;
+              gaitCtrl.notifyModeSwitch(nextMode);
+            }
           }
 
           if (modeRef.current === "gait") {
-            if ((lbPressed || rbPressed) && !gaitSnap.active) {
-              gaitCtrl.setGaitType(
-                gaitSnap.gaitType === "crawl" ? "trot" : "crawl"
-              );
+            if (dpadLeftPressed || dpadRightPressed) {
+              if (gaitSnap.active) {
+                gaitCtrl.notifyBlockedGaitSwitch();
+              } else {
+                const currentIdx = GAIT_TYPES.indexOf(gaitSnap.gaitType);
+                const delta = dpadRightPressed ? 1 : -1;
+                const nextIdx =
+                  (currentIdx + delta + GAIT_TYPES.length) % GAIT_TYPES.length;
+                gaitCtrl.setGaitType(GAIT_TYPES[nextIdx]!);
+              }
             }
-            if (imuTogglePressed) {
-              gaitCtrl.setImuLeveling(!gaitSnap.imuLeveling);
+            if (dpadUpPressed || dpadDownPressed) {
+              const delta = dpadUpPressed ? SPEED_STEP : -SPEED_STEP;
+              const nextSpeed = clamp(
+                Math.round((gaitSnap.speedScale + delta) * 100) / 100,
+                0.2,
+                1
+              );
+              if (Math.abs(nextSpeed - gaitSnap.speedScale) < 1e-4) {
+                gaitCtrl.notifySpeedLimit();
+              } else {
+                gaitCtrl.setSpeedScale(nextSpeed);
+              }
             }
-            if (dpadUpPressed) {
-              gaitCtrl.setSpeedScale(
-                clamp(
-                  Math.round((gaitSnap.speedScale + GAIT_SPEED_STEP) * 100) /
-                    100,
-                  0.2,
-                  1
-                )
-              );
-            } else if (dpadDownPressed) {
-              gaitCtrl.setSpeedScale(
-                clamp(
-                  Math.round((gaitSnap.speedScale - GAIT_SPEED_STEP) * 100) /
-                    100,
-                  0.2,
-                  1
-                )
-              );
+            if (resetPosePressed && !gaitSnap.active && !seqSnap.active) {
+              gaitCtrl.notifyResetPose();
+              onResetPoseRef.current();
             }
 
             const evalResult = evaluateGamepadGait(chosen);
-            if (evalResult.active) {
+            const gaitActive =
+              gaitSnap.gaitType === "pivot"
+                ? Math.abs(evalResult.command.yawRate) > 1e-4
+                : evalResult.active;
+            if (gaitActive && !seqSnap.active) {
               gamepadWalkingRef.current = true;
               gaitCtrl.start(evalResult.command);
             } else if (gamepadWalkingRef.current) {
               gamepadWalkingRef.current = false;
               gaitCtrl.requestStop();
+            }
+          } else if (modeRef.current === "sequence") {
+            if (gamepadWalkingRef.current) {
+              gamepadWalkingRef.current = false;
+              gaitCtrl.requestStop();
+            }
+
+            if (dpadLeftPressed || dpadRightPressed) {
+              const currentIdx = SEQUENCES.findIndex(
+                (seq) => seq.id === selectedSequenceIdRef.current
+              );
+              const safeIdx = currentIdx >= 0 ? currentIdx : 0;
+              const delta = dpadRightPressed ? 1 : -1;
+              const nextIdx =
+                (safeIdx + delta + SEQUENCES.length) % SEQUENCES.length;
+              const nextId = SEQUENCES[nextIdx]!.id;
+              selectedSequenceIdRef.current = nextId;
+              onSelectSequenceRef.current(nextId);
+              gaitCtrl.notifySequenceSelected();
+            }
+
+            if (dpadUpPressed || dpadDownPressed) {
+              const delta = dpadUpPressed ? SPEED_STEP : -SPEED_STEP;
+              const nextSpeed = clamp(
+                Math.round((seqSnap.speedScale + delta) * 100) / 100,
+                0.2,
+                1
+              );
+              if (Math.abs(nextSpeed - seqSnap.speedScale) < 1e-4) {
+                gaitCtrl.notifySpeedLimit();
+              } else {
+                seqCtrl.setSpeedScale(nextSpeed);
+                gaitCtrl.notifySequenceSpeed(nextSpeed);
+              }
+            }
+
+            if (ltPressed && seqSnap.active && !seqSnap.stopping) {
+              gamepadSequenceRef.current = false;
+              gaitCtrl.notifySequenceStop();
+              onStopSequenceRef.current();
+            } else if (rtPressed && !gaitSnap.active && !seqSnap.active) {
+              gamepadSequenceRef.current = true;
+              onStartSequenceRef.current(selectedSequenceIdRef.current);
+            } else if (
+              resetPosePressed &&
+              !gaitSnap.active &&
+              !seqSnap.active
+            ) {
+              gaitCtrl.notifyResetPose();
+              onResetPoseRef.current();
             }
           } else {
             // Pose mode (hybrid Spot-style)
@@ -317,11 +424,12 @@ export function useRobotGamepad({
               gamepadWalkingRef.current = false;
               gaitCtrl.requestStop();
             }
-            if (!gaitSnap.active) {
+            if (!gaitSnap.active && !seqSnap.active) {
               if (resetPosePressed) {
                 stickyZRef.current = configRef.current.body.nominalHeight;
                 stickyYRef.current = 0;
                 lastPoseSentRef.current = null;
+                gaitCtrl.notifyResetPose();
                 onResetPoseRef.current();
               } else {
                 const { pose, nextStickyZ, nextStickyY } = evaluateGamepadPose(

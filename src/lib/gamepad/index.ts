@@ -20,11 +20,12 @@ export {
   snapshotGamepads,
   type GamepadGaitEvaluation,
 } from "./mapping";
-export type {
-  ControlMode,
-  GamepadButtonSnapshot,
-  GamepadInputRef,
-  GamepadLayout,
-  GamepadSnapshot,
-  InputSource,
+export {
+  CONTROL_MODES,
+  type ControlMode,
+  type GamepadButtonSnapshot,
+  type GamepadInputRef,
+  type GamepadLayout,
+  type GamepadSnapshot,
+  type InputSource,
 } from "./types";
