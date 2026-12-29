@@ -14,6 +14,8 @@ import {
   estimateStanceCenterPose,
   isGaitCommandZero,
   selectCrawlLegSequence,
+  selectInitialCrawlLegIndex,
+  selectInitialTrotPairIndex,
   solveRobotBodyPose,
   solveRobotFromMotorAngles,
   type BodyPose,
@@ -162,6 +164,7 @@ export class GaitController {
   } | null = null;
   private pendingTargetMotors: Record<LegId, LegMotorAngles> | null = null;
   private phaseCommandDispatched = false;
+  private immediateSettleTimer: ReturnType<typeof setTimeout> | null = null;
   private snapshot: GaitSnapshot;
 
   constructor(
@@ -267,9 +270,22 @@ export class GaitController {
 
     this.active = true;
     this.groundedFeet = { ...ALL_GROUNDED };
+    const startCenter = estimateStanceCenterPose(
+      this.worldFootAnchors,
+      this.envelope.walkHeight
+    );
     this.legSequence = selectCrawlLegSequence(this.command);
-    this.legIndex = 0;
-    this.trotPairIndex = 0;
+    this.legIndex = selectInitialCrawlLegIndex(
+      this.config,
+      this.worldFootAnchors,
+      startCenter,
+      this.legSequence
+    );
+    this.trotPairIndex = selectInitialTrotPairIndex(
+      this.config,
+      this.worldFootAnchors,
+      startCenter
+    );
     this.shiftedBodyPose = null;
     this.pendingFoothold = null;
     this.pendingTrotFootholds = null;
@@ -296,7 +312,15 @@ export class GaitController {
   /**
    * Immediately halts the gait without waiting for placement (used by E-Stop or disconnects).
    */
+  private clearImmediateSettleTimer(): void {
+    if (this.immediateSettleTimer !== null) {
+      clearTimeout(this.immediateSettleTimer);
+      this.immediateSettleTimer = null;
+    }
+  }
+
   public abort(fault: GaitFaultReason | null = null): void {
+    this.clearImmediateSettleTimer();
     if (!this.active && !fault) return;
     this.active = false;
     this.stopping = false;
@@ -528,48 +552,90 @@ export class GaitController {
   }
 
   private dispatchTrotLift(pair: DiagonalPair): void {
-    const rawBody =
-      this.shiftedBodyPose ??
-      estimateStanceCenterPose(this.worldFootAnchors, this.envelope.walkHeight);
-    const currentBody = this.applyImuLeveling({
-      position: {
-        x: rawBody.position.x,
-        y: rawBody.position.y,
-        z: this.envelope.walkHeight,
-      },
-      orientation: { roll: 0, pitch: 0, yaw: rawBody.orientation.yaw },
-    });
-
-    const plan = computeTrotPairFootholds(
+    const hubSnap = this.hubController.getSnapshot();
+    const liveBody = solveRobotFromMotorAngles(
       this.config,
-      currentBody,
+      hubSnap.motorsByLeg,
       this.worldFootAnchors,
-      pair,
-      this.command,
-      this.envelope
+      { groundedFeet: ALL_GROUNDED }
+    ).bodyPose;
+    const rawBody = this.shiftedBodyPose ?? liveBody;
+    const stanceCenter = estimateStanceCenterPose(
+      this.worldFootAnchors,
+      this.envelope.walkHeight
     );
-    if (!plan) {
+
+    const bodyCandidates: BodyPose[] = [
+      this.applyImuLeveling({
+        position: {
+          x: rawBody.position.x,
+          y: rawBody.position.y,
+          z: this.envelope.walkHeight,
+        },
+        orientation: { roll: 0, pitch: 0, yaw: rawBody.orientation.yaw },
+      }),
+      this.applyImuLeveling({
+        position: stanceCenter.position,
+        orientation: { roll: 0, pitch: 0, yaw: stanceCenter.orientation.yaw },
+      }),
+    ];
+
+    const altIndex = (this.trotPairIndex + 1) % TROT_DIAGONAL_PAIRS.length;
+    const pairCandidates: Array<{ pair: DiagonalPair; index: number }> = [
+      { pair, index: this.trotPairIndex },
+      { pair: TROT_DIAGONAL_PAIRS[altIndex]!, index: altIndex },
+    ];
+
+    let chosen: {
+      pair: DiagonalPair;
+      index: number;
+      body: BodyPose;
+      plan: NonNullable<ReturnType<typeof computeTrotPairFootholds>>;
+      solution: RobotPoseSolution;
+    } | null = null;
+
+    for (const candidatePair of pairCandidates) {
+      for (const candidateBody of bodyCandidates) {
+        const plan = computeTrotPairFootholds(
+          this.config,
+          candidateBody,
+          this.worldFootAnchors,
+          candidatePair.pair,
+          this.command,
+          this.envelope
+        );
+        if (!plan) continue;
+        const solution = solveRobotBodyPose(
+          this.config,
+          candidateBody,
+          plan.liftedStartFeet
+        );
+        if (!solution.feasible) continue;
+        chosen = {
+          pair: candidatePair.pair,
+          index: candidatePair.index,
+          body: candidateBody,
+          plan,
+          solution,
+        };
+        break;
+      }
+      if (chosen) break;
+    }
+
+    if (!chosen) {
       this.abort("unreachable");
       return;
     }
 
-    const solution = solveRobotBodyPose(
-      this.config,
-      currentBody,
-      plan.liftedStartFeet
-    );
-    if (!solution.feasible) {
-      this.abort("unreachable");
-      return;
-    }
-
-    this.shiftedBodyPose = currentBody;
-    this.pendingTrotFootholds = { pair, ...plan };
-    this.activeLeg = pair[0];
-    this.activeLegs = pair;
+    this.trotPairIndex = chosen.index;
+    this.shiftedBodyPose = chosen.body;
+    this.pendingTrotFootholds = { pair: chosen.pair, ...chosen.plan };
+    this.activeLeg = chosen.pair[0];
+    this.activeLegs = chosen.pair;
     this.phase = "lift";
-    this.groundedFeet = groundedExcept(pair);
-    this.dispatchMotors(extractMotors(solution), this.speedScale);
+    this.groundedFeet = groundedExcept(chosen.pair);
+    this.dispatchMotors(extractMotors(chosen.solution), this.speedScale);
   }
 
   private dispatchTrotSwing(): void {
@@ -816,17 +882,35 @@ export class GaitController {
     this.phaseCommandDispatched = true;
     this.emit();
 
+    const commandMagnitude = this.stopping
+      ? 1
+      : clamp(
+          Math.max(
+            Math.hypot(this.command.vx, this.command.vy),
+            Math.abs(this.command.yawRate)
+          ),
+          0.25,
+          1
+        );
+
     const plan = this.hubController.moveToTargets(targetMotors, {
-      speedScale: clamp(speedScale, 0.15, 1),
+      speedScale: clamp(speedScale * commandMagnitude, 0.15, 1),
     });
 
-    // If motors are already within tolerance of the target, advance immediately
+    // If motors are already within tolerance of the target, advance asynchronously
+    // on the next tick so rapid zero-delta phases can never overflow the call stack.
     if (plan.moves.length === 0) {
-      this.onPhaseSettled();
+      this.clearImmediateSettleTimer();
+      this.immediateSettleTimer = setTimeout(() => {
+        this.immediateSettleTimer = null;
+        if (!this.active || !this.phaseCommandDispatched) return;
+        this.onPhaseSettled();
+      }, 0);
     }
   }
 
   private finishToIdle(): void {
+    this.clearImmediateSettleTimer();
     this.active = false;
     this.stopping = false;
     this.phase = "idle";

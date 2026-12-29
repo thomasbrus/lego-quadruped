@@ -25,6 +25,8 @@ export {
   estimateStanceCenterPose,
   isGaitCommandZero,
   selectCrawlLegSequence,
+  selectInitialCrawlLegIndex,
+  selectInitialTrotPairIndex,
 } from "./gait";
 export type {
   DiagonalPair,

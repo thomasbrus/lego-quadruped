@@ -635,25 +635,29 @@ export function computeTrotPairFootholds(
       continue;
     }
 
-    for (const frac of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
+    for (const frac of [1, 0.85, 0.7, 0.55, 0.4, 0.25, 0]) {
       const leadX = (halfDxLocal * cosY - halfDyLocal * sinY) * frac;
       const leadY = (halfDxLocal * sinY + halfDyLocal * cosY) * frac;
       const leadYaw = halfDYawDeg * frac;
 
       // Advance body to `+halfStride` past the grounded stance midpoint
       // (so the stance pair ends at `-halfStride` behind the body).
-      const swingBodyPose: BodyPose = {
-        position: {
-          x: stanceMidX + leadX,
-          y: stanceMidY + leadY,
-          z: currentBodyPose.position.z,
-        },
-        orientation: {
-          roll: currentBodyPose.orientation.roll,
-          pitch: currentBodyPose.orientation.pitch,
-          yaw: currentBodyPose.orientation.yaw + leadYaw,
-        },
-      };
+      // When `frac === 0`, stay at `currentBodyPose` to square up staggered feet in place.
+      const swingBodyPose: BodyPose =
+        frac === 0
+          ? currentBodyPose
+          : {
+              position: {
+                x: stanceMidX + leadX,
+                y: stanceMidY + leadY,
+                z: currentBodyPose.position.z,
+              },
+              orientation: {
+                roll: currentBodyPose.orientation.roll,
+                pitch: currentBodyPose.orientation.pitch,
+                yaw: currentBodyPose.orientation.yaw + leadYaw,
+              },
+            };
 
       // Place the swinging diagonal pair at `+halfStride` ahead of `swingBodyPose`
       const swingYawRad = degToRad(swingBodyPose.orientation.yaw);
@@ -679,6 +683,17 @@ export function computeTrotPairFootholds(
 
       const landingA = targetFeet[legA];
       const landingB = targetFeet[legB];
+      if (frac === 0) {
+        const moveA = Math.hypot(
+          landingA.x - worldFeet[legA].x,
+          landingA.y - worldFeet[legA].y
+        );
+        const moveB = Math.hypot(
+          landingB.x - worldFeet[legB].x,
+          landingB.y - worldFeet[legB].y
+        );
+        if (moveA < 0.15 && moveB < 0.15) continue;
+      }
       const liftedTargetFeet: Record<LegId, Vec3> = {
         ...worldFeet,
         [legA]: { x: landingA.x, y: landingA.y, z: liftZ },
@@ -720,4 +735,57 @@ export function selectCrawlLegSequence(command: GaitCommand): readonly LegId[] {
     return ["FL", "RL", "FR", "RR"];
   }
   return CRAWL_LEG_SEQUENCE;
+}
+
+function legDisplacementFromNominal(actual: Vec3, nominal: Vec3): number {
+  return Math.hypot(actual.x - nominal.x, actual.y - nominal.y);
+}
+
+/**
+ * Picks the index in `sequence` whose leg is currently farthest from its nominal
+ * stance position so Crawl self-heals immediately from any staggered start.
+ */
+export function selectInitialCrawlLegIndex(
+  config: RobotConfig,
+  worldFeet: Record<LegId, Vec3>,
+  bodyPose: BodyPose,
+  sequence: readonly LegId[]
+): number {
+  const nominal = computeWorldFeetForBodyPose(config, bodyPose);
+  let bestIndex = 0;
+  let maxDist = 0.3;
+  for (let i = 0; i < sequence.length; i++) {
+    const id = sequence[i]!;
+    const dist = legDisplacementFromNominal(worldFeet[id], nominal[id]);
+    if (dist > maxDist) {
+      maxDist = dist;
+      bestIndex = i;
+    }
+  }
+  return bestIndex;
+}
+
+/**
+ * Picks the diagonal pair in `TROT_DIAGONAL_PAIRS` that is currently farthest
+ * from its nominal stance positions so Trot lifts the most-stretched pair first.
+ */
+export function selectInitialTrotPairIndex(
+  config: RobotConfig,
+  worldFeet: Record<LegId, Vec3>,
+  bodyPose: BodyPose
+): number {
+  const nominal = computeWorldFeetForBodyPose(config, bodyPose);
+  let bestIndex = 0;
+  let bestScore = -1;
+  for (let i = 0; i < TROT_DIAGONAL_PAIRS.length; i++) {
+    const [legA, legB] = TROT_DIAGONAL_PAIRS[i]!;
+    const score =
+      legDisplacementFromNominal(worldFeet[legA], nominal[legA]) +
+      legDisplacementFromNominal(worldFeet[legB], nominal[legB]);
+    if (score > bestScore + 1e-4) {
+      bestScore = score;
+      bestIndex = i;
+    }
+  }
+  return bestIndex;
 }
