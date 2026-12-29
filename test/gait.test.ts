@@ -5,8 +5,11 @@ import { DualHubController, GaitController } from "@/hubs";
 import {
   CRAWL_LEG_SEQUENCE,
   LEG_IDS,
+  TROT_DIAGONAL_PAIRS,
+  computeImuLevelingOrientation,
   computeNextFootholdWorld,
   computeNominalWorldFeet,
+  computeTrotPairFootholds,
   computeWalkEnvelope,
   computeWeightShiftPose,
   createNeutralBodyPose,
@@ -111,6 +114,42 @@ describe("crawl gait math and workspace", () => {
       );
     }
   });
+
+  it("plans feasible diagonal pair footholds for trot gait and computes bounded IMU leveling trim", () => {
+    const envelope = computeWalkEnvelope(config);
+    const neutral = estimateStanceCenterPose(nominalFeet, envelope.walkHeight);
+
+    for (const pair of TROT_DIAGONAL_PAIRS) {
+      const plan = computeTrotPairFootholds(
+        config,
+        neutral,
+        neutral,
+        nominalFeet,
+        pair,
+        { vx: 1, vy: 0, yawRate: 0 },
+        envelope
+      );
+      expect(plan).not.toBeNull();
+      expect(plan!.landingFeet[pair[0]].x).toBeGreaterThan(
+        nominalFeet[pair[0]].x
+      );
+      expect(plan!.landingFeet[pair[1]].x).toBeGreaterThan(
+        nominalFeet[pair[1]].x
+      );
+    }
+
+    // Inside deadband -> zero correction
+    expect(
+      computeImuLevelingOrientation({ pitchDeg: 1.0, rollDeg: -1.2 })
+    ).toEqual({
+      pitch: 0,
+      roll: 0,
+    });
+    // Outside deadband -> counter-tilt clamped to maxCorrectionDeg
+    const trim = computeImuLevelingOrientation({ pitchDeg: 15, rollDeg: -15 });
+    expect(trim.pitch).toBe(-6);
+    expect(trim.roll).toBe(6);
+  });
 });
 
 describe("GaitController with simulated hubs", () => {
@@ -164,6 +203,59 @@ describe("GaitController with simulated hubs", () => {
         RL: true,
         RR: true,
       });
+    } finally {
+      gaitController.dispose();
+      await hubController.disconnectAll();
+    }
+  });
+
+  it("steps a diagonal pair together in trot gait mode and advances both feet", async () => {
+    const hubController = new DualHubController(createNeutralMotors());
+    const gaitController = new GaitController(hubController);
+
+    try {
+      await hubController.connectSimulated(createNeutralMotors());
+      gaitController.setGaitType("trot");
+      gaitController.setSpeedScale(1);
+      gaitController.setExecutionMode("step");
+
+      const initialFlX = gaitController.getSnapshot().worldFootAnchors.FL.x;
+      const initialRrX = gaitController.getSnapshot().worldFootAnchors.RR.x;
+
+      // Lift diagonal pair FL + RR
+      gaitController.triggerNextPhase({ vx: 1, vy: 0, yawRate: 0 });
+      expect(gaitController.getSnapshot().phase).toBe("lift");
+      expect(gaitController.getSnapshot().activeLegs).toEqual(["FL", "RR"]);
+      expect(gaitController.getSnapshot().groundedFeet).toEqual({
+        FL: false,
+        FR: true,
+        RL: true,
+        RR: false,
+      });
+      await waitFor(() => gaitController.getSnapshot().awaitingStep);
+
+      // Swing pair forward
+      gaitController.triggerNextPhase();
+      expect(gaitController.getSnapshot().phase).toBe("swing");
+      await waitFor(() => gaitController.getSnapshot().awaitingStep);
+
+      // Place pair on ground
+      gaitController.triggerNextPhase();
+      expect(gaitController.getSnapshot().phase).toBe("place");
+      await waitFor(() => gaitController.getSnapshot().awaitingStep);
+
+      const afterPlace = gaitController.getSnapshot();
+      expect(afterPlace.stepCount).toBe(2);
+      expect(afterPlace.worldFootAnchors.FL.x).toBeGreaterThan(
+        initialFlX + 0.5
+      );
+      expect(afterPlace.worldFootAnchors.RR.x).toBeGreaterThan(
+        initialRrX + 0.5
+      );
+
+      gaitController.requestStop();
+      await waitFor(() => !gaitController.getSnapshot().active);
+      expect(gaitController.getSnapshot().phase).toBe("idle");
     } finally {
       gaitController.dispose();
       await hubController.disconnectAll();

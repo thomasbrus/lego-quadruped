@@ -1,6 +1,9 @@
 import {
   ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
   ArrowUpIcon,
+  CompassIcon,
   RotateCcwIcon,
   RotateCwIcon,
   SquareIcon,
@@ -20,6 +23,7 @@ import type {
 import { m } from "@/paraglide/messages";
 import type {
   GaitCommand,
+  GaitType,
   LegId,
   StabilityAnalysis,
   StabilityStatus,
@@ -28,13 +32,21 @@ import type {
 import { AxisSlider } from "./axis-slider";
 
 interface DirectionPreset {
-  readonly id: "forward" | "backward" | "turn-left" | "turn-right";
+  readonly id:
+    | "forward"
+    | "backward"
+    | "strafe-left"
+    | "strafe-right"
+    | "turn-left"
+    | "turn-right";
   readonly command: GaitCommand;
 }
 
 const DIRECTION_PRESETS: readonly DirectionPreset[] = [
   { id: "forward", command: { vx: 1, vy: 0, yawRate: 0 } },
   { id: "backward", command: { vx: -1, vy: 0, yawRate: 0 } },
+  { id: "strafe-left", command: { vx: 0, vy: 1, yawRate: 0 } },
+  { id: "strafe-right", command: { vx: 0, vy: -1, yawRate: 0 } },
   { id: "turn-left", command: { vx: 0, vy: 0, yawRate: 1 } },
   { id: "turn-right", command: { vx: 0, vy: 0, yawRate: -1 } },
 ];
@@ -53,6 +65,10 @@ function getDirectionLabel(id: DirectionPreset["id"]): string {
       return m.gait_dir_forward();
     case "backward":
       return m.gait_dir_backward();
+    case "strafe-left":
+      return m.gait_dir_strafe_left();
+    case "strafe-right":
+      return m.gait_dir_strafe_right();
     case "turn-left":
       return m.gait_dir_turn_left();
     case "turn-right":
@@ -66,6 +82,10 @@ function DirectionIcon({ id }: { id: DirectionPreset["id"] }) {
       return <ArrowUpIcon className="size-4" aria-hidden="true" />;
     case "backward":
       return <ArrowDownIcon className="size-4" aria-hidden="true" />;
+    case "strafe-left":
+      return <ArrowLeftIcon className="size-4" aria-hidden="true" />;
+    case "strafe-right":
+      return <ArrowRightIcon className="size-4" aria-hidden="true" />;
     case "turn-left":
       return <RotateCcwIcon className="size-4" aria-hidden="true" />;
     case "turn-right":
@@ -75,13 +95,13 @@ function DirectionIcon({ id }: { id: DirectionPreset["id"] }) {
 
 function getPhaseLabel(
   phase: GaitPhase,
-  activeLeg: LegId | null,
+  activeLegs: readonly LegId[],
   stopping: boolean
 ): string {
   if (stopping && phase !== "idle") {
     return m.gait_status_stopping();
   }
-  const leg = activeLeg ?? "FL";
+  const leg = activeLegs.length > 0 ? activeLegs.join(" + ") : "FL";
   switch (phase) {
     case "idle":
       return m.gait_status_idle();
@@ -137,8 +157,10 @@ interface GaitPanelProps {
   snapshot: GaitSnapshot;
   stability: StabilityAnalysis;
   disabled: boolean;
+  onSetGaitType: (gaitType: GaitType) => void;
   onSelectDirection: (command: GaitCommand) => void;
   onSetExecutionMode: (mode: GaitExecutionMode) => void;
+  onSetImuLeveling: (enabled: boolean) => void;
   onSetSpeedScale: (speedScale: number) => void;
   onNextPhase: () => void;
   onRequestStop: () => void;
@@ -148,8 +170,10 @@ export function GaitPanel({
   snapshot,
   stability,
   disabled,
+  onSetGaitType,
   onSelectDirection,
   onSetExecutionMode,
+  onSetImuLeveling,
   onSetSpeedScale,
   onNextPhase,
   onRequestStop,
@@ -166,15 +190,26 @@ export function GaitPanel({
           <Text variant="eyebrow" tone="default">
             {m.gait_type_heading()}
           </Text>
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-pressed="true"
-            className="w-full justify-start"
-            disabled={disabled}
-          >
-            {m.gait_type_crawl()}
-          </Button>
+          <div className="grid grid-cols-2 gap-1.5">
+            <Button
+              variant={snapshot.gaitType === "crawl" ? "secondary" : "outline"}
+              size="sm"
+              aria-pressed={snapshot.gaitType === "crawl"}
+              disabled={disabled || snapshot.active}
+              onClick={() => onSetGaitType("crawl")}
+            >
+              {m.gait_type_crawl()}
+            </Button>
+            <Button
+              variant={snapshot.gaitType === "trot" ? "secondary" : "outline"}
+              size="sm"
+              aria-pressed={snapshot.gaitType === "trot"}
+              disabled={disabled || snapshot.active}
+              onClick={() => onSetGaitType("trot")}
+            >
+              {m.gait_type_trot()}
+            </Button>
+          </div>
         </section>
 
         <Separator />
@@ -255,6 +290,24 @@ export function GaitPanel({
             disabled={disabled}
             onChange={(percent) => onSetSpeedScale(percent / 100)}
           />
+          <Button
+            variant={snapshot.imuLeveling ? "secondary" : "outline"}
+            size="sm"
+            className="w-full justify-between"
+            aria-pressed={snapshot.imuLeveling}
+            disabled={disabled}
+            onClick={() => onSetImuLeveling(!snapshot.imuLeveling)}
+          >
+            <span className="inline-flex items-center gap-2">
+              <CompassIcon className="size-3.5" aria-hidden="true" />
+              {m.gait_imu_leveling_label()}
+            </span>
+            <Badge variant={snapshot.imuLeveling ? "success" : "secondary"}>
+              {snapshot.imuLeveling
+                ? m.gait_imu_leveling_on()
+                : m.gait_imu_leveling_off()}
+            </Badge>
+          </Button>
         </section>
 
         <Separator />
@@ -268,7 +321,7 @@ export function GaitPanel({
               <Text variant="label">
                 {getPhaseLabel(
                   snapshot.phase,
-                  snapshot.activeLeg,
+                  snapshot.activeLegs,
                   snapshot.stopping
                 )}
               </Text>

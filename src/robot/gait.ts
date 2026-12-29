@@ -12,7 +12,71 @@ import {
   type Vec3,
 } from "./types";
 
-export type GaitType = "crawl";
+export type GaitType = "crawl" | "trot";
+
+export type DiagonalPair = readonly [LegId, LegId];
+
+/**
+ * Diagonal leg pairs for a dynamic trot gait: `(FL, RR)` alternates with `(FR, RL)`.
+ */
+export const TROT_DIAGONAL_PAIRS: readonly DiagonalPair[] = [
+  ["FL", "RR"],
+  ["FR", "RL"],
+] as const;
+
+export interface ImuLevelingConfig {
+  /** Proportional gain applied to measured pitch/roll error (0..1). */
+  readonly gain: number;
+  /** Tilt deadband below which no correction is applied (degrees). */
+  readonly deadbandDeg: number;
+  /** Maximum counter-tilt correction on either axis (degrees). */
+  readonly maxCorrectionDeg: number;
+}
+
+export const DEFAULT_IMU_LEVELING_CONFIG: ImuLevelingConfig = {
+  gain: 0.6,
+  deadbandDeg: 1.5,
+  maxCorrectionDeg: 6,
+};
+
+/**
+ * Computes a damped body-orientation counter-tilt (pitch/roll in degrees) to
+ * keep the chassis level against measured IMU tilt.
+ */
+export function computeImuLevelingOrientation(
+  imu: { pitchDeg: number; rollDeg: number } | null | undefined,
+  config: ImuLevelingConfig = DEFAULT_IMU_LEVELING_CONFIG
+): { roll: number; pitch: number } {
+  if (!imu) return { roll: 0, pitch: 0 };
+
+  const applyDeadband = (deg: number): number => {
+    if (Math.abs(deg) <= config.deadbandDeg) return 0;
+    const excess = Math.abs(deg) - config.deadbandDeg;
+    return Math.sign(deg) * excess;
+  };
+
+  const pitchErr = applyDeadband(imu.pitchDeg);
+  const rollErr = applyDeadband(imu.rollDeg);
+
+  return {
+    pitch:
+      pitchErr === 0
+        ? 0
+        : clamp(
+            -pitchErr * config.gain,
+            -config.maxCorrectionDeg,
+            config.maxCorrectionDeg
+          ),
+    roll:
+      rollErr === 0
+        ? 0
+        : clamp(
+            -rollErr * config.gain,
+            -config.maxCorrectionDeg,
+            config.maxCorrectionDeg
+          ),
+  };
+}
 
 /**
  * Omnidirectional body-frame velocity command (all axes normalized to `[-1, 1]`).
@@ -402,6 +466,108 @@ export function computeNextFootholdWorld(
 
     if (checkLift.feasible && checkSwing.feasible && checkPlace.feasible) {
       return { landingFoot, liftedStartFoot, liftedTargetFoot };
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Plans feasible lift, swing, and landing footholds for a diagonal leg pair
+ * during a trot gait, keeping both legs strictly within IK limits.
+ */
+export function computeTrotPairFootholds(
+  config: RobotConfig,
+  bodyPose: BodyPose,
+  cycleStartPose: BodyPose,
+  worldFeet: Record<LegId, Vec3>,
+  pair: DiagonalPair,
+  command: GaitCommand,
+  envelope: WalkEnvelope
+): {
+  landingFeet: Record<LegId, Vec3>;
+  liftedStartFeet: Record<LegId, Vec3>;
+  liftedTargetFeet: Record<LegId, Vec3>;
+} | null {
+  const vx = clamp(command.vx, -1, 1);
+  const vy = clamp(command.vy, -1, 1);
+  const yawRate = clamp(command.yawRate, -1, 1);
+
+  const yawRad = degToRad(cycleStartPose.orientation.yaw);
+  const cosY = Math.cos(yawRad);
+  const sinY = Math.sin(yawRad);
+
+  const dxLocal = vx * envelope.stepLengthX;
+  const dyLocal = vy * envelope.stepLengthY;
+  const dYawDeg = yawRate * envelope.stepYawDeg;
+
+  const targetBodyPose: BodyPose = {
+    position: {
+      x: cycleStartPose.position.x + dxLocal * cosY - dyLocal * sinY,
+      y: cycleStartPose.position.y + dxLocal * sinY + dyLocal * cosY,
+      z: envelope.walkHeight,
+    },
+    orientation: {
+      roll: bodyPose.orientation.roll,
+      pitch: bodyPose.orientation.pitch,
+      yaw: cycleStartPose.orientation.yaw + dYawDeg,
+    },
+  };
+
+  const fullTargetFeet = computeWorldFeetForBodyPose(config, targetBodyPose);
+  const [legA, legB] = pair;
+  const liftCandidates = [
+    envelope.stepHeight,
+    Number((envelope.stepHeight * 0.75).toFixed(2)),
+    0.8,
+    0.6,
+  ];
+
+  for (const liftHeight of liftCandidates) {
+    const liftZ = config.leg.tireRadius + liftHeight;
+    for (const frac of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
+      const landingA: Vec3 = {
+        x:
+          worldFeet[legA].x +
+          (fullTargetFeet[legA].x - worldFeet[legA].x) * frac,
+        y:
+          worldFeet[legA].y +
+          (fullTargetFeet[legA].y - worldFeet[legA].y) * frac,
+        z: config.leg.tireRadius,
+      };
+      const landingB: Vec3 = {
+        x:
+          worldFeet[legB].x +
+          (fullTargetFeet[legB].x - worldFeet[legB].x) * frac,
+        y:
+          worldFeet[legB].y +
+          (fullTargetFeet[legB].y - worldFeet[legB].y) * frac,
+        z: config.leg.tireRadius,
+      };
+
+      const liftedStartFeet: Record<LegId, Vec3> = {
+        ...worldFeet,
+        [legA]: { x: worldFeet[legA].x, y: worldFeet[legA].y, z: liftZ },
+        [legB]: { x: worldFeet[legB].x, y: worldFeet[legB].y, z: liftZ },
+      };
+      const liftedTargetFeet: Record<LegId, Vec3> = {
+        ...worldFeet,
+        [legA]: { x: landingA.x, y: landingA.y, z: liftZ },
+        [legB]: { x: landingB.x, y: landingB.y, z: liftZ },
+      };
+      const landingFeet: Record<LegId, Vec3> = {
+        ...worldFeet,
+        [legA]: landingA,
+        [legB]: landingB,
+      };
+
+      const checkLift = solveRobotBodyPose(config, bodyPose, liftedStartFeet);
+      const checkSwing = solveRobotBodyPose(config, bodyPose, liftedTargetFeet);
+      const checkPlace = solveRobotBodyPose(config, bodyPose, landingFeet);
+
+      if (checkLift.feasible && checkSwing.feasible && checkPlace.feasible) {
+        return { landingFeet, liftedStartFeet, liftedTargetFeet };
+      }
     }
   }
 

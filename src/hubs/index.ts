@@ -18,6 +18,7 @@ export {
 } from "./dual-hub-controller";
 export {
   GaitController,
+  getAverageHubImu,
   type GaitExecutionMode,
   type GaitFaultReason,
   type GaitPhase,

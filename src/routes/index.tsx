@@ -28,6 +28,7 @@ import {
   type ViewportDisplaySearch,
 } from "@/components/viewport/viewport-search";
 import {
+  getAverageHubImu,
   isSameHardwareHighlight,
   resolveDisplayMotorsByLeg,
   useDualHub,
@@ -210,8 +211,10 @@ function RobotPage() {
     activeWorldFeet,
     { groundedFeet: activeGroundedFeet }
   );
+  const averageImu = getAverageHubImu(hubSnapshot);
   const stabilityAnalysis = analyzeRobotStability(config, actualSolution, {
     groundedFeet: activeGroundedFeet,
+    imu: gaitSnapshot.imuLeveling ? averageImu : null,
   });
   const stagedSolution = solveRobotBodyPose(config, stagedPose, nominalFeet);
   const commandedSolution = solveRobotBodyPose(
@@ -481,9 +484,13 @@ function RobotPage() {
                       snapshot={gaitSnapshot}
                       stability={stabilityAnalysis}
                       disabled={!hubSnapshot.connected}
+                      onSetGaitType={(type) => gaitController.setGaitType(type)}
                       onSelectDirection={handleSelectDirection}
                       onSetExecutionMode={(mode) =>
                         gaitController.setExecutionMode(mode)
+                      }
+                      onSetImuLeveling={(enabled) =>
+                        gaitController.setImuLeveling(enabled)
                       }
                       onSetSpeedScale={(scale) =>
                         gaitController.setSpeedScale(scale)

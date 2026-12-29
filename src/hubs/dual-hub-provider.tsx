@@ -46,9 +46,10 @@ export function DualHubProvider({ children }: { children: ReactNode }) {
   const [gaitController] = useState(() => new GaitController(controller));
 
   useEffect(() => {
+    gaitController.attach();
     void controller.connectSimulated(initialMotors);
     return () => {
-      gaitController.dispose();
+      gaitController.detach();
       void controller.disconnectAll();
     };
     // Connect simulated hubs once per provider mount; mode and motor changes flow through controller methods.

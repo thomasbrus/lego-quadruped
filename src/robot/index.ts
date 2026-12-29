@@ -13,8 +13,12 @@ export type {
 } from "./body-pose";
 export {
   CRAWL_LEG_SEQUENCE,
+  DEFAULT_IMU_LEVELING_CONFIG,
+  TROT_DIAGONAL_PAIRS,
   ZERO_GAIT_COMMAND,
+  computeImuLevelingOrientation,
   computeNextFootholdWorld,
+  computeTrotPairFootholds,
   computeWalkEnvelope,
   computeWeightShiftPose,
   computeWorldFeetForBodyPose,
@@ -22,7 +26,13 @@ export {
   isGaitCommandZero,
   selectCrawlLegSequence,
 } from "./gait";
-export type { GaitCommand, GaitType, WalkEnvelope } from "./gait";
+export type {
+  DiagonalPair,
+  GaitCommand,
+  GaitType,
+  ImuLevelingConfig,
+  WalkEnvelope,
+} from "./gait";
 export {
   BODY_POSE_PRESETS,
   BODY_POSE_PRESET_GROUPS,
