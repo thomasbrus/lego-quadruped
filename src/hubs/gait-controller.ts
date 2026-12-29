@@ -1,18 +1,21 @@
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import {
+  ALL_GROUNDED_FEET,
   CRAWL_LEG_SEQUENCE,
-  LEG_IDS,
   TROT_DIAGONAL_PAIRS,
   ZERO_GAIT_COMMAND,
   clamp,
+  cloneWorldFeet,
   computeImuLevelingOrientation,
   computeNextFootholdWorld,
   computeNominalWorldFeet,
-  computeTrotPairFootholds,
   computeWalkEnvelope,
   computeWeightShiftPose,
+  createGroundedFeetExcept,
   estimateStanceCenterPose,
+  extractMotorsByLeg,
   isGaitCommandZero,
+  planTrotLiftStep,
   selectCrawlLegSequence,
   selectInitialCrawlLegIndex,
   selectInitialTrotPairIndex,
@@ -25,7 +28,6 @@ import {
   type LegId,
   type LegMotorAngles,
   type RobotConfig,
-  type RobotPoseSolution,
   type Vec3,
   type WalkEnvelope,
 } from "@/robot";
@@ -77,47 +79,11 @@ export function getAverageHubImu(
 
 type GaitListener = () => void;
 
-const ALL_GROUNDED: Record<LegId, boolean> = {
-  FL: true,
-  FR: true,
-  RL: true,
-  RR: true,
-};
-
 const GAIT_SETTLE_TOLERANCE_DEG = Math.max(DEFAULT_ANGLE_TOLERANCE_DEG, 3);
 const DEFAULT_GAIT_SPEED_SCALE = 1;
 
-function cloneFeet(feet: Record<LegId, Vec3>): Record<LegId, Vec3> {
-  return {
-    FL: { ...feet.FL },
-    FR: { ...feet.FR },
-    RL: { ...feet.RL },
-    RR: { ...feet.RR },
-  };
-}
-
-function extractMotors(
-  solution: RobotPoseSolution
-): Record<LegId, LegMotorAngles> {
-  const motors = {} as Record<LegId, LegMotorAngles>;
-  for (const id of LEG_IDS) {
-    motors[id] = solution.legs[id].motors;
-  }
-  return motors;
-}
-
-function groundedExcept(legs: readonly LegId[]): Record<LegId, boolean> {
-  const lifted = new Set(legs);
-  return {
-    FL: !lifted.has("FL"),
-    FR: !lifted.has("FR"),
-    RL: !lifted.has("RL"),
-    RR: !lifted.has("RR"),
-  };
-}
-
 /**
- * Telemetry-driven static crawl gait controller.
+ * Telemetry-driven gait controller (static crawl and dynamic diagonal trot).
  *
  * Subscribes to `DualHubController` telemetry and advances through stability-verified
  * `runTarget` phases (`shift` -> `lift` -> `swing` -> `place` -> `advance`) only after
@@ -139,7 +105,7 @@ export class GaitController {
   private phase: GaitPhase = "idle";
   private activeLeg: LegId | null = null;
   private activeLegs: readonly LegId[] = [];
-  private groundedFeet: Record<LegId, boolean> = { ...ALL_GROUNDED };
+  private groundedFeet: Record<LegId, boolean> = { ...ALL_GROUNDED_FEET };
   private worldFootAnchors: Record<LegId, Vec3>;
   private stepCount = 0;
   private fault: GaitFaultReason | null = null;
@@ -207,8 +173,7 @@ export class GaitController {
   }
 
   public setGaitType(gaitType: GaitType): void {
-    if (this.gaitType === gaitType) return;
-    if (this.active) return;
+    if (this.gaitType === gaitType || this.active) return;
     this.gaitType = gaitType;
     this.emit();
   }
@@ -235,20 +200,16 @@ export class GaitController {
     this.emit();
   }
 
-  /**
-   * Resets world foot anchors back to the origin (e.g. after Reset Pose).
-   */
+  /** Resets world foot anchors back to the origin (e.g. after Reset Pose). */
   public resetWorldOrigin(): void {
     if (this.active) return;
     this.worldFootAnchors = computeNominalWorldFeet(this.config);
-    this.groundedFeet = { ...ALL_GROUNDED };
+    this.groundedFeet = { ...ALL_GROUNDED_FEET };
     this.fault = null;
     this.emit();
   }
 
-  /**
-   * Starts walking in the specified direction (or resumes/updates direction if already walking).
-   */
+  /** Starts walking in the specified direction (or updates direction if already walking). */
   public start(command: GaitCommand): void {
     const hubSnap = this.hubController.getSnapshot();
     if (!hubSnap.connected || !hubSnap.allSlidersHomed) return;
@@ -268,7 +229,7 @@ export class GaitController {
     }
 
     this.active = true;
-    this.groundedFeet = { ...ALL_GROUNDED };
+    this.groundedFeet = { ...ALL_GROUNDED_FEET };
     const startCenter = estimateStanceCenterPose(
       this.worldFootAnchors,
       this.envelope.walkHeight
@@ -308,9 +269,6 @@ export class GaitController {
     this.emit();
   }
 
-  /**
-   * Immediately halts the gait without waiting for placement (used by E-Stop or disconnects).
-   */
   private clearImmediateSettleTimer(): void {
     if (this.immediateSettleTimer !== null) {
       clearTimeout(this.immediateSettleTimer);
@@ -318,20 +276,34 @@ export class GaitController {
     }
   }
 
-  public abort(fault: GaitFaultReason | null = null): void {
+  private resetToIdle(
+    fault: GaitFaultReason | null,
+    resetGroundedFeet: boolean
+  ): void {
     this.clearImmediateSettleTimer();
-    if (!this.active && !fault) return;
     this.active = false;
     this.stopping = false;
     this.phase = "idle";
     this.activeLeg = null;
     this.activeLegs = [];
+    if (resetGroundedFeet) {
+      this.groundedFeet = { ...ALL_GROUNDED_FEET };
+    }
     this.pendingTargetMotors = null;
     this.pendingFoothold = null;
     this.pendingTrotFootholds = null;
     this.phaseCommandDispatched = false;
-    this.fault = fault;
+    if (fault !== null || !resetGroundedFeet) {
+      this.fault = fault;
+    }
     this.emit();
+  }
+
+  /** Immediately halts the gait without waiting for placement (used by E-Stop or disconnects). */
+  public abort(fault: GaitFaultReason | null = null): void {
+    this.clearImmediateSettleTimer();
+    if (!this.active && !fault) return;
+    this.resetToIdle(fault, false);
   }
 
   public dispose(): void {
@@ -342,7 +314,6 @@ export class GaitController {
   private handleTelemetry(hubSnap: DualHubSnapshot): void {
     if (!this.active) return;
 
-    // Hardware safety checks
     if (!hubSnap.connected || !hubSnap.allSlidersHomed) {
       this.abort(null);
       return;
@@ -361,7 +332,6 @@ export class GaitController {
       return;
     }
 
-    // Check if all 12 motors have converged to the current phase target
     if (hubSnap.isMoving) return;
 
     const maxErr = maxMotorAngleErrorDeg(
@@ -372,7 +342,6 @@ export class GaitController {
       return;
     }
 
-    // Current phase has physically completed!
     this.onPhaseSettled();
   }
 
@@ -382,10 +351,10 @@ export class GaitController {
 
     if (this.phase === "place") {
       if (this.gaitType === "trot" && this.pendingTrotFootholds) {
-        this.worldFootAnchors = cloneFeet(
+        this.worldFootAnchors = cloneWorldFeet(
           this.pendingTrotFootholds.landingFeet
         );
-        this.groundedFeet = { ...ALL_GROUNDED };
+        this.groundedFeet = { ...ALL_GROUNDED_FEET };
         this.pendingTrotFootholds = null;
         this.stepCount += 2;
       } else if (this.activeLeg && this.pendingFoothold) {
@@ -393,19 +362,19 @@ export class GaitController {
           ...this.worldFootAnchors,
           [this.activeLeg]: { ...this.pendingFoothold.landingFoot },
         };
-        this.groundedFeet = { ...ALL_GROUNDED };
+        this.groundedFeet = { ...ALL_GROUNDED_FEET };
         this.pendingFoothold = null;
         this.stepCount += 1;
       }
     }
 
     if (this.phase === "advance") {
-      this.groundedFeet = { ...ALL_GROUNDED };
+      this.groundedFeet = { ...ALL_GROUNDED_FEET };
       this.activeLeg = null;
       this.activeLegs = [];
       this.shiftedBodyPose = null;
       if (this.stopping) {
-        this.finishToIdle();
+        this.resetToIdle(null, true);
         return;
       }
       this.legSequence = selectCrawlLegSequence(this.command);
@@ -413,12 +382,7 @@ export class GaitController {
       this.trotPairIndex = 0;
     }
 
-    if (this.stopping && this.phase === "shift") {
-      this.dispatchAdvanceToCenter();
-      return;
-    }
-
-    if (this.stopping && this.phase === "place") {
+    if (this.stopping && (this.phase === "shift" || this.phase === "place")) {
       this.dispatchAdvanceToCenter();
       return;
     }
@@ -434,16 +398,14 @@ export class GaitController {
       return;
     }
 
-    // Crawl state machine
     switch (this.phase) {
       case "idle":
       case "advance": {
         if (this.stopping) {
-          this.finishToIdle();
+          this.resetToIdle(null, true);
           return;
         }
-        const legId = this.legSequence[this.legIndex]!;
-        this.dispatchShift(legId);
+        this.dispatchShift(this.legSequence[this.legIndex]!);
         return;
       }
       case "shift": {
@@ -476,8 +438,7 @@ export class GaitController {
           this.legSequence = selectCrawlLegSequence(this.command);
           this.legIndex = 0;
         }
-        const nextLeg = this.legSequence[this.legIndex]!;
-        this.dispatchShift(nextLeg);
+        this.dispatchShift(this.legSequence[this.legIndex]!);
         return;
       }
     }
@@ -488,11 +449,10 @@ export class GaitController {
       case "idle":
       case "advance": {
         if (this.stopping) {
-          this.finishToIdle();
+          this.resetToIdle(null, true);
           return;
         }
-        const pair = TROT_DIAGONAL_PAIRS[this.trotPairIndex]!;
-        this.dispatchTrotLift(pair);
+        this.dispatchTrotLift();
         return;
       }
       case "lift": {
@@ -514,8 +474,7 @@ export class GaitController {
         }
         this.trotPairIndex =
           (this.trotPairIndex + 1) % TROT_DIAGONAL_PAIRS.length;
-        const nextPair = TROT_DIAGONAL_PAIRS[this.trotPairIndex]!;
-        this.dispatchTrotLift(nextPair);
+        this.dispatchTrotLift();
         return;
       }
       case "shift": {
@@ -540,118 +499,38 @@ export class GaitController {
     };
   }
 
-  private dispatchTrotLift(pair: DiagonalPair): void {
+  private dispatchTrotLift(): void {
     const hubSnap = this.hubController.getSnapshot();
     const liveBody = solveRobotFromMotorAngles(
       this.config,
       hubSnap.motorsByLeg,
       this.worldFootAnchors,
-      { groundedFeet: ALL_GROUNDED }
+      { groundedFeet: ALL_GROUNDED_FEET }
     ).bodyPose;
-    const rawBody = this.shiftedBodyPose ?? liveBody;
-    const stanceCenter = estimateStanceCenterPose(
+
+    const chosen = planTrotLiftStep(
+      this.config,
+      this.shiftedBodyPose ?? liveBody,
       this.worldFootAnchors,
-      this.envelope.walkHeight
+      this.trotPairIndex,
+      this.command,
+      this.envelope,
+      (pose) => this.applyImuLeveling(pose)
     );
-
-    const baseBodyCandidates: BodyPose[] = [
-      this.applyImuLeveling({
-        position: {
-          x: rawBody.position.x,
-          y: rawBody.position.y,
-          z: this.envelope.walkHeight,
-        },
-        orientation: { roll: 0, pitch: 0, yaw: rawBody.orientation.yaw },
-      }),
-      this.applyImuLeveling({
-        position: stanceCenter.position,
-        orientation: { roll: 0, pitch: 0, yaw: stanceCenter.orientation.yaw },
-      }),
-    ];
-
-    const altIndex = (this.trotPairIndex + 1) % TROT_DIAGONAL_PAIRS.length;
-    const pairCandidates: Array<{ pair: DiagonalPair; index: number }> = [
-      { pair, index: this.trotPairIndex },
-      { pair: TROT_DIAGONAL_PAIRS[altIndex]!, index: altIndex },
-    ];
-
-    let chosen: {
-      pair: DiagonalPair;
-      index: number;
-      body: BodyPose;
-      plan: NonNullable<ReturnType<typeof computeTrotPairFootholds>>;
-      solution: RobotPoseSolution;
-    } | null = null;
-
-    for (const candidatePair of pairCandidates) {
-      const [legA, legB] = candidatePair.pair;
-      const pairMidX =
-        (this.worldFootAnchors[legA].x + this.worldFootAnchors[legB].x) / 2;
-      const pairMidY =
-        (this.worldFootAnchors[legA].y + this.worldFootAnchors[legB].y) / 2;
-      const bodyCandidates: BodyPose[] = [
-        ...baseBodyCandidates,
-        ...[0.35, 0.7].map((t) =>
-          this.applyImuLeveling({
-            position: {
-              x:
-                stanceCenter.position.x +
-                (pairMidX - stanceCenter.position.x) * t,
-              y:
-                stanceCenter.position.y +
-                (pairMidY - stanceCenter.position.y) * t,
-              z: this.envelope.walkHeight,
-            },
-            orientation: {
-              roll: 0,
-              pitch: 0,
-              yaw: stanceCenter.orientation.yaw,
-            },
-          })
-        ),
-      ];
-
-      for (const candidateBody of bodyCandidates) {
-        const plan = computeTrotPairFootholds(
-          this.config,
-          candidateBody,
-          this.worldFootAnchors,
-          candidatePair.pair,
-          this.command,
-          this.envelope
-        );
-        if (!plan) continue;
-        const solution = solveRobotBodyPose(
-          this.config,
-          candidateBody,
-          plan.liftedStartFeet
-        );
-        if (!solution.feasible) continue;
-        chosen = {
-          pair: candidatePair.pair,
-          index: candidatePair.index,
-          body: candidateBody,
-          plan,
-          solution,
-        };
-        break;
-      }
-      if (chosen) break;
-    }
 
     if (!chosen) {
       this.abort("unreachable");
       return;
     }
 
-    this.trotPairIndex = chosen.index;
+    this.trotPairIndex = chosen.pairIndex;
     this.shiftedBodyPose = chosen.body;
     this.pendingTrotFootholds = { pair: chosen.pair, ...chosen.plan };
     this.activeLeg = chosen.pair[0];
     this.activeLegs = chosen.pair;
     this.phase = "lift";
-    this.groundedFeet = groundedExcept(chosen.pair);
-    this.dispatchMotors(extractMotors(chosen.solution), this.speedScale);
+    this.groundedFeet = createGroundedFeetExcept(chosen.pair);
+    this.dispatchMotors(extractMotorsByLeg(chosen.solution), this.speedScale);
   }
 
   private dispatchTrotSwing(): void {
@@ -673,8 +552,8 @@ export class GaitController {
     // Body glides continuously forward while the lifted diagonal pair swings ahead
     this.shiftedBodyPose = swingBodyPose;
     this.phase = "swing";
-    this.groundedFeet = groundedExcept(pair);
-    this.dispatchMotors(extractMotors(solution), this.speedScale);
+    this.groundedFeet = createGroundedFeetExcept(pair);
+    this.dispatchMotors(extractMotorsByLeg(solution), this.speedScale);
   }
 
   private dispatchTrotPlace(placeAtStart: boolean): void {
@@ -684,7 +563,7 @@ export class GaitController {
     }
     const { pair } = this.pendingTrotFootholds;
     const landingFeet = placeAtStart
-      ? cloneFeet(this.worldFootAnchors)
+      ? cloneWorldFeet(this.worldFootAnchors)
       : this.pendingTrotFootholds.landingFeet;
     if (placeAtStart) {
       this.pendingTrotFootholds = {
@@ -704,8 +583,8 @@ export class GaitController {
     }
 
     this.phase = "place";
-    this.groundedFeet = groundedExcept(pair);
-    this.dispatchMotors(extractMotors(solution), this.speedScale * 0.9);
+    this.groundedFeet = createGroundedFeetExcept(pair);
+    this.dispatchMotors(extractMotorsByLeg(solution), this.speedScale * 0.9);
   }
 
   private dispatchShift(legId: LegId): void {
@@ -714,7 +593,7 @@ export class GaitController {
       this.config,
       hubSnap.motorsByLeg,
       this.worldFootAnchors,
-      { groundedFeet: ALL_GROUNDED }
+      { groundedFeet: ALL_GROUNDED_FEET }
     ).bodyPose;
 
     const shift = computeWeightShiftPose(
@@ -758,7 +637,7 @@ export class GaitController {
 
     this.activeLeg = legId;
     this.activeLegs = [legId];
-    this.groundedFeet = { ...ALL_GROUNDED };
+    this.groundedFeet = { ...ALL_GROUNDED_FEET };
     this.shiftedBodyPose = effectiveShiftPose;
     this.pendingFoothold = foothold;
 
@@ -773,7 +652,7 @@ export class GaitController {
 
     this.phase = "shift";
     this.dispatchMotors(
-      extractMotors(effectiveShiftSolution),
+      extractMotorsByLeg(effectiveShiftSolution),
       this.speedScale * 0.85
     );
   }
@@ -800,8 +679,8 @@ export class GaitController {
     }
 
     this.phase = "lift";
-    this.groundedFeet = groundedExcept([legId]);
-    this.dispatchMotors(extractMotors(solution), this.speedScale);
+    this.groundedFeet = createGroundedFeetExcept([legId]);
+    this.dispatchMotors(extractMotorsByLeg(solution), this.speedScale);
   }
 
   private dispatchSwing(): void {
@@ -824,8 +703,8 @@ export class GaitController {
 
     this.shiftedBodyPose = swingBodyPose;
     this.phase = "swing";
-    this.groundedFeet = groundedExcept([legId]);
-    this.dispatchMotors(extractMotors(solution), this.speedScale);
+    this.groundedFeet = createGroundedFeetExcept([legId]);
+    this.dispatchMotors(extractMotorsByLeg(solution), this.speedScale);
   }
 
   private dispatchPlace(placeAtStart: boolean): void {
@@ -860,8 +739,8 @@ export class GaitController {
     }
 
     this.phase = "place";
-    this.groundedFeet = groundedExcept([legId]);
-    this.dispatchMotors(extractMotors(solution), this.speedScale * 0.85);
+    this.groundedFeet = createGroundedFeetExcept([legId]);
+    this.dispatchMotors(extractMotorsByLeg(solution), this.speedScale * 0.85);
   }
 
   private dispatchAdvanceToCenter(): void {
@@ -879,15 +758,15 @@ export class GaitController {
       ? leveledSolution
       : solveRobotBodyPose(this.config, rawCenter, this.worldFootAnchors);
     if (!solution.feasible) {
-      this.finishToIdle();
+      this.resetToIdle(null, true);
       return;
     }
 
     this.phase = "advance";
     this.activeLeg = null;
     this.activeLegs = [];
-    this.groundedFeet = { ...ALL_GROUNDED };
-    this.dispatchMotors(extractMotors(solution), this.speedScale * 0.85);
+    this.groundedFeet = { ...ALL_GROUNDED_FEET };
+    this.dispatchMotors(extractMotorsByLeg(solution), this.speedScale * 0.85);
   }
 
   private dispatchMotors(
@@ -925,21 +804,6 @@ export class GaitController {
     }
   }
 
-  private finishToIdle(): void {
-    this.clearImmediateSettleTimer();
-    this.active = false;
-    this.stopping = false;
-    this.phase = "idle";
-    this.activeLeg = null;
-    this.activeLegs = [];
-    this.groundedFeet = { ...ALL_GROUNDED };
-    this.pendingTargetMotors = null;
-    this.pendingFoothold = null;
-    this.pendingTrotFootholds = null;
-    this.phaseCommandDispatched = false;
-    this.emit();
-  }
-
   private buildSnapshot(): GaitSnapshot {
     return {
       active: this.active,
@@ -952,7 +816,7 @@ export class GaitController {
       activeLeg: this.activeLeg,
       activeLegs: [...this.activeLegs],
       groundedFeet: { ...this.groundedFeet },
-      worldFootAnchors: cloneFeet(this.worldFootAnchors),
+      worldFootAnchors: cloneWorldFeet(this.worldFootAnchors),
       stepCount: this.stepCount,
       fault: this.fault,
     };

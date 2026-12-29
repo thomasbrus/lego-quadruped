@@ -22,6 +22,8 @@ export interface GamepadVisualizerProps {
   className?: string;
 }
 
+const MONO_FONT = "ui-monospace, SFMono-Regular, Menlo, monospace";
+
 function isButtonHighlighted(
   gamepad: GamepadSnapshot | null,
   index: number
@@ -38,6 +40,207 @@ function hasInput(
 ): boolean {
   if (!list) return false;
   return list.some((item) => item.kind === kind && item.index === index);
+}
+
+function buttonFill(pressed: boolean): string {
+  return pressed ? "var(--primary)" : "var(--card)";
+}
+
+function buttonStroke(pressed: boolean, mapped: boolean): string {
+  if (pressed) return "var(--primary)";
+  if (mapped) return "color-mix(in oklab, var(--primary) 65%, var(--border))";
+  return "var(--border)";
+}
+
+function buttonText(pressed: boolean): string {
+  return pressed ? "var(--primary-foreground)" : "var(--foreground)";
+}
+
+function TriggerControl({
+  x,
+  textX,
+  clipId,
+  value,
+  label,
+  mapped,
+}: {
+  x: number;
+  textX: number;
+  clipId: string;
+  value: number;
+  label: string;
+  mapped: boolean;
+}) {
+  const active = value > 0.05;
+  return (
+    <g>
+      <rect
+        x={x}
+        y="10"
+        width="72"
+        height="22"
+        rx="7"
+        fill="var(--card)"
+        stroke={buttonStroke(active, mapped)}
+        strokeWidth={active ? 2 : 1.5}
+      />
+      <g clipPath={`url(#${clipId})`}>
+        <rect
+          x={x}
+          y={10 + 22 * (1 - value)}
+          width="72"
+          height={22 * value}
+          fill="var(--primary)"
+        />
+      </g>
+      <text
+        x={textX}
+        y="25"
+        textAnchor="middle"
+        fontSize="11"
+        fontWeight="700"
+        fontFamily={MONO_FONT}
+        fill={value > 0.55 ? "var(--primary-foreground)" : "var(--foreground)"}
+      >
+        {value > 0.02 ? `${label} ${Math.round(value * 100)}%` : label}
+      </text>
+    </g>
+  );
+}
+
+function BumperControl({
+  d,
+  textX,
+  label,
+  pressed,
+  mapped,
+}: {
+  d: string;
+  textX: number;
+  label: string;
+  pressed: boolean;
+  mapped: boolean;
+}) {
+  return (
+    <g>
+      <path
+        d={d}
+        fill={buttonFill(pressed)}
+        stroke={buttonStroke(pressed, mapped)}
+        strokeWidth={pressed ? 2 : 1.5}
+        strokeLinejoin="round"
+      />
+      <text
+        x={textX}
+        y="52"
+        textAnchor="middle"
+        fontSize="10"
+        fontWeight="700"
+        fontFamily={MONO_FONT}
+        fill={buttonText(pressed)}
+      >
+        {label}
+      </text>
+    </g>
+  );
+}
+
+function AnalogStick({
+  cx,
+  cy,
+  axisX,
+  axisY,
+  clicked,
+  mapped,
+  label,
+}: {
+  cx: number;
+  cy: number;
+  axisX: number;
+  axisY: number;
+  clicked: boolean;
+  mapped: boolean;
+  label: "L" | "R";
+}) {
+  const moved = Math.hypot(axisX, axisY) > 0.12;
+  const active = moved || clicked;
+  return (
+    <g transform={`translate(${cx}, ${cy})`}>
+      <circle
+        cx="0"
+        cy="0"
+        r="34"
+        fill="var(--background)"
+        stroke={buttonStroke(active, mapped)}
+        strokeWidth={active ? 2 : 1.5}
+      />
+      <line
+        x1="-26"
+        y1="0"
+        x2="26"
+        y2="0"
+        stroke="var(--border)"
+        strokeWidth="1"
+        opacity="0.6"
+      />
+      <line
+        x1="0"
+        y1="-26"
+        x2="0"
+        y2="26"
+        stroke="var(--border)"
+        strokeWidth="1"
+        opacity="0.6"
+      />
+      {moved && (
+        <line
+          x1="0"
+          y1="0"
+          x2={axisX * 15}
+          y2={axisY * 15}
+          stroke="var(--primary)"
+          strokeWidth="2"
+          strokeLinecap="round"
+        />
+      )}
+      <g transform={`translate(${axisX * 15}, ${axisY * 15})`}>
+        <circle
+          cx="0"
+          cy="0"
+          r="18"
+          fill={
+            clicked
+              ? "var(--primary)"
+              : moved
+                ? "color-mix(in oklab, var(--primary) 24%, var(--card))"
+                : "var(--card)"
+          }
+          stroke={active ? "var(--primary)" : "var(--border)"}
+          strokeWidth="2"
+        />
+        <circle
+          cx="0"
+          cy="0"
+          r="11"
+          fill="none"
+          stroke={clicked ? "var(--primary-foreground)" : "var(--border)"}
+          strokeWidth="1.2"
+          opacity="0.65"
+        />
+        <text
+          x="0"
+          y="4"
+          textAnchor="middle"
+          fontSize="10"
+          fontWeight="700"
+          fontFamily={MONO_FONT}
+          fill={clicked ? "var(--primary-foreground)" : "var(--foreground)"}
+        >
+          {label}
+        </text>
+      </g>
+    </g>
+  );
 }
 
 function FaceButtonGlyph({
@@ -103,6 +306,54 @@ function FaceButtonGlyph({
   );
 }
 
+function FaceButton({
+  x,
+  y,
+  index,
+  layout,
+  pressed,
+  mapped,
+  pulsePrompt = false,
+}: {
+  x: number;
+  y: number;
+  index: 0 | 1 | 2 | 3;
+  layout: GamepadLayout;
+  pressed: boolean;
+  mapped: boolean;
+  pulsePrompt?: boolean;
+}) {
+  return (
+    <g transform={`translate(${x}, ${y})`}>
+      {pulsePrompt && (
+        <circle
+          cx="0"
+          cy="0"
+          r="19"
+          fill="none"
+          stroke="var(--primary)"
+          strokeWidth="2"
+          className="animate-pulse"
+          opacity="0.7"
+        />
+      )}
+      <circle
+        cx="0"
+        cy="0"
+        r="14"
+        fill={buttonFill(pressed)}
+        stroke={pulsePrompt ? "var(--primary)" : buttonStroke(pressed, mapped)}
+        strokeWidth={pressed || pulsePrompt ? 2 : 1.5}
+      />
+      <FaceButtonGlyph
+        index={index}
+        layout={layout}
+        color={buttonText(pressed)}
+      />
+    </g>
+  );
+}
+
 export function GamepadVisualizer({
   gamepad,
   mappedInputs,
@@ -112,39 +363,6 @@ export function GamepadVisualizer({
   const idPrefix = useId();
   const connected = gamepad !== null;
   const layout = detectGamepadLayout(gamepad?.id);
-  const ltLabel = getGamepadButtonShortLabel(6, layout);
-  const rtLabel = getGamepadButtonShortLabel(7, layout);
-  const lbLabel = getGamepadButtonShortLabel(4, layout);
-  const rbLabel = getGamepadButtonShortLabel(5, layout);
-
-  const lx = gamepad?.axes[0] ?? 0;
-  const ly = gamepad?.axes[1] ?? 0;
-  const rx = gamepad?.axes[2] ?? 0;
-  const ry = gamepad?.axes[3] ?? 0;
-
-  const lStickMoved = Math.hypot(lx, ly) > 0.12;
-  const rStickMoved = Math.hypot(rx, ry) > 0.12;
-
-  const ltVal = readButtonValue(gamepad, 6);
-  const rtVal = readButtonValue(gamepad, 7);
-  const lbPressed = isButtonHighlighted(gamepad, 4);
-  const rbPressed = isButtonHighlighted(gamepad, 5);
-  const l3Pressed = isButtonHighlighted(gamepad, 10);
-  const r3Pressed = isButtonHighlighted(gamepad, 11);
-
-  const dpadUp = isButtonHighlighted(gamepad, 12);
-  const dpadDown = isButtonHighlighted(gamepad, 13);
-  const dpadLeft = isButtonHighlighted(gamepad, 14);
-  const dpadRight = isButtonHighlighted(gamepad, 15);
-
-  const btnA = isButtonHighlighted(gamepad, 0);
-  const btnB = isButtonHighlighted(gamepad, 1);
-  const btnX = isButtonHighlighted(gamepad, 2);
-  const btnY = isButtonHighlighted(gamepad, 3);
-
-  const btnBack = isButtonHighlighted(gamepad, 8);
-  const btnStart = isButtonHighlighted(gamepad, 9);
-  const btnHome = isButtonHighlighted(gamepad, 16);
 
   const isMappedBtn = (idx: number) => hasInput(mappedInputs, "button", idx);
   const isMappedStick = (axA: number, axB: number, clickIdx: number) =>
@@ -152,20 +370,13 @@ export function GamepadVisualizer({
     hasInput(mappedInputs, "axis", axB) ||
     hasInput(mappedInputs, "button", clickIdx);
 
-  const buttonFill = (pressed: boolean) =>
-    pressed ? "var(--primary)" : "var(--card)";
-
-  const buttonStroke = (pressed: boolean, mapped: boolean) => {
-    if (pressed) return "var(--primary)";
-    if (mapped) return "color-mix(in oklab, var(--primary) 65%, var(--border))";
-    return "var(--border)";
-  };
-
-  const buttonText = (pressed: boolean) =>
-    pressed ? "var(--primary-foreground)" : "var(--foreground)";
-
-  const leftStickMapped = isMappedStick(0, 1, 10);
-  const rightStickMapped = isMappedStick(2, 3, 11);
+  const dpadUp = isButtonHighlighted(gamepad, 12);
+  const dpadDown = isButtonHighlighted(gamepad, 13);
+  const dpadLeft = isButtonHighlighted(gamepad, 14);
+  const dpadRight = isButtonHighlighted(gamepad, 15);
+  const btnBack = isButtonHighlighted(gamepad, 8);
+  const btnStart = isButtonHighlighted(gamepad, 9);
+  const btnHome = isButtonHighlighted(gamepad, 16);
 
   const ltClipId = `${idPrefix}-lt-clip`;
   const rtClipId = `${idPrefix}-rt-clip`;
@@ -208,125 +419,37 @@ export function GamepadVisualizer({
             </clipPath>
           </defs>
 
-          {/* Left Trigger (LT / L2 - button 6) */}
-          <g>
-            <rect
-              x="124"
-              y="10"
-              width="72"
-              height="22"
-              rx="7"
-              fill="var(--card)"
-              stroke={buttonStroke(ltVal > 0.05, isMappedBtn(6))}
-              strokeWidth={ltVal > 0.05 ? 2 : 1.5}
-            />
-            <g clipPath={`url(#${ltClipId})`}>
-              <rect
-                x="124"
-                y={10 + 22 * (1 - ltVal)}
-                width="72"
-                height={22 * ltVal}
-                fill="var(--primary)"
-              />
-            </g>
-            <text
-              x="160"
-              y="25"
-              textAnchor="middle"
-              fontSize="11"
-              fontWeight="700"
-              fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-              fill={
-                ltVal > 0.55 ? "var(--primary-foreground)" : "var(--foreground)"
-              }
-            >
-              {ltVal > 0.02
-                ? `${ltLabel} ${Math.round(ltVal * 100)}%`
-                : ltLabel}
-            </text>
-          </g>
+          <TriggerControl
+            x={124}
+            textX={160}
+            clipId={ltClipId}
+            value={readButtonValue(gamepad, 6)}
+            label={getGamepadButtonShortLabel(6, layout)}
+            mapped={isMappedBtn(6)}
+          />
+          <TriggerControl
+            x={364}
+            textX={400}
+            clipId={rtClipId}
+            value={readButtonValue(gamepad, 7)}
+            label={getGamepadButtonShortLabel(7, layout)}
+            mapped={isMappedBtn(7)}
+          />
 
-          {/* Right Trigger (RT / R2 - button 7) */}
-          <g>
-            <rect
-              x="364"
-              y="10"
-              width="72"
-              height="22"
-              rx="7"
-              fill="var(--card)"
-              stroke={buttonStroke(rtVal > 0.05, isMappedBtn(7))}
-              strokeWidth={rtVal > 0.05 ? 2 : 1.5}
-            />
-            <g clipPath={`url(#${rtClipId})`}>
-              <rect
-                x="364"
-                y={10 + 22 * (1 - rtVal)}
-                width="72"
-                height={22 * rtVal}
-                fill="var(--primary)"
-              />
-            </g>
-            <text
-              x="400"
-              y="25"
-              textAnchor="middle"
-              fontSize="11"
-              fontWeight="700"
-              fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-              fill={
-                rtVal > 0.55 ? "var(--primary-foreground)" : "var(--foreground)"
-              }
-            >
-              {rtVal > 0.02
-                ? `${rtLabel} ${Math.round(rtVal * 100)}%`
-                : rtLabel}
-            </text>
-          </g>
-
-          {/* Left Bumper (LB / L1 - button 4) */}
-          <g>
-            <path
-              d="M 108 70 C 111 59, 117 51, 125 46 Q 139 40, 160 40 L 194 40 Q 202 40, 202 48 L 202 64 L 108 72 Z"
-              fill={buttonFill(lbPressed)}
-              stroke={buttonStroke(lbPressed, isMappedBtn(4))}
-              strokeWidth={lbPressed ? 2 : 1.5}
-              strokeLinejoin="round"
-            />
-            <text
-              x="160"
-              y="52"
-              textAnchor="middle"
-              fontSize="10"
-              fontWeight="700"
-              fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-              fill={buttonText(lbPressed)}
-            >
-              {lbLabel}
-            </text>
-          </g>
-
-          {/* Right Bumper (RB / R1 - button 5) */}
-          <g>
-            <path
-              d="M 452 70 C 449 59, 443 51, 435 46 Q 421 40, 400 40 L 366 40 Q 358 40, 358 48 L 358 64 L 452 72 Z"
-              fill={buttonFill(rbPressed)}
-              stroke={buttonStroke(rbPressed, isMappedBtn(5))}
-              strokeWidth={rbPressed ? 2 : 1.5}
-              strokeLinejoin="round"
-            />
-            <text
-              x="400"
-              y="52"
-              textAnchor="middle"
-              fontSize="10"
-              fontWeight="700"
-              fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-              fill={buttonText(rbPressed)}
-            >
-              {rbLabel}
-            </text>
-          </g>
+          <BumperControl
+            d="M 108 70 C 111 59, 117 51, 125 46 Q 139 40, 160 40 L 194 40 Q 202 40, 202 48 L 202 64 L 108 72 Z"
+            textX={160}
+            label={getGamepadButtonShortLabel(4, layout)}
+            pressed={isButtonHighlighted(gamepad, 4)}
+            mapped={isMappedBtn(4)}
+          />
+          <BumperControl
+            d="M 452 70 C 449 59, 443 51, 435 46 Q 421 40, 400 40 L 366 40 Q 358 40, 358 48 L 358 64 L 452 72 Z"
+            textX={400}
+            label={getGamepadButtonShortLabel(5, layout)}
+            pressed={isButtonHighlighted(gamepad, 5)}
+            mapped={isMappedBtn(5)}
+          />
 
           {/* Main Controller Shell */}
           <path
@@ -336,8 +459,6 @@ export function GamepadVisualizer({
             strokeWidth="2"
             strokeLinejoin="round"
           />
-
-          {/* Subtle Inner Contour */}
           <path
             d="M 154 66 L 406 66 C 441 66, 468 85, 479 127 L 498 214 C 505 247, 490 282, 463 284 C 440 286, 421 267, 404 238 C 390 216, 372 214, 344 214 L 216 214 C 188 214, 170 216, 156 238 C 139 267, 120 286, 97 284 C 70 282, 55 247, 62 214 L 81 127 C 92 85, 119 66, 154 66 Z"
             fill="none"
@@ -346,88 +467,15 @@ export function GamepadVisualizer({
             opacity="0.45"
           />
 
-          {/* Left Analog Stick (Axes 0 & 1, Click = button 10) */}
-          <g transform="translate(154, 130)">
-            <circle
-              cx="0"
-              cy="0"
-              r="34"
-              fill="var(--background)"
-              stroke={buttonStroke(lStickMoved || l3Pressed, leftStickMapped)}
-              strokeWidth={lStickMoved || l3Pressed ? 2 : 1.5}
-            />
-            <line
-              x1="-26"
-              y1="0"
-              x2="26"
-              y2="0"
-              stroke="var(--border)"
-              strokeWidth="1"
-              opacity="0.6"
-            />
-            <line
-              x1="0"
-              y1="-26"
-              x2="0"
-              y2="26"
-              stroke="var(--border)"
-              strokeWidth="1"
-              opacity="0.6"
-            />
-            {lStickMoved && (
-              <line
-                x1="0"
-                y1="0"
-                x2={lx * 15}
-                y2={ly * 15}
-                stroke="var(--primary)"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            )}
-            <g transform={`translate(${lx * 15}, ${ly * 15})`}>
-              <circle
-                cx="0"
-                cy="0"
-                r="18"
-                fill={
-                  l3Pressed
-                    ? "var(--primary)"
-                    : lStickMoved
-                      ? "color-mix(in oklab, var(--primary) 24%, var(--card))"
-                      : "var(--card)"
-                }
-                stroke={
-                  lStickMoved || l3Pressed ? "var(--primary)" : "var(--border)"
-                }
-                strokeWidth="2"
-              />
-              <circle
-                cx="0"
-                cy="0"
-                r="11"
-                fill="none"
-                stroke={
-                  l3Pressed ? "var(--primary-foreground)" : "var(--border)"
-                }
-                strokeWidth="1.2"
-                opacity="0.65"
-              />
-              <text
-                x="0"
-                y="4"
-                textAnchor="middle"
-                fontSize="10"
-                fontWeight="700"
-                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                fill={
-                  l3Pressed ? "var(--primary-foreground)" : "var(--foreground)"
-                }
-              >
-                L
-              </text>
-            </g>
-          </g>
+          <AnalogStick
+            cx={154}
+            cy={130}
+            axisX={gamepad?.axes[0] ?? 0}
+            axisY={gamepad?.axes[1] ?? 0}
+            clicked={isButtonHighlighted(gamepad, 10)}
+            mapped={isMappedStick(0, 1, 10)}
+            label="L"
+          />
 
           {/* D-Pad (Up=12, Down=13, Left=14, Right=15) */}
           <g transform="translate(216, 174)">
@@ -519,171 +567,51 @@ export function GamepadVisualizer({
             />
           </g>
 
-          {/* Right Analog Stick (Axes 2 & 3, Click = button 11) */}
-          <g transform="translate(344, 174)">
-            <circle
-              cx="0"
-              cy="0"
-              r="34"
-              fill="var(--background)"
-              stroke={buttonStroke(rStickMoved || r3Pressed, rightStickMapped)}
-              strokeWidth={rStickMoved || r3Pressed ? 2 : 1.5}
-            />
-            <line
-              x1="-26"
-              y1="0"
-              x2="26"
-              y2="0"
-              stroke="var(--border)"
-              strokeWidth="1"
-              opacity="0.6"
-            />
-            <line
-              x1="0"
-              y1="-26"
-              x2="0"
-              y2="26"
-              stroke="var(--border)"
-              strokeWidth="1"
-              opacity="0.6"
-            />
-            {rStickMoved && (
-              <line
-                x1="0"
-                y1="0"
-                x2={rx * 15}
-                y2={ry * 15}
-                stroke="var(--primary)"
-                strokeWidth="2"
-                strokeLinecap="round"
-              />
-            )}
-            <g transform={`translate(${rx * 15}, ${ry * 15})`}>
-              <circle
-                cx="0"
-                cy="0"
-                r="18"
-                fill={
-                  r3Pressed
-                    ? "var(--primary)"
-                    : rStickMoved
-                      ? "color-mix(in oklab, var(--primary) 24%, var(--card))"
-                      : "var(--card)"
-                }
-                stroke={
-                  rStickMoved || r3Pressed ? "var(--primary)" : "var(--border)"
-                }
-                strokeWidth="2"
-              />
-              <circle
-                cx="0"
-                cy="0"
-                r="11"
-                fill="none"
-                stroke={
-                  r3Pressed ? "var(--primary-foreground)" : "var(--border)"
-                }
-                strokeWidth="1.2"
-                opacity="0.65"
-              />
-              <text
-                x="0"
-                y="4"
-                textAnchor="middle"
-                fontSize="10"
-                fontWeight="700"
-                fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
-                fill={
-                  r3Pressed ? "var(--primary-foreground)" : "var(--foreground)"
-                }
-              >
-                R
-              </text>
-            </g>
-          </g>
+          <AnalogStick
+            cx={344}
+            cy={174}
+            axisX={gamepad?.axes[2] ?? 0}
+            axisY={gamepad?.axes[3] ?? 0}
+            clicked={isButtonHighlighted(gamepad, 11)}
+            mapped={isMappedStick(2, 3, 11)}
+            label="R"
+          />
 
           {/* Face Buttons (A=0, B=1, X=2, Y=3) */}
           <g transform="translate(406, 130)">
-            {/* Y (3) - Top */}
-            <g transform="translate(0, -26)">
-              <circle
-                cx="0"
-                cy="0"
-                r="14"
-                fill={buttonFill(btnY)}
-                stroke={buttonStroke(btnY, isMappedBtn(3))}
-                strokeWidth={btnY ? 2 : 1.5}
-              />
-              <FaceButtonGlyph
-                index={3}
-                layout={layout}
-                color={buttonText(btnY)}
-              />
-            </g>
-            {/* B (1) - Right */}
-            <g transform="translate(26, 0)">
-              <circle
-                cx="0"
-                cy="0"
-                r="14"
-                fill={buttonFill(btnB)}
-                stroke={buttonStroke(btnB, isMappedBtn(1))}
-                strokeWidth={btnB ? 2 : 1.5}
-              />
-              <FaceButtonGlyph
-                index={1}
-                layout={layout}
-                color={buttonText(btnB)}
-              />
-            </g>
-            {/* A (0) - Bottom */}
-            <g transform="translate(0, 26)">
-              {!connected && (
-                <circle
-                  cx="0"
-                  cy="0"
-                  r="19"
-                  fill="none"
-                  stroke="var(--primary)"
-                  strokeWidth="2"
-                  className="animate-pulse"
-                  opacity="0.7"
-                />
-              )}
-              <circle
-                cx="0"
-                cy="0"
-                r="14"
-                fill={buttonFill(btnA)}
-                stroke={
-                  !connected
-                    ? "var(--primary)"
-                    : buttonStroke(btnA, isMappedBtn(0))
-                }
-                strokeWidth={btnA || !connected ? 2 : 1.5}
-              />
-              <FaceButtonGlyph
-                index={0}
-                layout={layout}
-                color={buttonText(btnA)}
-              />
-            </g>
-            {/* X (2) - Left */}
-            <g transform="translate(-26, 0)">
-              <circle
-                cx="0"
-                cy="0"
-                r="14"
-                fill={buttonFill(btnX)}
-                stroke={buttonStroke(btnX, isMappedBtn(2))}
-                strokeWidth={btnX ? 2 : 1.5}
-              />
-              <FaceButtonGlyph
-                index={2}
-                layout={layout}
-                color={buttonText(btnX)}
-              />
-            </g>
+            <FaceButton
+              x={0}
+              y={-26}
+              index={3}
+              layout={layout}
+              pressed={isButtonHighlighted(gamepad, 3)}
+              mapped={isMappedBtn(3)}
+            />
+            <FaceButton
+              x={26}
+              y={0}
+              index={1}
+              layout={layout}
+              pressed={isButtonHighlighted(gamepad, 1)}
+              mapped={isMappedBtn(1)}
+            />
+            <FaceButton
+              x={0}
+              y={26}
+              index={0}
+              layout={layout}
+              pressed={isButtonHighlighted(gamepad, 0)}
+              mapped={isMappedBtn(0)}
+              pulsePrompt={!connected}
+            />
+            <FaceButton
+              x={-26}
+              y={0}
+              index={2}
+              layout={layout}
+              pressed={isButtonHighlighted(gamepad, 2)}
+              mapped={isMappedBtn(2)}
+            />
           </g>
         </svg>
 

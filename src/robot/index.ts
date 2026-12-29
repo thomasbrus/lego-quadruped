@@ -24,6 +24,7 @@ export {
   computeWorldFeetForBodyPose,
   estimateStanceCenterPose,
   isGaitCommandZero,
+  planTrotLiftStep,
   selectCrawlLegSequence,
   selectInitialCrawlLegIndex,
   selectInitialTrotPairIndex,
@@ -33,6 +34,8 @@ export type {
   GaitCommand,
   GaitType,
   ImuLevelingConfig,
+  PlannedTrotLiftStep,
+  TrotPairFootholdPlan,
   WalkEnvelope,
 } from "./gait";
 export {
@@ -90,6 +93,12 @@ export {
   motorDegToRotaryOutput,
   rotaryOutputToMotorDeg,
 } from "./gear-train";
+export {
+  ALL_GROUNDED_FEET,
+  cloneWorldFeet,
+  createGroundedFeetExcept,
+  extractMotorsByLeg,
+} from "./leg-helpers";
 export {
   clampSliders,
   computeHipSliderCouplingDeg,

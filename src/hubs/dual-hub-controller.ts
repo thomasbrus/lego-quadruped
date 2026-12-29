@@ -11,13 +11,8 @@ import {
   type AngleStore,
   type DisplayImageInput,
   type Hub,
-  type HubBatterySnapshot,
-  type HubConnectionState,
-  type HubDisplaySnapshot,
   type HubImuSnapshot,
-  type HubLightSnapshot,
   type HubSnapshot,
-  type HubSpeakerSnapshot,
   type PortName,
   type SpeakerTone,
 } from "pybricks-direct";
@@ -25,7 +20,6 @@ import {
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import { HubSpeakerSynth } from "@/lib/audio";
 import {
-  EMPTY_DISPLAY_PIXELS,
   LEG_IDS,
   clamp,
   computeNominalWorldFeet,
@@ -41,85 +35,49 @@ import {
 
 import {
   MAX_IMU_TARE_RAW_TILT_DEG,
-  checkMotorDeviceMatch,
   clampMotorsToSoftLimits,
   getActuatorCalibrationSpec,
   getSimulatedDeviceIdForRole,
   getSimulatedMechanicalLimits,
   type ImuTareOffset,
   type ImuZeroResult,
-  type MotorDeviceMatch,
   type SliderHomingStatus,
 } from "./calibration";
+import {
+  buildDualHubSnapshot,
+  getPortKey,
+  resolveDisplayMotorsByLeg,
+  type DualHubSnapshot,
+  type HubTransportMode,
+  type ManagedHubSnapshot,
+  type PortTelemetryState,
+} from "./hub-snapshot";
+import { loadHardwareImuTare, saveHardwareImuTare } from "./imu-tare";
 import {
   DEFAULT_ACTUATOR_MAPPINGS,
   HUB_IDS,
   cloneMotorsByLeg,
   getActuatorAngle,
-  getActuatorMotorSize,
   getHubMappings,
   setActuatorAngle,
   type ActuatorMapping,
-  type ActuatorRole,
   type HubId,
 } from "./mapping";
 import {
   DEFAULT_ANGLE_TOLERANCE_DEG,
+  DEFAULT_MIN_MOTOR_SPEED_DEG_PER_SEC,
   planCoordinatedMotorMoves,
   type CoordinatedMoveOptions,
   type CoordinatedMovePlan,
 } from "./motion";
 
-export type HubTransportMode = "simulated" | "hardware";
-
-export interface PortTelemetryState {
-  readonly port: PortName;
-  readonly legId: LegId;
-  readonly role: ActuatorRole;
-  readonly angleDeg: number;
-  readonly targetAngleDeg: number | null;
-  readonly speedDegPerSec: number;
-  readonly maxSpeedDegPerSec: number | null;
-  readonly load: number;
-  readonly busy: boolean;
-  readonly stalled: boolean;
-  readonly deviceId: number | null;
-  readonly deviceName: string | null;
-  readonly deviceMatch: MotorDeviceMatch;
-  readonly homingStatus: SliderHomingStatus | null;
-}
-
-export interface ManagedHubSnapshot {
-  readonly id: HubId;
-  readonly name: string;
-  readonly mode: HubTransportMode;
-  readonly connectionState: HubConnectionState;
-  readonly battery: HubBatterySnapshot | null;
-  readonly imu: HubImuSnapshot | null;
-  readonly rawImu: HubImuSnapshot | null;
-  readonly imuTare: ImuTareOffset | null;
-  readonly light: HubLightSnapshot;
-  readonly display: HubDisplaySnapshot;
-  readonly speaker: HubSpeakerSnapshot;
-  readonly ports: readonly PortTelemetryState[];
-}
-
-export interface DualHubSnapshot {
-  readonly mode: HubTransportMode;
-  readonly connected: boolean;
-  readonly connectedHubCount: number;
-  readonly isMoving: boolean;
-  readonly isHoming: boolean;
-  readonly isZeroingImu: boolean;
-  readonly allSlidersHomed: boolean;
-  readonly anySliderHomed: boolean;
-  readonly allImusZeroed: boolean;
-  readonly anyImuZeroed: boolean;
-  readonly lastTelemetryMs: number;
-  readonly hubs: Record<HubId, ManagedHubSnapshot>;
-  readonly motorsByLeg: Record<LegId, LegMotorAngles>;
-  readonly targetMotorsByLeg: Record<LegId, LegMotorAngles> | null;
-}
+export {
+  resolveDisplayMotorsByLeg,
+  type DualHubSnapshot,
+  type HubTransportMode,
+  type ManagedHubSnapshot,
+  type PortTelemetryState,
+};
 
 type SnapshotListener = () => void;
 
@@ -132,60 +90,6 @@ const ANGLE_PERSISTENCE_TOLERANCE_DEG = 5;
 const IMU_ZERO_SAMPLE_DURATION_MS = 600;
 const IMU_ZERO_SAMPLE_INTERVAL_MS = 50;
 const HARDWARE_ANGLE_STORAGE_PREFIX = "lego-quadruped:angles:";
-const HARDWARE_IMU_TARE_STORAGE_PREFIX = "lego-quadruped:imu-tare:";
-
-function loadHardwareImuTare(hubId: HubId): ImuTareOffset | null {
-  try {
-    if (typeof localStorage === "undefined") return null;
-    const raw = localStorage.getItem(
-      `${HARDWARE_IMU_TARE_STORAGE_PREFIX}${hubId}`
-    );
-    if (!raw) return null;
-    const parsed: unknown = JSON.parse(raw);
-    if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      "pitchDeg" in parsed &&
-      "rollDeg" in parsed &&
-      typeof parsed.pitchDeg === "number" &&
-      typeof parsed.rollDeg === "number" &&
-      Number.isFinite(parsed.pitchDeg) &&
-      Number.isFinite(parsed.rollDeg)
-    ) {
-      return { pitchDeg: parsed.pitchDeg, rollDeg: parsed.rollDeg };
-    }
-  } catch {
-    // Ignore storage read errors
-  }
-  return null;
-}
-
-function saveHardwareImuTare(hubId: HubId, tare: ImuTareOffset | null): void {
-  try {
-    if (typeof localStorage === "undefined") return;
-    const key = `${HARDWARE_IMU_TARE_STORAGE_PREFIX}${hubId}`;
-    if (tare) {
-      localStorage.setItem(key, JSON.stringify(tare));
-    } else {
-      localStorage.removeItem(key);
-    }
-  } catch {
-    // Ignore storage write errors
-  }
-}
-
-function applyImuTare(
-  rawImu: HubImuSnapshot | null,
-  tare: ImuTareOffset | null
-): HubImuSnapshot | null {
-  if (!rawImu) return null;
-  if (!tare) return rawImu;
-  return {
-    pitch: rawImu.pitch - tare.pitchDeg,
-    roll: rawImu.roll - tare.rollDeg,
-    heading: rawImu.heading,
-  };
-}
 
 const SIMULATED_HUB_DEVICES = [
   DEVICE_TYPE.MOTOR,
@@ -203,56 +107,6 @@ function getSliderPortsForHub(
   return getHubMappings(hubId, mappings)
     .filter((entry) => entry.role !== "hip")
     .map((entry) => entry.port);
-}
-
-function getPortKey(hubId: HubId, port: PortName): string {
-  return `${hubId}:${port}`;
-}
-
-function createEmptyHubSnapshot(
-  hubId: HubId,
-  mode: HubTransportMode,
-  connectionState: HubConnectionState,
-  initialMotors: Record<LegId, LegMotorAngles>,
-  mappings: readonly ActuatorMapping[],
-  sliderHoming: ReadonlyMap<string, SliderHomingStatus>,
-  imuTare: ImuTareOffset | null
-): ManagedHubSnapshot {
-  const hubMappings = getHubMappings(hubId, mappings);
-  return {
-    id: hubId,
-    name: hubId === "front" ? "Front Hub" : "Rear Hub",
-    mode,
-    connectionState,
-    battery: null,
-    imu: null,
-    rawImu: null,
-    imuTare,
-    light: { on: false, h: 200, s: 100, v: 100 },
-    display: { pixels: EMPTY_DISPLAY_PIXELS },
-    speaker: { volume: 100, playing: false },
-    ports: hubMappings.map((entry) => ({
-      port: entry.port,
-      legId: entry.legId,
-      role: entry.role,
-      angleDeg: Math.round(
-        getActuatorAngle(initialMotors, entry.legId, entry.role)
-      ),
-      targetAngleDeg: null,
-      speedDegPerSec: 0,
-      maxSpeedDegPerSec: null,
-      load: 0,
-      busy: false,
-      stalled: false,
-      deviceId: null,
-      deviceName: null,
-      deviceMatch: "unknown",
-      homingStatus:
-        entry.role === "hip"
-          ? null
-          : (sliderHoming.get(getPortKey(hubId, entry.port)) ?? "unhomed"),
-    })),
-  };
 }
 
 export class DualHubController {
@@ -475,12 +329,7 @@ export class DualHubController {
       }
     }
 
-    void hub
-      .motor(port)
-      .runTarget(DEFAULT_JOG_SPEED_DEG_PER_SEC, targetAngle, "hold")
-      .catch(() => {
-        // Preemption by a newer move or E-stop rejects the previous command.
-      });
+    this.runMotorTarget(hub, port, DEFAULT_JOG_SPEED_DEG_PER_SEC, targetAngle);
   }
 
   /**
@@ -488,31 +337,22 @@ export class DualHubController {
    * so legs can be assembled upright (upside down) at mechanical neutral.
    */
   public async zeroHips(hubId?: HubId): Promise<void> {
-    const targetHubs = hubId ? [hubId] : HUB_IDS;
-    const tasks: Promise<unknown>[] = [];
-
-    for (const id of targetHubs) {
-      const hub = this.hubs[id];
-      const snap = this.hubSnapshots[id];
-      if (!hub || !snap) continue;
-
-      for (const entry of getHubMappings(id, this.mappings)) {
-        if (entry.role !== "hip") continue;
-        if (!snap.motors[entry.port]) continue;
-        tasks.push(
-          hub
-            .motor(entry.port)
-            .runTarget(HIP_ZERO_SPEED_DEG_PER_SEC, 0, "hold")
-            .catch(() => {})
-        );
-      }
-    }
-
-    await Promise.all(tasks);
+    await this.runForConnectedHips(hubId, (hub, port) =>
+      hub.motor(port).runTarget(HIP_ZERO_SPEED_DEG_PER_SEC, 0, "hold")
+    );
   }
 
   /** Releases (coasts) connected hip motors after mechanical assembly. */
   public async releaseHips(hubId?: HubId): Promise<void> {
+    await this.runForConnectedHips(hubId, (hub, port) =>
+      hub.motor(port).stop("coast")
+    );
+  }
+
+  private async runForConnectedHips(
+    hubId: HubId | undefined,
+    action: (hub: Hub, port: PortName) => Promise<unknown>
+  ): Promise<void> {
     const targetHubs = hubId ? [hubId] : HUB_IDS;
     const tasks: Promise<unknown>[] = [];
 
@@ -522,14 +362,8 @@ export class DualHubController {
       if (!hub || !snap) continue;
 
       for (const entry of getHubMappings(id, this.mappings)) {
-        if (entry.role !== "hip") continue;
-        if (!snap.motors[entry.port]) continue;
-        tasks.push(
-          hub
-            .motor(entry.port)
-            .stop("coast")
-            .catch(() => {})
-        );
+        if (entry.role !== "hip" || !snap.motors[entry.port]) continue;
+        tasks.push(action(hub, entry.port).catch(() => {}));
       }
     }
 
@@ -551,7 +385,7 @@ export class DualHubController {
       computeNominalWorldFeet(this.config)
     );
     const neutralByLeg = {} as Record<LegId, LegMotorAngles>;
-    for (const legId of ["FL", "FR", "RL", "RR"] as const) {
+    for (const legId of LEG_IDS) {
       const neutralJoints = neutralSolution.legs[legId].joints;
       neutralByLeg[legId] = jointsToMotorAngles(
         {
@@ -580,89 +414,91 @@ export class DualHubController {
       }
 
       hubTasks.push(
-        (async () => {
-          const results = await Promise.all(
-            sliderEntries.map(async (entry): Promise<boolean> => {
-              const key = getPortKey(id, entry.port);
-              const spec = getActuatorCalibrationSpec(
-                this.config,
-                entry.legId,
-                entry.role,
-                this.getLegHipRollDeg(entry.legId)
-              );
-              if (
-                spec.collapseDirection === null ||
-                spec.collapseStopAngleDeg === null
-              ) {
-                this.sliderHoming.set(key, "error");
-                return false;
-              }
-
-              try {
-                const motor = hub.motor(entry.port);
-                await motor.runUntilStalled(
-                  spec.collapseDirection * SLIDER_HOMING_SPEED_DEG_PER_SEC,
-                  "coast",
-                  SLIDER_HOMING_DUTY_LIMIT
-                );
-                if (generation !== this.homingGeneration) return false;
-                await motor.resetAngle(spec.collapseStopAngleDeg);
-                if (generation !== this.homingGeneration) return false;
-                return true;
-              } catch (error) {
-                if (generation !== this.homingGeneration) return false;
-                this.sliderHoming.set(
-                  key,
-                  error instanceof HubCommandCancelledError
-                    ? "unhomed"
-                    : "error"
-                );
-                return false;
-              } finally {
-                if (generation === this.homingGeneration) {
-                  this.emit();
-                }
-              }
-            })
-          );
-
-          if (generation !== this.homingGeneration) return;
-
-          if (results.every(Boolean)) {
-            await Promise.all(
-              sliderEntries.map(async (entry) => {
-                const neutralAngle = Math.round(
-                  getActuatorAngle(neutralByLeg, entry.legId, entry.role)
-                );
-                await hub
-                  .motor(entry.port)
-                  .runTarget(
-                    SLIDER_HOMING_SPEED_DEG_PER_SEC,
-                    neutralAngle,
-                    "hold"
-                  )
-                  .catch(() => {});
-              })
-            );
-            if (generation !== this.homingGeneration) return;
-            for (const entry of sliderEntries) {
-              this.sliderHoming.set(getPortKey(id, entry.port), "homed");
-            }
-            await this.persistences[id]?.saveNow().catch(() => {});
-          } else {
-            sliderEntries.forEach((entry, idx) => {
-              if (results[idx]) {
-                this.sliderHoming.set(getPortKey(id, entry.port), "homed");
-              }
-            });
-          }
-          this.emit();
-        })()
+        this.homeHubSliders(id, hub, sliderEntries, neutralByLeg, generation)
       );
     }
 
     this.emit();
     await Promise.all(hubTasks);
+  }
+
+  private async homeHubSliders(
+    id: HubId,
+    hub: Hub,
+    sliderEntries: readonly ActuatorMapping[],
+    neutralByLeg: Record<LegId, LegMotorAngles>,
+    generation: number
+  ): Promise<void> {
+    const results = await Promise.all(
+      sliderEntries.map(async (entry): Promise<boolean> => {
+        const key = getPortKey(id, entry.port);
+        const spec = getActuatorCalibrationSpec(
+          this.config,
+          entry.legId,
+          entry.role,
+          this.getLegHipRollDeg(entry.legId)
+        );
+        if (
+          spec.collapseDirection === null ||
+          spec.collapseStopAngleDeg === null
+        ) {
+          this.sliderHoming.set(key, "error");
+          return false;
+        }
+
+        try {
+          const motor = hub.motor(entry.port);
+          await motor.runUntilStalled(
+            spec.collapseDirection * SLIDER_HOMING_SPEED_DEG_PER_SEC,
+            "coast",
+            SLIDER_HOMING_DUTY_LIMIT
+          );
+          if (generation !== this.homingGeneration) return false;
+          await motor.resetAngle(spec.collapseStopAngleDeg);
+          if (generation !== this.homingGeneration) return false;
+          return true;
+        } catch (error) {
+          if (generation !== this.homingGeneration) return false;
+          this.sliderHoming.set(
+            key,
+            error instanceof HubCommandCancelledError ? "unhomed" : "error"
+          );
+          return false;
+        } finally {
+          if (generation === this.homingGeneration) {
+            this.emit();
+          }
+        }
+      })
+    );
+
+    if (generation !== this.homingGeneration) return;
+
+    if (results.every(Boolean)) {
+      await Promise.all(
+        sliderEntries.map(async (entry) => {
+          const neutralAngle = Math.round(
+            getActuatorAngle(neutralByLeg, entry.legId, entry.role)
+          );
+          await hub
+            .motor(entry.port)
+            .runTarget(SLIDER_HOMING_SPEED_DEG_PER_SEC, neutralAngle, "hold")
+            .catch(() => {});
+        })
+      );
+      if (generation !== this.homingGeneration) return;
+      for (const entry of sliderEntries) {
+        this.sliderHoming.set(getPortKey(id, entry.port), "homed");
+      }
+      await this.persistences[id]?.saveNow().catch(() => {});
+    } else {
+      sliderEntries.forEach((entry, idx) => {
+        if (results[idx]) {
+          this.sliderHoming.set(getPortKey(id, entry.port), "homed");
+        }
+      });
+    }
+    this.emit();
   }
 
   /**
@@ -846,6 +682,47 @@ export class DualHubController {
     );
   }
 
+  private async attachHubSession(
+    hubId: HubId,
+    hub: Hub,
+    store: AngleStore,
+    storeKey: string,
+    generation: number,
+    seedAsHomed: boolean
+  ): Promise<void> {
+    const persistence = attachAnglePersistence(hub, {
+      hubId: storeKey,
+      store,
+      ports: getSliderPortsForHub(hubId, this.mappings),
+      policy: "all-motors",
+      toleranceDeg: ANGLE_PERSISTENCE_TOLERANCE_DEG,
+    });
+
+    this.hubs[hubId] = hub;
+    this.persistences[hubId] = persistence;
+    this.hubSnapshots[hubId] = hub.snapshot;
+    this.unsubscribers[hubId] = hub.subscribe((next) => {
+      if (generation !== this.connectGeneration) return;
+      this.hubSnapshots[hubId] = next;
+      this.syncFromTelemetry();
+    });
+
+    const restore = await persistence.ready;
+    if (generation !== this.connectGeneration) return;
+
+    if (seedAsHomed) {
+      await persistence.saveNow().catch(() => {});
+      this.setHubSlidersStatus(hubId, "homed");
+    } else {
+      this.setHubSlidersStatus(
+        hubId,
+        restore.status === "restored" ? "homed" : "unhomed"
+      );
+    }
+
+    this.syncFromTelemetry();
+  }
+
   private async connectSingleSimulatedHub(
     hubId: HubId,
     initialMotors: Record<LegId, LegMotorAngles>,
@@ -873,17 +750,11 @@ export class DualHubController {
       writeLatencyMs: 2,
     });
 
-    const hub = await connectHub({
-      transport,
-      fastStart: true,
-    });
-
+    const hub = await connectHub({ transport, fastStart: true });
     if (generation !== this.connectGeneration) {
       await hub.disconnect({ stopProgram: false }).catch(() => {});
       return;
     }
-
-    const sliderPorts = getSliderPortsForHub(hubId, this.mappings);
 
     if (seedAsHomed) {
       // Seed exact multi-turn angles so simulated mode starts ready to drive.
@@ -898,38 +769,14 @@ export class DualHubController {
       }
     }
 
-    const persistence = attachAnglePersistence(hub, {
-      hubId: `sim-${hubId}-hub`,
-      store: this.simulatedAngleStore,
-      ports: sliderPorts,
-      policy: "all-motors",
-      toleranceDeg: ANGLE_PERSISTENCE_TOLERANCE_DEG,
-    });
-
-    this.hubs[hubId] = hub;
-    this.persistences[hubId] = persistence;
-    this.hubSnapshots[hubId] = hub.snapshot;
-    this.unsubscribers[hubId] = hub.subscribe((next) => {
-      if (generation !== this.connectGeneration) return;
-      this.hubSnapshots[hubId] = next;
-      this.syncFromTelemetry();
-    });
-
-    if (seedAsHomed) {
-      await persistence.ready;
-      if (generation !== this.connectGeneration) return;
-      await persistence.saveNow().catch(() => {});
-      this.setHubSlidersStatus(hubId, "homed");
-    } else {
-      const result = await persistence.ready;
-      if (generation !== this.connectGeneration) return;
-      this.setHubSlidersStatus(
-        hubId,
-        result.status === "restored" ? "homed" : "unhomed"
-      );
-    }
-
-    this.syncFromTelemetry();
+    await this.attachHubSession(
+      hubId,
+      hub,
+      this.simulatedAngleStore,
+      `sim-${hubId}-hub`,
+      generation,
+      seedAsHomed
+    );
   }
 
   private async connectSingleHardwareHub(hubId: HubId): Promise<void> {
@@ -951,32 +798,14 @@ export class DualHubController {
         return;
       }
 
-      const sliderPorts = getSliderPortsForHub(hubId, this.mappings);
-      const persistence = attachAnglePersistence(hub, {
-        hubId: `quadruped-${hubId}`,
-        store: this.getHardwareAngleStore(),
-        ports: sliderPorts,
-        policy: "all-motors",
-        toleranceDeg: ANGLE_PERSISTENCE_TOLERANCE_DEG,
-      });
-
-      this.hubs[hubId] = hub;
-      this.persistences[hubId] = persistence;
-      this.hubSnapshots[hubId] = hub.snapshot;
-      this.unsubscribers[hubId] = hub.subscribe((next) => {
-        if (generation !== this.connectGeneration) return;
-        this.hubSnapshots[hubId] = next;
-        this.syncFromTelemetry();
-      });
-
-      const restore = await persistence.ready;
-      if (generation !== this.connectGeneration) return;
-
-      this.setHubSlidersStatus(
+      await this.attachHubSession(
         hubId,
-        restore.status === "restored" ? "homed" : "unhomed"
+        hub,
+        this.getHardwareAngleStore(),
+        `quadruped-${hubId}`,
+        generation,
+        false
       );
-      this.syncFromTelemetry();
     } catch {
       // User cancelled Web Bluetooth picker or connection failed; keep hub disconnected.
       this.setHubSlidersStatus(hubId, "unhomed");
@@ -988,6 +817,20 @@ export class DualHubController {
     }
   }
 
+  private runMotorTarget(
+    hub: Hub,
+    port: PortName,
+    speedDegPerSec: number,
+    targetAngleDeg: number
+  ): void {
+    void hub
+      .motor(port)
+      .runTarget(speedDegPerSec, targetAngleDeg, "hold")
+      .catch(() => {
+        // Preemption by a newer move or E-stop rejects the previous command.
+      });
+  }
+
   public moveToTargets(
     targetMotorsByLeg: Record<LegId, LegMotorAngles>,
     options?: CoordinatedMoveOptions
@@ -996,6 +839,7 @@ export class DualHubController {
       return { moves: [], durationSec: 0, maxDeltaDeg: 0 };
     }
 
+    const previousTargets = this.targetMotorsByLeg;
     const safeTargets = clampMotorsToSoftLimits(this.config, targetMotorsByLeg);
 
     const plan = planCoordinatedMotorMoves(this.lastMotorAngles, safeTargets, {
@@ -1005,24 +849,57 @@ export class DualHubController {
       mappings: this.mappings,
     });
 
-    if (plan.moves.length === 0) {
-      this.targetMotorsByLeg = null;
-      this.emit();
-      return plan;
+    const plannedKeys = new Set(
+      plan.moves.map((move) =>
+        getPortKey(move.mapping.hubId, move.mapping.port)
+      )
+    );
+    const preemptMoves: Array<{
+      mapping: ActuatorMapping;
+      targetAngleDeg: number;
+    }> = [];
+
+    for (const mapping of this.mappings) {
+      if (plannedKeys.has(getPortKey(mapping.hubId, mapping.port))) continue;
+      const targetAngleDeg = Math.round(
+        getActuatorAngle(safeTargets, mapping.legId, mapping.role)
+      );
+      const motor = this.hubSnapshots[mapping.hubId]?.motors[mapping.port];
+      const hadDifferentTarget =
+        previousTargets !== null &&
+        Math.round(
+          getActuatorAngle(previousTargets, mapping.legId, mapping.role)
+        ) !== targetAngleDeg;
+      const isActive = Boolean(motor?.busy) || Math.abs(motor?.speed ?? 0) >= 1;
+      if (hadDifferentTarget || isActive) {
+        preemptMoves.push({ mapping, targetAngleDeg });
+      }
     }
 
-    this.targetMotorsByLeg = cloneMotorsByLeg(safeTargets);
+    this.targetMotorsByLeg =
+      plan.moves.length === 0 ? null : cloneMotorsByLeg(safeTargets);
     this.emit();
 
     for (const move of plan.moves) {
       const hub = this.hubs[move.mapping.hubId];
       if (!hub) continue;
-      void hub
-        .motor(move.mapping.port)
-        .runTarget(move.speedDegPerSec, move.targetAngleDeg, "hold")
-        .catch(() => {
-          // Preemption by a newer move or E-stop rejects the previous command.
-        });
+      this.runMotorTarget(
+        hub,
+        move.mapping.port,
+        move.speedDegPerSec,
+        move.targetAngleDeg
+      );
+    }
+
+    for (const { mapping, targetAngleDeg } of preemptMoves) {
+      const hub = this.hubs[mapping.hubId];
+      if (!hub) continue;
+      this.runMotorTarget(
+        hub,
+        mapping.port,
+        DEFAULT_MIN_MOTOR_SPEED_DEG_PER_SEC,
+        targetAngleDeg
+      );
     }
 
     return plan;
@@ -1044,12 +921,8 @@ export class DualHubController {
     front?: HubLightColor | null,
     rear?: HubLightColor | null
   ): void {
-    if (front !== undefined) {
-      this.setHubLight("front", front);
-    }
-    if (rear !== undefined) {
-      this.setHubLight("rear", rear);
-    }
+    if (front !== undefined) this.setHubLight("front", front);
+    if (rear !== undefined) this.setHubLight("rear", rear);
   }
 
   public clearHubLights(): void {
@@ -1072,12 +945,8 @@ export class DualHubController {
     front?: DisplayImageInput | null,
     rear?: DisplayImageInput | null
   ): void {
-    if (front !== undefined) {
-      this.setHubDisplay("front", front);
-    }
-    if (rear !== undefined) {
-      this.setHubDisplay("rear", rear);
-    }
+    if (front !== undefined) this.setHubDisplay("front", front);
+    if (rear !== undefined) this.setHubDisplay("rear", rear);
   }
 
   public clearHubDisplays(): void {
@@ -1239,132 +1108,18 @@ export class DualHubController {
   }
 
   private buildSnapshot(): DualHubSnapshot {
-    const managedHubs = {} as Record<HubId, ManagedHubSnapshot>;
-    let connectedHubCount = 0;
-    let isMoving = false;
-    let isHoming = false;
-    let homedSliderCount = 0;
-    let totalSliderCount = 0;
-
-    for (const hubId of HUB_IDS) {
-      const raw = this.hubSnapshots[hubId];
-      const hubMappings = getHubMappings(hubId, this.mappings);
-
-      for (const entry of hubMappings) {
-        if (entry.role !== "hip") {
-          totalSliderCount++;
-          const status =
-            this.sliderHoming.get(getPortKey(hubId, entry.port)) ?? "unhomed";
-          if (status === "homed") homedSliderCount++;
-          if (status === "homing") isHoming = true;
-        }
-      }
-
-      const imuTare = this.getActiveImuTares()[hubId];
-
-      if (!raw) {
-        managedHubs[hubId] = createEmptyHubSnapshot(
-          hubId,
-          this.mode,
-          this.connectingHubs[hubId] ? "connecting" : "disconnected",
-          this.lastMotorAngles,
-          this.mappings,
-          this.sliderHoming,
-          imuTare
-        );
-        continue;
-      }
-
-      const isHubConnected = raw.connectionState === "connected";
-      if (isHubConnected) {
-        connectedHubCount++;
-      }
-
-      const ports: PortTelemetryState[] = hubMappings.map((entry) => {
-        const motor = raw.motors[entry.port];
-        const angleDeg =
-          motor?.angle ??
-          getActuatorAngle(this.lastMotorAngles, entry.legId, entry.role);
-        const speedDegPerSec = motor?.speed ?? 0;
-        const busy = motor?.busy ?? false;
-        if (busy || Math.abs(speedDegPerSec) >= 1) {
-          isMoving = true;
-        }
-        const targetAngleDeg = this.targetMotorsByLeg
-          ? Math.round(
-              getActuatorAngle(this.targetMotorsByLeg, entry.legId, entry.role)
-            )
-          : null;
-        const expectedSize = getActuatorMotorSize(entry.role);
-        const deviceMatch = checkMotorDeviceMatch(
-          expectedSize,
-          isHubConnected,
-          Boolean(motor),
-          motor?.deviceId
-        );
-
-        return {
-          port: entry.port,
-          legId: entry.legId,
-          role: entry.role,
-          angleDeg,
-          targetAngleDeg,
-          speedDegPerSec,
-          maxSpeedDegPerSec: motor?.limits?.speed ?? null,
-          load: motor?.load ?? 0,
-          busy,
-          stalled: motor?.stalled ?? false,
-          deviceId: motor?.deviceId ?? null,
-          deviceName: motor?.deviceName ?? null,
-          deviceMatch,
-          homingStatus:
-            entry.role === "hip"
-              ? null
-              : (this.sliderHoming.get(getPortKey(hubId, entry.port)) ??
-                "unhomed"),
-        };
-      });
-
-      managedHubs[hubId] = {
-        id: hubId,
-        name: raw.name || (hubId === "front" ? "Front Hub" : "Rear Hub"),
-        mode: this.mode,
-        connectionState: raw.connectionState,
-        battery: raw.battery,
-        imu: applyImuTare(raw.imu, imuTare),
-        rawImu: raw.imu,
-        imuTare,
-        light: raw.light,
-        display: raw.display,
-        speaker: raw.speaker,
-        ports,
-      };
-    }
-
-    const activeImuTares = this.getActiveImuTares();
-    const zeroedImuCount = HUB_IDS.filter(
-      (hubId) => activeImuTares[hubId] !== null
-    ).length;
-
-    return {
+    return buildDualHubSnapshot({
       mode: this.mode,
-      connected: connectedHubCount === HUB_IDS.length,
-      connectedHubCount,
-      isMoving,
-      isHoming,
+      mappings: this.mappings,
+      hubSnapshots: this.hubSnapshots,
+      connectingHubs: this.connectingHubs,
+      sliderHoming: this.sliderHoming,
+      activeImuTares: this.getActiveImuTares(),
       isZeroingImu: this.isZeroingImu,
-      allSlidersHomed:
-        totalSliderCount > 0 && homedSliderCount === totalSliderCount,
-      anySliderHomed: homedSliderCount > 0,
-      allImusZeroed: zeroedImuCount === HUB_IDS.length,
-      anyImuZeroed: zeroedImuCount > 0,
       lastTelemetryMs: this.lastTelemetryMs,
-      hubs: managedHubs,
-      motorsByLeg: cloneMotorsByLeg(this.lastMotorAngles),
-      targetMotorsByLeg: this.targetMotorsByLeg
-        ? cloneMotorsByLeg(this.targetMotorsByLeg)
-        : null,
-    };
+      lastMotorAngles: this.lastMotorAngles,
+      targetMotorsByLeg: this.targetMotorsByLeg,
+    });
   }
 
   private emit(): void {
@@ -1373,75 +1128,4 @@ export class DualHubController {
       listener();
     }
   }
-}
-
-/**
- * Returns motor angles suitable for 3D visualization: live hip roll is always
- * preserved, while any slider that is not yet homed falls back to its neutral
- * position (compensated for live hip roll) so unhomed single-turn encoder
- * readings do not render impossible slider positions.
- */
-export function resolveDisplayMotorsByLeg(
-  config: RobotConfig,
-  snapshot: Pick<DualHubSnapshot, "allSlidersHomed" | "hubs" | "motorsByLeg">,
-  motorsByLeg: Record<LegId, LegMotorAngles> = snapshot.motorsByLeg
-): Record<LegId, LegMotorAngles> {
-  if (snapshot.allSlidersHomed) {
-    return motorsByLeg;
-  }
-
-  const sliderHomed = new Set<string>();
-  for (const hubId of HUB_IDS) {
-    for (const port of snapshot.hubs[hubId].ports) {
-      if (port.role !== "hip" && port.homingStatus === "homed") {
-        sliderHomed.add(`${port.legId}:${port.role}`);
-      }
-    }
-  }
-
-  const neutralSolution = solveRobotBodyPose(
-    config,
-    createNeutralBodyPose(config),
-    computeNominalWorldFeet(config)
-  );
-
-  const result = {} as Record<LegId, LegMotorAngles>;
-  for (const legId of LEG_IDS) {
-    const isRearHomed = sliderHomed.has(`${legId}:rearSlider`);
-    const isFrontHomed = sliderHomed.has(`${legId}:frontSlider`);
-    const actual = motorsByLeg[legId];
-
-    if (isRearHomed && isFrontHomed) {
-      result[legId] = actual;
-      continue;
-    }
-
-    const hipRollDeg = motorAnglesToJoints(
-      actual,
-      config.drive,
-      config.mounts[legId]
-    ).hipRollDeg;
-    const neutralJoints = neutralSolution.legs[legId].joints;
-    const neutralMotors = jointsToMotorAngles(
-      {
-        hipRollDeg,
-        rearSlider: neutralJoints.rearSlider,
-        frontSlider: neutralJoints.frontSlider,
-      },
-      config.drive,
-      config.mounts[legId]
-    );
-
-    result[legId] = {
-      hipDeg: actual.hipDeg,
-      rearSliderDeg: isRearHomed
-        ? actual.rearSliderDeg
-        : neutralMotors.rearSliderDeg,
-      frontSliderDeg: isFrontHomed
-        ? actual.frontSliderDeg
-        : neutralMotors.frontSliderDeg,
-    };
-  }
-
-  return result;
 }

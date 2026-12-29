@@ -1,0 +1,361 @@
+import { solveRobotBodyPose } from "./body-pose";
+import {
+  CRAWL_LEG_SEQUENCE,
+  computeWorldFeetForBodyPose,
+  estimateStanceCenterPose,
+  legDisplacementFromNominal,
+  type GaitCommand,
+  type WalkEnvelope,
+} from "./gait-envelope";
+import { createGroundedFeetExcept } from "./leg-helpers";
+import { clamp, degToRad } from "./math";
+import { analyzeRobotStability, computeTriangleIncenter } from "./stability";
+import {
+  LEG_IDS,
+  type BodyPose,
+  type LegId,
+  type RobotConfig,
+  type RobotPoseSolution,
+  type Vec2XY,
+  type Vec3,
+} from "./types";
+
+/**
+ * Computes a feasible body pose that places the robot's CoM just inside the
+ * 3-foot support triangle opposite `liftLegId` (`margin >= targetMarginStuds`),
+ * minimizing body displacement from `currentBodyPose` so weight shifts stay
+ * subtle and natural.
+ */
+export function computeWeightShiftPose(
+  config: RobotConfig,
+  currentBodyPose: BodyPose,
+  worldFeet: Record<LegId, Vec3>,
+  liftLegId: LegId,
+  walkHeight: number,
+  stepHeight = 1.0,
+  targetMarginStuds = 0.5
+): {
+  bodyPose: BodyPose;
+  solution: RobotPoseSolution;
+  marginStuds: number;
+  alreadyStable: boolean;
+} | null {
+  const stanceIds = LEG_IDS.filter((id) => id !== liftLegId);
+  const pA: Vec2XY = {
+    x: worldFeet[stanceIds[0]!].x,
+    y: worldFeet[stanceIds[0]!].y,
+  };
+  const pB: Vec2XY = {
+    x: worldFeet[stanceIds[1]!].x,
+    y: worldFeet[stanceIds[1]!].y,
+  };
+  const pC: Vec2XY = {
+    x: worldFeet[stanceIds[2]!].x,
+    y: worldFeet[stanceIds[2]!].y,
+  };
+
+  const { center: incenter } = computeTriangleIncenter(pA, pB, pC);
+  const groundedMask = createGroundedFeetExcept([liftLegId]);
+
+  const evaluateCandidate = (
+    pose: BodyPose
+  ): {
+    bodyPose: BodyPose;
+    solution: RobotPoseSolution;
+    marginStuds: number;
+  } | null => {
+    const solution = solveRobotBodyPose(config, pose, worldFeet);
+    if (!solution.feasible) return null;
+
+    const canLift = [stepHeight, 0.6].some(
+      (dz) =>
+        solveRobotBodyPose(config, pose, {
+          ...worldFeet,
+          [liftLegId]: {
+            ...worldFeet[liftLegId],
+            z: config.leg.tireRadius + dz,
+          },
+        }).feasible
+    );
+    if (!canLift) return null;
+
+    const stability = analyzeRobotStability(config, solution, {
+      groundedFeet: groundedMask,
+    });
+    return { bodyPose: pose, solution, marginStuds: stability.marginStuds };
+  };
+
+  // First check if the current body pose (at walkHeight) is already inside the 3-foot triangle
+  const currentAtWalkHeight: BodyPose = {
+    position: {
+      x: currentBodyPose.position.x,
+      y: currentBodyPose.position.y,
+      z: walkHeight,
+    },
+    orientation: {
+      roll: 0,
+      pitch: 0,
+      yaw: currentBodyPose.orientation.yaw,
+    },
+  };
+  const currentEval = evaluateCandidate(currentAtWalkHeight);
+  if (currentEval && currentEval.marginStuds >= targetMarginStuds) {
+    return { ...currentEval, alreadyStable: true };
+  }
+
+  const stanceCenter = estimateStanceCenterPose(worldFeet, walkHeight);
+  const stanceAtYaw: BodyPose = {
+    position: stanceCenter.position,
+    orientation: currentAtWalkHeight.orientation,
+  };
+
+  let bestMeetingTarget: {
+    bodyPose: BodyPose;
+    solution: RobotPoseSolution;
+    marginStuds: number;
+    dist: number;
+  } | null = null;
+  let bestFallback: {
+    bodyPose: BodyPose;
+    solution: RobotPoseSolution;
+    marginStuds: number;
+  } | null = null;
+
+  const yawRad = degToRad(currentAtWalkHeight.orientation.yaw);
+  const cosY = Math.cos(yawRad);
+  const sinY = Math.sin(yawRad);
+  const fracs = [0, 0.05, 0.1, 0.15, 0.22, 0.3, 0.4, 0.55, 0.7, 0.85, 1.0];
+
+  // Search from both current body position (for minimal motion) and stanceCenter
+  // (as a self-centering fallback so multi-cycle walks never drift out of reach).
+  for (const anchor of [currentAtWalkHeight, stanceAtYaw]) {
+    const dxToIncenter = incenter.x - anchor.position.x;
+    const dyToIncenter = incenter.y - anchor.position.y;
+    const localDx = dxToIncenter * cosY + dyToIncenter * sinY;
+    const localDy = -dxToIncenter * sinY + dyToIncenter * cosY;
+
+    for (const fx of fracs) {
+      for (const fy of fracs) {
+        const shiftLocalX = localDx * fx;
+        const shiftLocalY = localDy * fy;
+        const candidatePose: BodyPose = {
+          position: {
+            x: anchor.position.x + shiftLocalX * cosY - shiftLocalY * sinY,
+            y: anchor.position.y + shiftLocalX * sinY + shiftLocalY * cosY,
+            z: walkHeight,
+          },
+          orientation: currentAtWalkHeight.orientation,
+        };
+
+        const evaluated = evaluateCandidate(candidatePose);
+        if (!evaluated) continue;
+
+        if (!bestFallback || evaluated.marginStuds > bestFallback.marginStuds) {
+          bestFallback = evaluated;
+        }
+
+        if (evaluated.marginStuds >= targetMarginStuds) {
+          const dist = Math.hypot(
+            candidatePose.position.x - currentAtWalkHeight.position.x,
+            candidatePose.position.y - currentAtWalkHeight.position.y
+          );
+          if (!bestMeetingTarget || dist < bestMeetingTarget.dist) {
+            bestMeetingTarget = { ...evaluated, dist };
+          }
+        }
+      }
+    }
+  }
+
+  if (bestMeetingTarget) {
+    return {
+      bodyPose: bestMeetingTarget.bodyPose,
+      solution: bestMeetingTarget.solution,
+      marginStuds: bestMeetingTarget.marginStuds,
+      alreadyStable: false,
+    };
+  }
+
+  return bestFallback ? { ...bestFallback, alreadyStable: false } : null;
+}
+
+/**
+ * Plans a steady-state staggered symmetric crawl step for `legId`:
+ * while `legId` swings forward to `+halfStride` ahead of the post-swing body,
+ * the body glides smoothly forward by `1/4` of a full stride (keeping the CoM
+ * strictly inside the 3-foot stance triangle) so all 4 legs remain evenly
+ * staggered across `-halfStride .. +halfStride`.
+ */
+export function computeNextFootholdWorld(
+  config: RobotConfig,
+  shiftedBodyPose: BodyPose,
+  worldFeet: Record<LegId, Vec3>,
+  legId: LegId,
+  command: GaitCommand,
+  envelope: WalkEnvelope,
+  minSwingMarginStuds = 0.35
+): {
+  swingBodyPose: BodyPose;
+  landingFoot: Vec3;
+  liftedStartFoot: Vec3;
+  liftedTargetFoot: Vec3;
+} | null {
+  const vx = clamp(command.vx, -1, 1);
+  const vy = clamp(command.vy, -1, 1);
+  const yawRate = clamp(command.yawRate, -1, 1);
+
+  const yawRad = degToRad(shiftedBodyPose.orientation.yaw);
+  const cosY = Math.cos(yawRad);
+  const sinY = Math.sin(yawRad);
+
+  const halfDxLocal = vx * envelope.stepLengthX * 0.75;
+  const halfDyLocal = vy * envelope.stepLengthY * 0.75;
+  const halfDYawDeg = yawRate * envelope.stepYawDeg * 0.75;
+
+  // Body advances 1/4 of a full stride (= 0.5 * halfStride) per leg swing
+  const bodyDxLocal = halfDxLocal * 0.5;
+  const bodyDyLocal = halfDyLocal * 0.5;
+  const bodyDYawDeg = halfDYawDeg * 0.5;
+
+  const groundedMask = createGroundedFeetExcept([legId]);
+  const currentFoot = worldFeet[legId];
+  const liftCandidates = [
+    envelope.stepHeight,
+    Number((envelope.stepHeight * 0.75).toFixed(2)),
+    0.8,
+    0.6,
+  ];
+
+  for (const liftHeight of liftCandidates) {
+    const liftZ = config.leg.tireRadius + liftHeight;
+    const liftedStartFoot: Vec3 = {
+      x: currentFoot.x,
+      y: currentFoot.y,
+      z: liftZ,
+    };
+    if (
+      !solveRobotBodyPose(config, shiftedBodyPose, {
+        ...worldFeet,
+        [legId]: liftedStartFoot,
+      }).feasible
+    ) {
+      continue;
+    }
+
+    for (const frac of [1, 0.85, 0.7, 0.55, 0.4, 0.25]) {
+      // Try advancing the body smoothly during swing; scale back body glide if
+      // needed to preserve the 3-foot stability margin and stance leg reach.
+      for (const bodyFrac of [1, 0.75, 0.5, 0.25, 0]) {
+        const bf = frac * bodyFrac;
+        const swingBodyPose: BodyPose = {
+          position: {
+            x:
+              shiftedBodyPose.position.x +
+              (bodyDxLocal * cosY - bodyDyLocal * sinY) * bf,
+            y:
+              shiftedBodyPose.position.y +
+              (bodyDxLocal * sinY + bodyDyLocal * cosY) * bf,
+            z: shiftedBodyPose.position.z,
+          },
+          orientation: {
+            roll: shiftedBodyPose.orientation.roll,
+            pitch: shiftedBodyPose.orientation.pitch,
+            yaw: shiftedBodyPose.orientation.yaw + bodyDYawDeg * bf,
+          },
+        };
+
+        // Place the swinging leg at `+halfStride` ahead of `swingBodyPose`
+        const swingYawRad = degToRad(swingBodyPose.orientation.yaw);
+        const swingCos = Math.cos(swingYawRad);
+        const swingSin = Math.sin(swingYawRad);
+        const footLeadPose: BodyPose = {
+          position: {
+            x:
+              swingBodyPose.position.x +
+              (halfDxLocal * swingCos - halfDyLocal * swingSin) * frac,
+            y:
+              swingBodyPose.position.y +
+              (halfDxLocal * swingSin + halfDyLocal * swingCos) * frac,
+            z: swingBodyPose.position.z,
+          },
+          orientation: {
+            roll: 0,
+            pitch: 0,
+            yaw: swingBodyPose.orientation.yaw + halfDYawDeg * frac,
+          },
+        };
+        const landingFoot = computeWorldFeetForBodyPose(config, footLeadPose)[
+          legId
+        ];
+        const liftedTargetFoot: Vec3 = {
+          x: landingFoot.x,
+          y: landingFoot.y,
+          z: liftZ,
+        };
+
+        const swingSol = solveRobotBodyPose(config, swingBodyPose, {
+          ...worldFeet,
+          [legId]: liftedTargetFoot,
+        });
+        if (!swingSol.feasible) continue;
+
+        const placeSol = solveRobotBodyPose(config, swingBodyPose, {
+          ...worldFeet,
+          [legId]: landingFoot,
+        });
+        if (!placeSol.feasible) continue;
+
+        if (bodyFrac > 0) {
+          const stability = analyzeRobotStability(config, swingSol, {
+            groundedFeet: groundedMask,
+          });
+          if (stability.marginStuds < minSwingMarginStuds) continue;
+        }
+
+        return {
+          swingBodyPose,
+          landingFoot,
+          liftedStartFoot,
+          liftedTargetFoot,
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
+ * Selects the crawl leg sequence adapted to the primary motion direction so
+ * trailing legs step forward first.
+ */
+export function selectCrawlLegSequence(command: GaitCommand): readonly LegId[] {
+  if (command.vx < -0.25 && Math.abs(command.vx) >= Math.abs(command.vy)) {
+    return ["FL", "RL", "FR", "RR"];
+  }
+  return CRAWL_LEG_SEQUENCE;
+}
+
+/**
+ * Picks the index in `sequence` whose leg is currently farthest from its nominal
+ * stance position so Crawl self-heals immediately from any staggered start.
+ */
+export function selectInitialCrawlLegIndex(
+  config: RobotConfig,
+  worldFeet: Record<LegId, Vec3>,
+  bodyPose: BodyPose,
+  sequence: readonly LegId[]
+): number {
+  const nominal = computeWorldFeetForBodyPose(config, bodyPose);
+  let bestIndex = 0;
+  let maxDist = 0.3;
+  for (let i = 0; i < sequence.length; i++) {
+    const id = sequence[i]!;
+    const dist = legDisplacementFromNominal(worldFeet[id], nominal[id]);
+    if (dist > maxDist) {
+      maxDist = dist;
+      bestIndex = i;
+    }
+  }
+  return bestIndex;
+}

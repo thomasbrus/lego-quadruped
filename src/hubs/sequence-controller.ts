@@ -1,9 +1,11 @@
 import { DEFAULT_ROBOT_CONFIG, getHubDisplayYawDeg } from "@/assembly";
 import {
+  ALL_GROUNDED_FEET,
   LEG_IDS,
   clamp,
   computeNominalWorldFeet,
   createNeutralBodyPose,
+  extractMotorsByLeg,
   getMatrixExpressionPixels,
   getSequenceDefinition,
   getSoundCueTones,
@@ -15,7 +17,6 @@ import {
   type LegMotorAngles,
   type ResolvedSequenceStep,
   type RobotConfig,
-  type RobotPoseSolution,
   type SequenceHubEffects,
   type SequenceId,
   type Vec3,
@@ -42,28 +43,11 @@ export interface SequenceSnapshot {
 
 type SequenceListener = () => void;
 
-const ALL_GROUNDED: Record<LegId, boolean> = {
-  FL: true,
-  FR: true,
-  RL: true,
-  RR: true,
-};
-
 const SEQUENCE_SETTLE_TOLERANCE_DEG = Math.max(DEFAULT_ANGLE_TOLERANCE_DEG, 3);
 const DEFAULT_SEQUENCE_SPEED_SCALE = 1;
 const MIN_SEQUENCE_SPEED_SCALE = 0.2;
 const MAX_SEQUENCE_SPEED_SCALE = 1;
 const MAX_MOTOR_SPEED_AT_FULL_SCALE = 700;
-
-function extractMotors(
-  solution: RobotPoseSolution
-): Record<LegId, LegMotorAngles> {
-  const motors = {} as Record<LegId, LegMotorAngles>;
-  for (const id of LEG_IDS) {
-    motors[id] = solution.legs[id].motors;
-  }
-  return motors;
-}
 
 function isHubLightColor(
   value: NonNullable<SequenceHubEffects["light"]>
@@ -97,7 +81,7 @@ export class SequenceController {
   private effectsEnabled = true;
   private steps: ResolvedSequenceStep[] = [];
   private stepIndex = 0;
-  private groundedFeet: Record<LegId, boolean> = { ...ALL_GROUNDED };
+  private groundedFeet: Record<LegId, boolean> = { ...ALL_GROUNDED_FEET };
   private fault: SequenceFaultReason | null = null;
 
   private currentTargetMotors: Record<LegId, LegMotorAngles> | null = null;
@@ -218,17 +202,7 @@ export class SequenceController {
   }
 
   public abort(): void {
-    this.clearHoldTimer();
-    this.soundEndAtMs = 0;
-    this.active = false;
-    this.stopping = false;
-    this.finishingNeutral = false;
-    this.sequenceId = null;
-    this.loop = false;
-    this.steps = [];
-    this.stepIndex = 0;
-    this.groundedFeet = { ...ALL_GROUNDED };
-    this.currentTargetMotors = null;
+    this.resetPlaybackState();
     this.hubController.clearHubEffects();
     this.emit();
   }
@@ -238,6 +212,20 @@ export class SequenceController {
       clearTimeout(this.holdTimer);
       this.holdTimer = null;
     }
+  }
+
+  private resetPlaybackState(): void {
+    this.clearHoldTimer();
+    this.soundEndAtMs = 0;
+    this.active = false;
+    this.stopping = false;
+    this.finishingNeutral = false;
+    this.sequenceId = null;
+    this.loop = false;
+    this.steps = [];
+    this.stepIndex = 0;
+    this.groundedFeet = { ...ALL_GROUNDED_FEET };
+    this.currentTargetMotors = null;
   }
 
   private applyEffects(effects?: SequenceHubEffects): void {
@@ -276,7 +264,7 @@ export class SequenceController {
     this.clearHoldTimer();
     this.stepIndex = step.index;
     this.groundedFeet = { ...step.groundedFeet };
-    const motors = extractMotors(step.solution);
+    const motors = extractMotorsByLeg(step.solution);
     this.currentTargetMotors = motors;
 
     this.applyEffects(step.effects);
@@ -302,7 +290,7 @@ export class SequenceController {
 
   private returnToNeutralAndFinish(): void {
     this.finishingNeutral = true;
-    this.groundedFeet = { ...ALL_GROUNDED };
+    this.groundedFeet = { ...ALL_GROUNDED_FEET };
     const neutralPose = createNeutralBodyPose(this.config);
     const neutralSol = solveRobotBodyPose(
       this.config,
@@ -314,7 +302,7 @@ export class SequenceController {
       return;
     }
 
-    const motors = extractMotors(neutralSol);
+    const motors = extractMotorsByLeg(neutralSol);
     this.currentTargetMotors = motors;
     const plan = this.hubController.moveToTargets(motors, {
       maxSpeedDegPerSec: Math.round(
@@ -330,33 +318,13 @@ export class SequenceController {
   }
 
   private completeCleanly(): void {
-    this.clearHoldTimer();
-    this.soundEndAtMs = 0;
-    this.active = false;
-    this.stopping = false;
-    this.finishingNeutral = false;
-    this.sequenceId = null;
-    this.loop = false;
-    this.steps = [];
-    this.stepIndex = 0;
-    this.groundedFeet = { ...ALL_GROUNDED };
-    this.currentTargetMotors = null;
+    this.resetPlaybackState();
     this.hubController.clearHubEffects();
     this.emit();
   }
 
   private faultStop(reason: SequenceFaultReason): void {
-    this.clearHoldTimer();
-    this.soundEndAtMs = 0;
-    this.active = false;
-    this.stopping = false;
-    this.finishingNeutral = false;
-    this.sequenceId = null;
-    this.loop = false;
-    this.steps = [];
-    this.stepIndex = 0;
-    this.groundedFeet = { ...ALL_GROUNDED };
-    this.currentTargetMotors = null;
+    this.resetPlaybackState();
     this.fault = reason;
     this.hubController.emergencyStop();
     this.hubController.clearHubEffects();
@@ -415,8 +383,8 @@ export class SequenceController {
             this.nominalFeet
           );
           if (placeSol.feasible) {
-            this.groundedFeet = { ...ALL_GROUNDED };
-            const motors = extractMotors(placeSol);
+            this.groundedFeet = { ...ALL_GROUNDED_FEET };
+            const motors = extractMotorsByLeg(placeSol);
             this.currentTargetMotors = motors;
             const plan = this.hubController.moveToTargets(motors, {
               maxSpeedDegPerSec: Math.round(
