@@ -39,7 +39,32 @@ export type MatrixExpression =
   "neutral" | "happy" | "wink" | "sleepy" | "playful" | "alert";
 
 export type SoundCue =
-  "chirp" | "bark" | "nod" | "nope" | "yawn" | "boop" | "tap";
+  | "wave-lift"
+  | "wave-a"
+  | "wave-b"
+  | "bark"
+  | "wag-left"
+  | "wag-right"
+  | "nod-down"
+  | "nod-up"
+  | "nod-confirm"
+  | "no-a"
+  | "no-b"
+  | "no-end"
+  | "stretch-out"
+  | "yawn"
+  | "dip"
+  | "lift"
+  | "done"
+  | "wiggle-left"
+  | "wiggle-right"
+  | "sway-low"
+  | "sway-mid"
+  | "sway-high"
+  | "inhale"
+  | "exhale"
+  | "scan-left"
+  | "scan-right";
 
 export interface SequenceHubEffects {
   readonly light?:
@@ -146,7 +171,11 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
             offsetX: 0.7,
             offsetY: 0,
             holdMs: 120,
-            effects: { light: LIGHT_GREEN, matrix: "happy", sound: "chirp" },
+            effects: {
+              light: LIGHT_GREEN,
+              matrix: "happy",
+              sound: "wave-lift",
+            },
           },
           {
             kind: "paw-lift",
@@ -154,7 +183,8 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
             liftZ: 1.0,
             offsetX: 0.7,
             offsetY: -0.7,
-            holdMs: 120,
+            holdMs: 140,
+            effects: { sound: "wave-a" },
           },
           {
             kind: "paw-lift",
@@ -162,7 +192,8 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
             liftZ: 1.0,
             offsetX: 0.7,
             offsetY: 0.7,
-            holdMs: 120,
+            holdMs: 140,
+            effects: { sound: "wave-b" },
           },
           {
             kind: "paw-lift",
@@ -170,7 +201,8 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
             liftZ: 1.0,
             offsetX: 0.7,
             offsetY: -0.7,
-            holdMs: 120,
+            holdMs: 140,
+            effects: { sound: "wave-a" },
           },
           {
             kind: "paw-lift",
@@ -207,7 +239,8 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
               pitch: 2.5,
               yaw: 4,
             },
-            holdMs: 120,
+            holdMs: 140,
+            effects: { sound: "wag-left" },
           },
           {
             kind: "body-pose",
@@ -219,7 +252,8 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
               pitch: 2.5,
               yaw: -4,
             },
-            holdMs: 120,
+            holdMs: 140,
+            effects: { sound: "wag-right" },
           },
           {
             kind: "body-pose",
@@ -231,7 +265,8 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
               pitch: 2.5,
               yaw: 4,
             },
-            holdMs: 120,
+            holdMs: 140,
+            effects: { sound: "wag-left" },
           },
           {
             kind: "body-pose",
@@ -247,18 +282,20 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
           {
             kind: "body-pose",
             offset: { x: 0, y: 0, z: 0, roll: 0, pitch: 3.0, yaw: 0 },
-            holdMs: 90,
-            effects: { light: LIGHT_GREEN, matrix: "happy", sound: "nod" },
+            holdMs: 130,
+            effects: { light: LIGHT_GREEN, matrix: "happy", sound: "nod-down" },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: 0, z: 0, roll: 0, pitch: -2.5, yaw: 0 },
-            holdMs: 90,
+            holdMs: 130,
+            effects: { sound: "nod-up" },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: 0, z: 0, roll: 0, pitch: 3.0, yaw: 0 },
-            holdMs: 90,
+            holdMs: 160,
+            effects: { sound: "nod-confirm" },
           },
           {
             kind: "body-pose",
@@ -274,18 +311,20 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
           {
             kind: "body-pose",
             offset: { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: 9 },
-            holdMs: 90,
-            effects: { light: LIGHT_RED, matrix: "alert", sound: "nope" },
+            holdMs: 130,
+            effects: { light: LIGHT_RED, matrix: "alert", sound: "no-a" },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: -9 },
-            holdMs: 90,
+            holdMs: 130,
+            effects: { sound: "no-b" },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: 0, z: 0, roll: 0, pitch: 0, yaw: 9 },
-            holdMs: 90,
+            holdMs: 160,
+            effects: { sound: "no-end" },
           },
           {
             kind: "body-pose",
@@ -308,14 +347,18 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
             offset: { x: 0.96, y: 0, z: -0.05, roll: 0, pitch: 5.0, yaw: 0 },
             holdMs: 700,
             speedScale: 0.65,
-            effects: { light: LIGHT_CYAN, matrix: "sleepy", sound: "yawn" },
+            effects: {
+              light: LIGHT_CYAN,
+              matrix: "sleepy",
+              sound: "stretch-out",
+            },
           },
           {
             kind: "body-pose",
             offset: { x: -0.96, y: 0, z: -0.05, roll: 0, pitch: -5.0, yaw: 0 },
             holdMs: 700,
             speedScale: 0.65,
-            effects: { light: LIGHT_BLUE, matrix: "sleepy" },
+            effects: { light: LIGHT_BLUE, matrix: "sleepy", sound: "yawn" },
           },
           {
             kind: "body-pose",
@@ -333,36 +376,36 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
             kind: "body-pose",
             offset: { x: 0, y: 0, z: "min", roll: 0, pitch: 0, yaw: 0 },
             holdMs: 140,
-            effects: { light: LIGHT_AMBER, matrix: "alert", sound: "boop" },
+            effects: { light: LIGHT_AMBER, matrix: "alert", sound: "dip" },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: 0, z: "max", roll: 0, pitch: 0, yaw: 0 },
             holdMs: 140,
-            effects: { light: LIGHT_GREEN },
+            effects: { light: LIGHT_GREEN, sound: "lift" },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: 0, z: "min", roll: 0, pitch: 0, yaw: 0 },
             holdMs: 140,
-            effects: { light: LIGHT_AMBER, sound: "boop" },
+            effects: { light: LIGHT_AMBER, sound: "dip" },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: 0, z: "max", roll: 0, pitch: 0, yaw: 0 },
             holdMs: 140,
-            effects: { light: LIGHT_GREEN },
+            effects: { light: LIGHT_GREEN, sound: "lift" },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: 0, z: "min", roll: 0, pitch: 0, yaw: 0 },
             holdMs: 140,
-            effects: { light: LIGHT_AMBER, sound: "boop" },
+            effects: { light: LIGHT_AMBER, sound: "dip" },
           },
           {
             kind: "body-pose",
             offset: NEUTRAL_OFFSET,
-            effects: { light: LIGHT_GREEN, matrix: "happy" },
+            effects: { light: LIGHT_GREEN, matrix: "happy", sound: "done" },
           },
         ],
       },
@@ -374,26 +417,30 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
           {
             kind: "body-pose",
             offset: { x: 0, y: 1.5, z: -0.1, roll: -5.5, pitch: 0, yaw: 0 },
-            holdMs: 80,
-            effects: { light: LIGHT_MAGENTA, matrix: "playful", sound: "boop" },
+            holdMs: 120,
+            effects: {
+              light: LIGHT_MAGENTA,
+              matrix: "playful",
+              sound: "wiggle-left",
+            },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: -1.5, z: -0.1, roll: 5.5, pitch: 0, yaw: 0 },
-            holdMs: 80,
-            effects: { light: LIGHT_CYAN },
+            holdMs: 120,
+            effects: { light: LIGHT_CYAN, sound: "wiggle-right" },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: 1.5, z: -0.1, roll: -5.5, pitch: 0, yaw: 0 },
-            holdMs: 80,
-            effects: { light: LIGHT_MAGENTA },
+            holdMs: 120,
+            effects: { light: LIGHT_MAGENTA, sound: "wiggle-left" },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: -1.5, z: -0.1, roll: 5.5, pitch: 0, yaw: 0 },
-            holdMs: 80,
-            effects: { light: LIGHT_CYAN },
+            holdMs: 120,
+            effects: { light: LIGHT_CYAN, sound: "wiggle-right" },
           },
           {
             kind: "body-pose",
@@ -409,30 +456,35 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
           {
             kind: "body-pose",
             offset: { x: 1.5, y: 0, z: 0, roll: 0, pitch: 1.5, yaw: 0 },
-            holdMs: 60,
-            effects: { light: LIGHT_CYAN, matrix: "playful", sound: "boop" },
+            holdMs: 100,
+            effects: {
+              light: LIGHT_CYAN,
+              matrix: "playful",
+              sound: "sway-low",
+            },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: -2.0, z: -0.1, roll: 3.5, pitch: 0, yaw: 0 },
-            holdMs: 60,
-            effects: { light: LIGHT_MAGENTA },
+            holdMs: 100,
+            effects: { light: LIGHT_MAGENTA, sound: "sway-mid" },
           },
           {
             kind: "body-pose",
             offset: { x: -1.5, y: 0, z: 0, roll: 0, pitch: -1.5, yaw: 0 },
-            holdMs: 60,
-            effects: { light: LIGHT_AMBER },
+            holdMs: 100,
+            effects: { light: LIGHT_AMBER, sound: "sway-high" },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: 2.0, z: -0.1, roll: -3.5, pitch: 0, yaw: 0 },
-            holdMs: 60,
-            effects: { light: LIGHT_GREEN },
+            holdMs: 100,
+            effects: { light: LIGHT_GREEN, sound: "sway-mid" },
           },
           {
             kind: "body-pose",
             offset: NEUTRAL_OFFSET,
+            effects: { sound: "sway-low" },
           },
         ],
       },
@@ -451,14 +503,18 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
             offset: { x: 0, y: 0, z: 0.45, roll: 0, pitch: -0.6, yaw: 0 },
             holdMs: 450,
             speedScale: 0.4,
-            effects: { light: LIGHT_CYAN, matrix: "neutral" },
+            effects: { light: LIGHT_CYAN, matrix: "neutral", sound: "inhale" },
           },
           {
             kind: "body-pose",
             offset: { x: 0, y: 0, z: -0.35, roll: 0, pitch: 0.4, yaw: 0 },
             holdMs: 450,
             speedScale: 0.4,
-            effects: { light: LIGHT_CYAN_DIM, matrix: "neutral" },
+            effects: {
+              light: LIGHT_CYAN_DIM,
+              matrix: "neutral",
+              sound: "exhale",
+            },
           },
         ],
       },
@@ -472,14 +528,14 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
             offset: { x: -0.4, y: -0.8, z: 0.15, roll: 0, pitch: -2.5, yaw: 7 },
             holdMs: 650,
             speedScale: 0.55,
-            effects: { light: LIGHT_BLUE, matrix: "wink" },
+            effects: { light: LIGHT_BLUE, matrix: "wink", sound: "scan-left" },
           },
           {
             kind: "body-pose",
             offset: { x: -0.4, y: 0.8, z: 0.15, roll: 0, pitch: -2.5, yaw: -7 },
             holdMs: 650,
             speedScale: 0.55,
-            effects: { light: LIGHT_CYAN, matrix: "wink" },
+            effects: { light: LIGHT_CYAN, matrix: "wink", sound: "scan-right" },
           },
         ],
       },

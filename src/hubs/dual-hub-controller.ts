@@ -8,16 +8,24 @@ import {
   createSimulatedTransport,
   webBluetoothTransport,
   type AnglePersistenceHandle,
+  type AngleStore,
+  type DisplayImageInput,
   type Hub,
   type HubBatterySnapshot,
   type HubConnectionState,
+  type HubDisplaySnapshot,
   type HubImuSnapshot,
+  type HubLightSnapshot,
   type HubSnapshot,
+  type HubSpeakerSnapshot,
   type PortName,
+  type SpeakerTone,
 } from "pybricks-direct";
 
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
+import { HubSpeakerSynth } from "@/lib/audio";
 import {
+  EMPTY_DISPLAY_PIXELS,
   LEG_IDS,
   clamp,
   computeNominalWorldFeet,
@@ -84,6 +92,9 @@ export interface ManagedHubSnapshot {
   readonly connectionState: HubConnectionState;
   readonly battery: HubBatterySnapshot | null;
   readonly imu: HubImuSnapshot | null;
+  readonly light: HubLightSnapshot;
+  readonly display: HubDisplaySnapshot;
+  readonly speaker: HubSpeakerSnapshot;
   readonly ports: readonly PortTelemetryState[];
 }
 
@@ -149,6 +160,9 @@ function createEmptyHubSnapshot(
     connectionState,
     battery: null,
     imu: null,
+    light: { on: false, h: 200, s: 100, v: 100 },
+    display: { pixels: EMPTY_DISPLAY_PIXELS },
+    speaker: { volume: 100, playing: false },
     ports: hubMappings.map((entry) => ({
       port: entry.port,
       legId: entry.legId,
@@ -199,10 +213,9 @@ export class DualHubController {
     rear: false,
   };
   private readonly simulatedAngleStore = createMemoryAngleStore();
-  private readonly hardwareAngleStore = createLocalStorageAngleStore({
-    keyPrefix: HARDWARE_ANGLE_STORAGE_PREFIX,
-  });
+  private hardwareAngleStore: AngleStore | null = null;
   private readonly sliderHoming = new Map<string, SliderHomingStatus>();
+  private readonly speakerSynth = new HubSpeakerSynth();
   private mode: HubTransportMode = "simulated";
   private readonly lastMotorAngles: Record<LegId, LegMotorAngles>;
   private readonly lastMotorSpeeds: Record<LegId, LegMotorAngles>;
@@ -296,6 +309,7 @@ export class DualHubController {
     this.mode = mode;
     this.targetMotorsByLeg = null;
     this.homingGeneration++;
+    this.speakerSynth.stop();
 
     if (mode === "simulated") {
       await this.connectSimulated(this.lastMotorAngles);
@@ -331,6 +345,18 @@ export class DualHubController {
     this.setHubSlidersStatus(hubId, "unhomed");
     this.targetMotorsByLeg = null;
     this.emit();
+  }
+
+  private getHardwareAngleStore(): AngleStore {
+    if (!this.hardwareAngleStore) {
+      this.hardwareAngleStore =
+        typeof window !== "undefined"
+          ? createLocalStorageAngleStore({
+              keyPrefix: HARDWARE_ANGLE_STORAGE_PREFIX,
+            })
+          : createMemoryAngleStore();
+    }
+    return this.hardwareAngleStore;
   }
 
   private getLegHipRollDeg(legId: LegId): number {
@@ -578,7 +604,7 @@ export class DualHubController {
           const store =
             this.mode === "simulated"
               ? this.simulatedAngleStore
-              : this.hardwareAngleStore;
+              : this.getHardwareAngleStore();
           const storeKey =
             this.mode === "simulated" ? `sim-${id}-hub` : `quadruped-${id}`;
           await Promise.resolve(store.clear(storeKey)).catch(() => {});
@@ -713,7 +739,7 @@ export class DualHubController {
       const sliderPorts = getSliderPortsForHub(hubId, this.mappings);
       const persistence = attachAnglePersistence(hub, {
         hubId: `quadruped-${hubId}`,
-        store: this.hardwareAngleStore,
+        store: this.getHardwareAngleStore(),
         ports: sliderPorts,
         policy: "all-motors",
         toleranceDeg: ANGLE_PERSISTENCE_TOLERANCE_DEG,
@@ -817,9 +843,70 @@ export class DualHubController {
     this.setHubLights(null, null);
   }
 
+  public setHubDisplay(hubId: HubId, image: DisplayImageInput | null): void {
+    const hub = this.hubs[hubId];
+    if (!hub || this.hubSnapshots[hubId]?.connectionState !== "connected") {
+      return;
+    }
+    if (image) {
+      hub.display.image(image);
+    } else {
+      hub.display.off();
+    }
+  }
+
+  public setHubDisplays(
+    front?: DisplayImageInput | null,
+    rear?: DisplayImageInput | null
+  ): void {
+    if (front !== undefined) {
+      this.setHubDisplay("front", front);
+    }
+    if (rear !== undefined) {
+      this.setHubDisplay("rear", rear);
+    }
+  }
+
+  public clearHubDisplays(): void {
+    this.setHubDisplays(null, null);
+  }
+
+  public playHubSound(hubId: HubId, tones: readonly SpeakerTone[]): void {
+    const hub = this.hubs[hubId];
+    const snap = this.hubSnapshots[hubId];
+    if (!hub || snap?.connectionState !== "connected") {
+      return;
+    }
+    void hub.speaker.playTones(tones).catch(() => {
+      // Preemption by a newer sound or stop rejects the previous command.
+    });
+    if (this.mode === "simulated") {
+      this.speakerSynth.playTones(tones, snap.speaker.volume);
+    }
+  }
+
+  public stopHubSound(hubId?: HubId): void {
+    const targetHubs = hubId ? [hubId] : HUB_IDS;
+    for (const id of targetHubs) {
+      const hub = this.hubs[id];
+      if (!hub || this.hubSnapshots[id]?.connectionState !== "connected") {
+        continue;
+      }
+      void hub.speaker.stop().catch(() => {});
+    }
+    this.speakerSynth.stop();
+  }
+
+  public clearHubEffects(): void {
+    this.clearHubLights();
+    this.clearHubDisplays();
+    this.stopHubSound();
+  }
+
   public emergencyStop(): void {
     this.homingGeneration++;
     this.targetMotorsByLeg = null;
+    this.stopHubSound();
     for (const entry of this.mappings) {
       if (entry.role !== "hip") {
         const key = getPortKey(entry.hubId, entry.port);
@@ -872,6 +959,7 @@ export class DualHubController {
   public async disconnectAll(): Promise<void> {
     this.connectGeneration++;
     this.homingGeneration++;
+    this.speakerSynth.stop();
     await this.disconnectHubsOnly();
     this.resetSliderHomingStates();
     this.targetMotorsByLeg = null;
@@ -881,6 +969,7 @@ export class DualHubController {
   public dispose(): void {
     this.connectGeneration++;
     this.homingGeneration++;
+    this.speakerSynth.dispose();
     this.listeners.clear();
     void this.disconnectHubsOnly();
   }
@@ -1023,6 +1112,9 @@ export class DualHubController {
         connectionState: raw.connectionState,
         battery: raw.battery,
         imu: raw.imu,
+        light: raw.light,
+        display: raw.display,
+        speaker: raw.speaker,
         ports,
       };
     }

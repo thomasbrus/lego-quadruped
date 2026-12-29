@@ -4,7 +4,10 @@ import {
   clamp,
   computeNominalWorldFeet,
   createNeutralBodyPose,
+  getMatrixExpressionPixels,
   getSequenceDefinition,
+  getSoundCueTones,
+  getSoundTonesDurationMs,
   resolveSequenceSteps,
   solveRobotBodyPose,
   type HubLightColor,
@@ -101,6 +104,7 @@ export class SequenceController {
 
   private currentTargetMotors: Record<LegId, LegMotorAngles> | null = null;
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
+  private soundEndAtMs = 0;
   private finishingNeutral = false;
   private snapshot: SequenceSnapshot;
 
@@ -153,7 +157,8 @@ export class SequenceController {
     if (this.effectsEnabled === enabled) return;
     this.effectsEnabled = enabled;
     if (!enabled) {
-      this.hubController.clearHubLights();
+      this.soundEndAtMs = 0;
+      this.hubController.clearHubEffects();
     } else if (this.active) {
       const current = this.steps[this.stepIndex];
       if (current?.effects) {
@@ -202,6 +207,7 @@ export class SequenceController {
   public requestStop(): void {
     if (!this.active || this.stopping) return;
     this.stopping = true;
+    this.soundEndAtMs = 0;
     this.clearHoldTimer();
 
     if (areAllFeetGrounded(this.groundedFeet)) {
@@ -215,6 +221,7 @@ export class SequenceController {
 
   public abort(): void {
     this.clearHoldTimer();
+    this.soundEndAtMs = 0;
     this.active = false;
     this.stopping = false;
     this.finishingNeutral = false;
@@ -224,7 +231,7 @@ export class SequenceController {
     this.stepIndex = 0;
     this.groundedFeet = { ...ALL_GROUNDED };
     this.currentTargetMotors = null;
-    this.hubController.clearHubLights();
+    this.hubController.clearHubEffects();
     this.emit();
   }
 
@@ -236,6 +243,7 @@ export class SequenceController {
   }
 
   private applyEffects(effects?: SequenceHubEffects): void {
+    this.soundEndAtMs = 0;
     if (!this.effectsEnabled || !effects) return;
     if (effects.light) {
       if (isHubLightColor(effects.light)) {
@@ -247,7 +255,16 @@ export class SequenceController {
         );
       }
     }
-    // `effects.matrix` and `effects.sound` are ready to forward once `pybricks-direct` exposes them.
+    if (effects.matrix) {
+      const pixels = getMatrixExpressionPixels(effects.matrix);
+      this.hubController.setHubDisplays(pixels, pixels);
+    }
+    if (effects.sound) {
+      const tones = getSoundCueTones(effects.sound, this.speedScale);
+      const durationMs = getSoundTonesDurationMs(tones);
+      this.soundEndAtMs = durationMs > 0 ? Date.now() + durationMs : 0;
+      this.hubController.playHubSound("front", tones);
+    }
   }
 
   private dispatchStep(step: ResolvedSequenceStep): void {
@@ -309,6 +326,7 @@ export class SequenceController {
 
   private completeCleanly(): void {
     this.clearHoldTimer();
+    this.soundEndAtMs = 0;
     this.active = false;
     this.stopping = false;
     this.finishingNeutral = false;
@@ -318,12 +336,13 @@ export class SequenceController {
     this.stepIndex = 0;
     this.groundedFeet = { ...ALL_GROUNDED };
     this.currentTargetMotors = null;
-    this.hubController.clearHubLights();
+    this.hubController.clearHubEffects();
     this.emit();
   }
 
   private faultStop(reason: SequenceFaultReason): void {
     this.clearHoldTimer();
+    this.soundEndAtMs = 0;
     this.active = false;
     this.stopping = false;
     this.finishingNeutral = false;
@@ -335,7 +354,7 @@ export class SequenceController {
     this.currentTargetMotors = null;
     this.fault = reason;
     this.hubController.emergencyStop();
-    this.hubController.clearHubLights();
+    this.hubController.clearHubEffects();
     this.emit();
   }
 
@@ -429,11 +448,16 @@ export class SequenceController {
     }
 
     const holdMs = Math.round(currentStep.holdMs / this.speedScale);
-    if (holdMs > 0) {
+    const remainingSoundMs =
+      this.effectsEnabled && this.soundEndAtMs > 0
+        ? Math.max(0, this.soundEndAtMs - Date.now())
+        : 0;
+    const waitMs = Math.max(holdMs, remainingSoundMs);
+    if (waitMs > 0) {
       this.holdTimer = setTimeout(() => {
         this.holdTimer = null;
         this.advanceToNextStep();
-      }, holdMs);
+      }, waitMs);
       return;
     }
 

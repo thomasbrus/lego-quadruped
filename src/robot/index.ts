@@ -49,6 +49,16 @@ export type {
   BodyPosePresetId,
 } from "./pose-presets";
 export {
+  EMPTY_DISPLAY_PIXELS,
+  MATRIX_EXPRESSIONS,
+  SOUND_CUE_SPECS,
+  flattenDisplayMatrix,
+  getMatrixExpressionPixels,
+  getSoundCueTones,
+  getSoundTonesDurationMs,
+} from "./hub-effects";
+export type { Matrix5x5, SoundCueSpec } from "./hub-effects";
+export {
   SEQUENCES,
   SEQUENCE_GROUPS,
   getSequenceDefinition,

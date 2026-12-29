@@ -304,6 +304,7 @@ export function HubSetupWizard({
             solution={actualSolution}
             ghostSolution={homeGhostSolution}
             sampleLiveSolution={sampleLiveSolution}
+            hubIndicators={snapshot.hubs}
             highlight={previewHighlight}
             onClearHighlight={() => {
               setHoveredConnectHub(null);

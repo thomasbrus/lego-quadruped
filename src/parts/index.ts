@@ -36,10 +36,13 @@ export {
   type SpurGearOptions,
 } from "./gears";
 export {
+  HUB_INDICATOR_USER_DATA_KEY,
   HUB_PORT_LETTERS,
+  HUB_STATUS_LIGHT_NAME,
   createRobotInventorHubGroup,
   createSpikePrimeHubGroup,
   createTechnicHubGroup,
+  getHubDisplayLedObjectName,
   getHubPortObjectName,
   type HubPortLetter,
   type TechnicHubOptions,

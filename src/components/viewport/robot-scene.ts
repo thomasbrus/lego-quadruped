@@ -28,6 +28,7 @@ import {
   createGhostSilhouetteMaterial,
 } from "./ghost-rig";
 import { HardwareHighlighter } from "./hardware-highlighter";
+import { updateHubVisuals, type HubIndicatorsById } from "./hub-visuals";
 import {
   createLegVisuals,
   toThreeQuaternion,
@@ -236,6 +237,10 @@ export class RobotScene {
 
   public setHardwareHighlight(highlight: HardwareHighlight | null) {
     this.highlighter.apply(this.bodyGroup, highlight);
+  }
+
+  public setHubIndicators(indicators: HubIndicatorsById | null) {
+    updateHubVisuals(this.bodyGroup, indicators);
   }
 
   public update(solution: RobotPoseSolution) {

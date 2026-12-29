@@ -1,20 +1,26 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import { DualHubController, SequenceController } from "@/hubs";
 import {
   LEG_IDS,
+  MATRIX_EXPRESSIONS,
   SEQUENCES,
+  SOUND_CUE_SPECS,
   analyzeRobotStability,
   computeNominalWorldFeet,
   createNeutralBodyPose,
+  getMatrixExpressionPixels,
   getSequenceDefinition,
+  getSoundCueTones,
   resolveSequenceSteps,
   solveRobotBodyPose,
   type LegId,
   type LegMotorAngles,
+  type MatrixExpression,
+  type SoundCue,
 } from "@/robot";
 
 import { renderApp } from "./render";
@@ -161,5 +167,67 @@ describe("Sequence tab UI", () => {
 
     const stopBtn = within(drawer).getByRole("button", { name: "Stop" });
     await user.click(stopBtn);
+  });
+});
+
+describe("hub effects (matrix expressions & sound cues)", () => {
+  it("provides valid 25-pixel 5x5 matrices and playable tones for every expression and sound cue", () => {
+    for (const expression of Object.keys(
+      MATRIX_EXPRESSIONS
+    ) as MatrixExpression[]) {
+      const pixels = getMatrixExpressionPixels(expression);
+      expect(pixels).toHaveLength(25);
+      for (const value of pixels) {
+        expect(value).toBeGreaterThanOrEqual(0);
+        expect(value).toBeLessThanOrEqual(100);
+      }
+      expect(pixels.some((v) => v > 0)).toBe(true);
+    }
+
+    for (const cue of Object.keys(SOUND_CUE_SPECS) as SoundCue[]) {
+      const tones = getSoundCueTones(cue);
+      expect(tones.length).toBeGreaterThan(0);
+      expect(tones.some((t) => t.frequency > 0 && t.durationMs > 0)).toBe(true);
+    }
+  });
+
+  it("forwards lights, 5x5 display matrix, and sound to DualHubController and clears them on abort", async () => {
+    const initialMotors = createNeutralMotors();
+    const controller = new DualHubController(initialMotors);
+    await controller.connectSimulated(initialMotors);
+    const seq = new SequenceController(controller);
+    seq.attach();
+
+    try {
+      const playSpy = vi.spyOn(controller, "playHubSound");
+      const started = seq.start("play-bow");
+      expect(started).toBe(true);
+
+      // Play-bow step 0 has light: LIGHT_AMBER, matrix: "playful", sound: "bark"
+      const snap = controller.getSnapshot();
+      expect(snap.hubs.front.light.on).toBe(true);
+      expect(snap.hubs.rear.light.on).toBe(true);
+      expect(snap.hubs.front.display.pixels).toEqual(
+        getMatrixExpressionPixels("playful")
+      );
+      expect(snap.hubs.rear.display.pixels).toEqual(
+        getMatrixExpressionPixels("playful")
+      );
+      expect(playSpy).toHaveBeenCalledWith("front", getSoundCueTones("bark"));
+
+      seq.abort();
+      const afterAbort = controller.getSnapshot();
+      expect(afterAbort.hubs.front.light.on).toBe(false);
+      expect(afterAbort.hubs.rear.light.on).toBe(false);
+      expect(afterAbort.hubs.front.display.pixels.every((p) => p === 0)).toBe(
+        true
+      );
+      expect(afterAbort.hubs.rear.display.pixels.every((p) => p === 0)).toBe(
+        true
+      );
+    } finally {
+      seq.detach();
+      controller.dispose();
+    }
   });
 });

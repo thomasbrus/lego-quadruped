@@ -1,4 +1,4 @@
-import { RepeatIcon, SparklesIcon } from "lucide-react";
+import { RepeatIcon, SparklesIcon, SquareIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -111,6 +111,7 @@ interface SequencePanelProps {
   disabled: boolean;
   lockedByGait?: boolean;
   onStartSequence: (id: SequenceId) => void;
+  onStopSequence: () => void;
   onSetSpeedScale: (speedScale: number) => void;
   onSetEffectsEnabled: (enabled: boolean) => void;
 }
@@ -121,6 +122,7 @@ export function SequencePanel({
   disabled,
   lockedByGait = false,
   onStartSequence,
+  onStopSequence,
   onSetSpeedScale,
   onSetEffectsEnabled,
 }: SequencePanelProps) {
@@ -150,23 +152,35 @@ export function SequencePanel({
                 {group.sequences.map((sequence) => {
                   const isActive =
                     snapshot.active && snapshot.sequenceId === sequence.id;
+                  const isStoppingActive = isActive && snapshot.stopping;
                   return (
                     <Button
                       key={sequence.id}
                       variant="outline"
                       size="sm"
-                      disabled={controlsDisabled}
+                      disabled={controlsDisabled || isStoppingActive}
                       aria-pressed={isActive}
-                      onClick={() => onStartSequence(sequence.id)}
+                      onClick={() =>
+                        isActive
+                          ? onStopSequence()
+                          : onStartSequence(sequence.id)
+                      }
                     >
                       <span className="truncate">
                         {getSequenceLabel(sequence.id)}
                       </span>
-                      {sequence.loop && (
-                        <RepeatIcon
-                          className="size-3 shrink-0 text-muted-foreground"
+                      {isActive ? (
+                        <SquareIcon
+                          className="size-3 shrink-0 fill-current"
                           aria-hidden="true"
                         />
+                      ) : (
+                        sequence.loop && (
+                          <RepeatIcon
+                            className="size-3 shrink-0 text-muted-foreground"
+                            aria-hidden="true"
+                          />
+                        )
                       )}
                     </Button>
                   );

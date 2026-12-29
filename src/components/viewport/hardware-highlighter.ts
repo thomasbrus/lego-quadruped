@@ -11,6 +11,7 @@ import {
   type HardwareHighlight,
 } from "@/hubs";
 import {
+  HUB_INDICATOR_USER_DATA_KEY,
   MOTOR_CABLE_EXIT_NAME,
   disposeObject3D,
   getHubPortObjectName,
@@ -239,6 +240,7 @@ export class HardwareHighlighter {
     const visitedMaterials = new Set<THREE.Material>();
     bodyGroup.traverse((obj) => {
       if (!(obj instanceof THREE.Mesh || obj instanceof THREE.Line)) return;
+      const isHubIndicator = obj.userData[HUB_INDICATOR_USER_DATA_KEY] === true;
       const materials = Array.isArray(obj.material)
         ? obj.material
         : [obj.material];
@@ -246,19 +248,19 @@ export class HardwareHighlighter {
         if (visitedMaterials.has(mat)) continue;
         visitedMaterials.add(mat);
 
-        const saved = this.getOrSaveMaterialState(mat);
+        const saved = this.getOrSaveMaterialState(mat, isHubIndicator);
         const prevTransparent = mat.transparent;
         if (!highlight) {
           this.restoreMaterialState(mat, saved);
         } else if (primaryMaterials.has(mat)) {
           this.restoreMaterialState(mat, saved);
-          if (mat instanceof THREE.MeshStandardMaterial) {
+          if (!isHubIndicator && mat instanceof THREE.MeshStandardMaterial) {
             mat.emissive.setHex(HIGHLIGHT_EMISSIVE_COLOR);
             mat.emissiveIntensity = HIGHLIGHT_PRIMARY_EMISSIVE_INTENSITY;
           }
         } else if (secondaryMaterials.has(mat)) {
           this.restoreMaterialState(mat, saved);
-          if (mat instanceof THREE.MeshStandardMaterial) {
+          if (!isHubIndicator && mat instanceof THREE.MeshStandardMaterial) {
             mat.emissive.setHex(HIGHLIGHT_EMISSIVE_COLOR);
             mat.emissiveIntensity = HIGHLIGHT_SECONDARY_EMISSIVE_INTENSITY;
           }
@@ -294,11 +296,15 @@ export class HardwareHighlighter {
     this.wireGroup = null;
   }
 
-  private getOrSaveMaterialState(mat: THREE.Material): SavedMaterialState {
+  private getOrSaveMaterialState(
+    mat: THREE.Material,
+    skipEmissive = false
+  ): SavedMaterialState {
     const existing = this.originalMaterialStates.get(mat);
     if (existing) return existing;
 
-    const isStandard = mat instanceof THREE.MeshStandardMaterial;
+    const isStandard =
+      !skipEmissive && mat instanceof THREE.MeshStandardMaterial;
     const saved: SavedMaterialState = {
       transparent: mat.transparent,
       opacity: mat.opacity,

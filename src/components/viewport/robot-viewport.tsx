@@ -18,6 +18,7 @@ import { AxesToggleButton } from "./axes-toggle-button";
 import { CameraToolbar } from "./camera-toolbar";
 import type { DirectionalCameraView } from "./camera-view-popover";
 import { CameraZoomControls } from "./camera-zoom-controls";
+import type { HubIndicatorsById } from "./hub-visuals";
 import { RobotScene, type RobotProjectionMode } from "./robot-scene";
 import { StabilityToggleButton } from "./stability-toggle-button";
 
@@ -75,6 +76,7 @@ interface RobotViewportProps {
   sampleLiveSolution?: () => RobotPoseSolution | null;
   groundedFeet?: Record<LegId, boolean> | null;
   followRobot?: boolean;
+  hubIndicators?: HubIndicatorsById | null;
   highlight?: HardwareHighlight | null;
   onClearHighlight?: () => void;
   showAxes?: boolean;
@@ -95,6 +97,7 @@ export function RobotViewport({
   sampleLiveSolution,
   groundedFeet = null,
   followRobot = false,
+  hubIndicators = null,
   highlight = null,
   onClearHighlight,
   showAxes = true,
@@ -147,6 +150,7 @@ export function RobotViewport({
       scene.update(solution);
       scene.updateGhost(ghostSolution);
       scene.setLiveSolutionSampler(sampleLiveSolution ?? null);
+      scene.setHubIndicators(hubIndicators);
       scene.setHardwareHighlight(highlight);
 
       return () => {
@@ -191,6 +195,10 @@ export function RobotViewport({
   useEffect(() => {
     sceneRef.current?.setInverted(inverted);
   }, [inverted]);
+
+  useEffect(() => {
+    sceneRef.current?.setHubIndicators(hubIndicators);
+  }, [hubIndicators]);
 
   useEffect(() => {
     sceneRef.current?.setHardwareHighlight(highlight);

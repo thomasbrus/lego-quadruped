@@ -13,8 +13,15 @@ export const HUB_PORT_LETTERS: readonly HubPortLetter[] = [
   "F",
 ] as const;
 
+export const HUB_STATUS_LIGHT_NAME = "hub-status-light";
+export const HUB_INDICATOR_USER_DATA_KEY = "isHubIndicator";
+
 export function getHubPortObjectName(port: HubPortLetter): string {
   return `port-${port}`;
+}
+
+export function getHubDisplayLedObjectName(row: number, col: number): string {
+  return `hub-display-led-${row}-${col}`;
 }
 
 interface HubPortSpec {
@@ -222,35 +229,44 @@ export function createTechnicHubGroup({
   );
   group.add(topMesh);
 
-  // 5x5 schematic LED matrix indicators on top face
+  // 5x5 LED matrix indicators on top face (row 0 = -X USB end, col 0 = +Z left)
   const ledGeom = new THREE.BoxGeometry(0.45, 0.02, 0.45);
-  const ledMat = new THREE.MeshStandardMaterial({
-    color: SCHEMATIC_COLORS.slate500,
-    roughness: 0.5,
-    metalness: 0.1,
-  });
-  for (let row = -2; row <= 2; row++) {
-    for (let col = -2; col <= 2; col++) {
+  for (let row = 0; row < 5; row++) {
+    for (let col = 0; col < 5; col++) {
+      const ledMat = new THREE.MeshStandardMaterial({
+        color: SCHEMATIC_COLORS.slate500,
+        roughness: 0.5,
+        metalness: 0.1,
+      });
       const led = new THREE.Mesh(ledGeom, ledMat);
-      led.position.set(-1.2 + col * 0.85, 2.01, row * 0.85);
+      led.name = getHubDisplayLedObjectName(row, col);
+      led.userData[HUB_INDICATOR_USER_DATA_KEY] = true;
+      led.position.set(-1.2 + (row - 2) * 0.85, 2.01, (2 - col) * 0.85);
       group.add(led);
     }
   }
 
-  // Center power button + flanking arrow buttons on top face (+X end)
-  const buttonMat = new THREE.MeshStandardMaterial({
+  // Center power button (RGB status light) + flanking arrow buttons on top face (+X end)
+  const statusLightMat = new THREE.MeshStandardMaterial({
     color: SCHEMATIC_COLORS.slate600,
     roughness: 0.4,
     metalness: 0.15,
   });
   const buttonGeom = new THREE.CylinderGeometry(0.65, 0.65, 0.02, 24);
-  const buttonMesh = new THREE.Mesh(buttonGeom, buttonMat);
+  const buttonMesh = new THREE.Mesh(buttonGeom, statusLightMat);
+  buttonMesh.name = HUB_STATUS_LIGHT_NAME;
+  buttonMesh.userData[HUB_INDICATOR_USER_DATA_KEY] = true;
   buttonMesh.position.set(3.5, 2.01, 0);
   group.add(buttonMesh);
 
+  const sideButtonMat = new THREE.MeshStandardMaterial({
+    color: SCHEMATIC_COLORS.slate600,
+    roughness: 0.4,
+    metalness: 0.15,
+  });
   const sideButtonGeom = new THREE.BoxGeometry(0.32, 0.02, 0.36);
   for (const z of [-1.2, 1.2]) {
-    const sideButton = new THREE.Mesh(sideButtonGeom, buttonMat);
+    const sideButton = new THREE.Mesh(sideButtonGeom, sideButtonMat);
     sideButton.position.set(3.5, 2.01, z);
     group.add(sideButton);
   }

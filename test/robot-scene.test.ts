@@ -6,20 +6,27 @@ import {
   DEFAULT_ROBOT_CONFIG,
   QUADRUPED_ASSEMBLY,
   buildChassisAssemblyGroup,
+  getHubChassisPartTarget,
+  resolveChassisPartObject,
 } from "@/assembly";
 import { HardwareHighlighter } from "@/components/viewport/hardware-highlighter";
+import { updateHubVisuals } from "@/components/viewport/hub-visuals";
 import { RobotScene } from "@/components/viewport/robot-scene";
 import {
   HUB_PORT_LETTERS,
+  HUB_STATUS_LIGHT_NAME,
   createCachedPartMeshBuilder,
   createSpikePrimeHubGroup,
   disposeObject3D,
+  getHubDisplayLedObjectName,
   getHubPortObjectName,
   isSharedGeometry,
 } from "@/parts";
 import {
+  EMPTY_DISPLAY_PIXELS,
   computeNominalWorldFeet,
   createNeutralBodyPose,
+  getMatrixExpressionPixels,
   solveRobotBodyPose,
 } from "@/robot";
 
@@ -274,5 +281,86 @@ describe("part mesh geometry cache", () => {
     expect(matDisposeSpy).toHaveBeenCalledTimes(1);
 
     disposeObject3D(second);
+  });
+});
+
+describe("updateHubVisuals", () => {
+  it("renders status light color and 5x5 LED matrix pixels independently per hub", () => {
+    const bodyGroup = new THREE.Group();
+    bodyGroup.add(buildChassisAssemblyGroup(QUADRUPED_ASSEMBLY));
+
+    const happyPixels = getMatrixExpressionPixels("happy");
+    updateHubVisuals(bodyGroup, {
+      front: {
+        light: { on: true, h: 120, s: 100, v: 100 },
+        display: { pixels: happyPixels },
+      },
+      rear: {
+        light: { on: false, h: 0, s: 100, v: 100 },
+        display: { pixels: EMPTY_DISPLAY_PIXELS },
+      },
+    });
+
+    const frontHub = resolveChassisPartObject(
+      bodyGroup,
+      getHubChassisPartTarget("front")
+    )!;
+    const rearHub = resolveChassisPartObject(
+      bodyGroup,
+      getHubChassisPartTarget("rear")
+    )!;
+
+    const frontLight = frontHub.getObjectByName(
+      HUB_STATUS_LIGHT_NAME
+    ) as THREE.Mesh;
+    const rearLight = rearHub.getObjectByName(
+      HUB_STATUS_LIGHT_NAME
+    ) as THREE.Mesh;
+    const frontLightMat = frontLight.material as THREE.MeshStandardMaterial;
+    const rearLightMat = rearLight.material as THREE.MeshStandardMaterial;
+
+    expect(frontLightMat.emissiveIntensity).toBeGreaterThan(0);
+    expect(frontLightMat.emissive.g).toBeGreaterThan(frontLightMat.emissive.r);
+    expect(rearLightMat.emissiveIntensity).toBe(0);
+
+    // Happy expression lights pixel (1,1) = 100 and leaves (0,0) = 0
+    const frontOnLed = frontHub.getObjectByName(
+      getHubDisplayLedObjectName(1, 1)
+    ) as THREE.Mesh;
+    const frontOffLed = frontHub.getObjectByName(
+      getHubDisplayLedObjectName(0, 0)
+    ) as THREE.Mesh;
+    const rearLed = rearHub.getObjectByName(
+      getHubDisplayLedObjectName(1, 1)
+    ) as THREE.Mesh;
+
+    expect(
+      (frontOnLed.material as THREE.MeshStandardMaterial).emissiveIntensity
+    ).toBeGreaterThan(0);
+    expect(
+      (frontOffLed.material as THREE.MeshStandardMaterial).emissiveIntensity
+    ).toBe(0);
+    expect(
+      (rearLed.material as THREE.MeshStandardMaterial).emissiveIntensity
+    ).toBe(0);
+
+    // Highlighting the front hub preserves live indicator emissive state
+    const highlighter = new HardwareHighlighter();
+    highlighter.apply(bodyGroup, { kind: "hub", hubId: "front" });
+    expect(frontLightMat.emissive.g).toBeGreaterThan(frontLightMat.emissive.r);
+    expect(
+      (frontOnLed.material as THREE.MeshStandardMaterial).emissiveIntensity
+    ).toBeGreaterThan(0);
+    highlighter.apply(bodyGroup, null);
+    expect(frontLightMat.emissiveIntensity).toBeGreaterThan(0);
+
+    // Clearing indicators turns everything off
+    updateHubVisuals(bodyGroup, null);
+    expect(frontLightMat.emissiveIntensity).toBe(0);
+    expect(
+      (frontOnLed.material as THREE.MeshStandardMaterial).emissiveIntensity
+    ).toBe(0);
+
+    disposeObject3D(bodyGroup);
   });
 });

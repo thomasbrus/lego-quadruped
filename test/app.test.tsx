@@ -406,6 +406,45 @@ describe("RobotPage", () => {
       await screen.findByRole("complementary", { name: "Controls" })
     ).toBeInTheDocument();
   });
+
+  it("toggles an active sequence off when clicking its button again", async () => {
+    const user = userEvent.setup();
+    renderApp("/");
+
+    const drawer = await screen.findByRole("complementary", {
+      name: "Controls",
+    });
+    expect(
+      await within(drawer).findByText("Pose feasible")
+    ).toBeInTheDocument();
+
+    const sequenceTab = within(drawer).getByRole("tab", { name: "Sequence" });
+    await user.click(sequenceTab);
+
+    const breathingBtn = within(drawer).getByRole("button", {
+      name: "Breathing",
+    });
+    expect(breathingBtn).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(breathingBtn);
+    await waitFor(() => {
+      expect(breathingBtn).toHaveAttribute("aria-pressed", "true");
+    });
+    expect(
+      within(drawer).getByRole("button", { name: "Stop" })
+    ).toBeInTheDocument();
+
+    await user.click(breathingBtn);
+    await waitFor(
+      () => {
+        expect(breathingBtn).toHaveAttribute("aria-pressed", "false");
+        expect(
+          within(drawer).getByRole("button", { name: "Reset Pose" })
+        ).toBeInTheDocument();
+      },
+      { timeout: 5000 }
+    );
+  });
 });
 
 describe("PartsPage", () => {

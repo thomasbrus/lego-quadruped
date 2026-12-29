@@ -432,6 +432,7 @@ function RobotPage() {
             sampleLiveSolution={sampleLiveSolution}
             groundedFeet={activeGroundedFeet ?? null}
             followRobot={gaitSnapshot.active}
+            hubIndicators={hubSnapshot.hubs}
             showAxes={showAxes}
             onToggleAxes={() =>
               updateSearch({ axes: showAxes ? false : undefined })
@@ -618,6 +619,7 @@ function RobotPage() {
                   disabled={!hubSnapshot.connected}
                   lockedByGait={gaitSnapshot.active}
                   onStartSequence={handleStartSequence}
+                  onStopSequence={() => sequenceController.requestStop()}
                   onSetSpeedScale={(scale) =>
                     sequenceController.setSpeedScale(scale)
                   }
