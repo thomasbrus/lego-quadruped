@@ -357,11 +357,7 @@ export function useRobotGamepad({
             }
 
             const evalResult = evaluateGamepadGait(chosen);
-            const gaitActive =
-              gaitSnap.gaitType === "pivot"
-                ? Math.abs(evalResult.command.yawRate) > 1e-4
-                : evalResult.active;
-            if (gaitActive && !seqSnap.active) {
+            if (evalResult.active && !seqSnap.active) {
               gamepadWalkingRef.current = true;
               gaitCtrl.start(evalResult.command);
             } else if (gamepadWalkingRef.current) {

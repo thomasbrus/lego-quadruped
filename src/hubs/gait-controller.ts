@@ -818,8 +818,7 @@ export class GaitController {
         return;
       }
       case "idle":
-      case "place":
-      case "twist": {
+      case "place": {
         if (this.recoveryTargetFeet) {
           while (this.recoveryStepsTaken < MAX_RECOVERY_STEPS) {
             const nextLeg = selectNextRecoveryLeg(
