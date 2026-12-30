@@ -249,6 +249,10 @@ export class GaitController {
     } else {
       this.syncHubVisuals();
     }
+    this.hubController.playHubSound(
+      "front",
+      getGaitSoundCueTones(enabled ? "effects-on" : "effects-off")
+    );
     this.emit();
   }
 
@@ -313,9 +317,14 @@ export class GaitController {
     this.playCue("emergency-stop");
   }
 
-  public setGaitType(gaitType: GaitType): void {
+  public setGaitType(
+    gaitType: GaitType,
+    options?: { playSound?: boolean }
+  ): void {
     if (this.active) {
-      this.notifyBlockedGaitSwitch();
+      if (options?.playSound !== false) {
+        this.notifyBlockedGaitSwitch();
+      }
       return;
     }
     if (this.gaitType === gaitType) return;
@@ -324,15 +333,22 @@ export class GaitController {
     this.overlayMatrix = null;
     this.emit();
     this.syncHubVisuals();
-    this.playCue(getGaitTypeSoundCue(gaitType));
+    if (options?.playSound !== false) {
+      this.playCue(getGaitTypeSoundCue(gaitType));
+    }
   }
 
-  public setImuLeveling(enabled: boolean): void {
+  public setImuLeveling(
+    enabled: boolean,
+    options?: { playSound?: boolean }
+  ): void {
     if (this.imuLeveling === enabled) return;
     this.imuLeveling = enabled;
     this.emit();
     this.showTransientOverlay(getImuLevelingMatrix(enabled));
-    this.playCue(enabled ? "gait-imu-on" : "gait-imu-off");
+    if (options?.playSound !== false) {
+      this.playCue(enabled ? "gait-imu-on" : "gait-imu-off");
+    }
   }
 
   public setSpeedScale(

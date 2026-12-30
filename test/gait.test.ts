@@ -660,6 +660,17 @@ describe("GaitController with simulated hubs", () => {
         getGaitSoundCueTones("gait-trot")
       );
 
+      // On-screen gait switches can suppress audio feedback while still updating visuals
+      soundSpy.mockClear();
+      gaitController.setGaitType("crawl", { playSound: false });
+      expect(lightsSpy).toHaveBeenLastCalledWith(
+        GAIT_LIGHT_COLORS.crawl,
+        GAIT_LIGHT_COLORS.crawl
+      );
+      expect(soundSpy).not.toHaveBeenCalled();
+      gaitController.setGaitType("trot", { playSound: false });
+      expect(soundSpy).not.toHaveBeenCalled();
+
       // Adjusting speed shows transient speed bar on front matrix and plays pitch-scaled tick
       gaitController.setSpeedScale(0.6);
       expect(displaysSpy).toHaveBeenLastCalledWith(
@@ -705,6 +716,11 @@ describe("GaitController with simulated hubs", () => {
         "front",
         getGaitSoundCueTones("gait-imu-on")
       );
+
+      // On-screen IMU toggles can suppress audio feedback
+      soundSpy.mockClear();
+      gaitController.setImuLeveling(false, { playSound: false });
+      expect(soundSpy).not.toHaveBeenCalled();
 
       // Take/release control and speed limit play their dedicated cues
       gaitController.notifyControlTaken();
@@ -774,16 +790,24 @@ describe("GaitController with simulated hubs", () => {
         getGaitSoundCueTones("gait-fault")
       );
 
-      // Disabling effects clears lights/displays and mutes subsequent cues
+      // Disabling effects clears lights/displays, plays effects-off, and mutes subsequent cues
       gaitController.setEffectsEnabled(false);
       expect(clearLightsSpy).toHaveBeenCalled();
       expect(clearDisplaysSpy).toHaveBeenCalled();
+      expect(soundSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("effects-off")
+      );
       const soundCallsBeforeMuted = soundSpy.mock.calls.length;
       gaitController.notifyControlReleased();
       expect(soundSpy.mock.calls.length).toBe(soundCallsBeforeMuted);
 
-      // Re-enabling effects and releasing control clears visuals without errors
+      // Re-enabling effects plays effects-on and releasing control clears visuals without errors
       gaitController.setEffectsEnabled(true);
+      expect(soundSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("effects-on")
+      );
       gaitController.resetWorldOrigin();
       gaitController.notifyControlReleased();
       expect(soundSpy).toHaveBeenLastCalledWith(

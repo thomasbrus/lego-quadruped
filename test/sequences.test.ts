@@ -13,6 +13,7 @@ import {
   computeNominalWorldFeet,
   computeStandingHeightRange,
   createNeutralBodyPose,
+  getGaitSoundCueTones,
   getMatrixExpressionPixels,
   getSequenceDefinition,
   getSoundCueTones,
@@ -313,6 +314,18 @@ describe("hub effects (matrix expressions & sound cues)", () => {
       );
       expect(afterAbort.hubs.rear.display.pixels.every((p) => p === 0)).toBe(
         true
+      );
+
+      seq.setEffectsEnabled(false);
+      expect(playSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("effects-off")
+      );
+
+      seq.setEffectsEnabled(true);
+      expect(playSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("effects-on")
       );
     } finally {
       seq.detach();

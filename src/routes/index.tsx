@@ -273,7 +273,7 @@ function RobotPage() {
   };
 
   const handleSetGaitType = (type: GaitType) => {
-    gaitController.setGaitType(type);
+    gaitController.setGaitType(type, { playSound: false });
   };
 
   const handleSelectDirection = (command: GaitCommand) => {
@@ -488,7 +488,7 @@ function RobotPage() {
             orientationMode={orientationMode}
             onChangeOrientationMode={(nextMode) => {
               if (nextMode === "inverted" && gaitSnapshot.imuLeveling) {
-                gaitController.setImuLeveling(false);
+                gaitController.setImuLeveling(false, { playSound: false });
               }
               if (nextMode === "upright" && !gaitSnapshot.active) {
                 gaitController.resetWorldOrigin();
@@ -548,7 +548,9 @@ function RobotPage() {
           onResetPose={handleResetPose}
           onSetGaitType={handleSetGaitType}
           onSelectDirection={handleSelectDirection}
-          onSetImuLeveling={(enabled) => gaitController.setImuLeveling(enabled)}
+          onSetImuLeveling={(enabled) =>
+            gaitController.setImuLeveling(enabled, { playSound: false })
+          }
           onSetGaitEffectsEnabled={(enabled) =>
             gaitController.setEffectsEnabled(enabled)
           }

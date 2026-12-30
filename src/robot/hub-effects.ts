@@ -390,6 +390,8 @@ export type GaitSoundCue =
   | "reset-pose"
   | "sequence-select"
   | "sequence-stop"
+  | "effects-on"
+  | "effects-off"
   | "emergency-stop";
 
 export const GAIT_SOUND_CUE_SPECS: Readonly<
@@ -413,6 +415,8 @@ export const GAIT_SOUND_CUE_SPECS: Readonly<
   "reset-pose": { notes: ["G5/32", "E5/32", "C5/32"], tempo: 195 },
   "sequence-select": { notes: ["F5/32"], tempo: 195 },
   "sequence-stop": { notes: ["G4/32"], tempo: 195 },
+  "effects-on": { notes: ["G5/32", "C6/32"], tempo: 185 },
+  "effects-off": { notes: ["C6/32", "G5/32"], tempo: 185 },
   "emergency-stop": { notes: ["D4/16", "C4/16"], tempo: 165 },
 };
 

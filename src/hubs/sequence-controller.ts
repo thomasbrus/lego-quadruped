@@ -6,6 +6,7 @@ import {
   computeNominalWorldFeet,
   createNeutralBodyPose,
   extractMotorsByLeg,
+  getGaitSoundCueTones,
   getMatrixExpressionPixels,
   getSequenceDefinition,
   getSoundCueTones,
@@ -134,10 +135,20 @@ export class SequenceController {
     if (!enabled) {
       this.soundEndAtMs = 0;
       this.hubController.clearHubEffects();
-    } else if (this.active) {
-      const current = this.steps[this.stepIndex];
+      this.hubController.playHubSound(
+        "front",
+        getGaitSoundCueTones("effects-off")
+      );
+    } else {
+      const current = this.active ? this.steps[this.stepIndex] : undefined;
       if (current?.effects) {
         this.applyEffects(current.effects);
+      }
+      if (!current?.effects?.sound) {
+        this.hubController.playHubSound(
+          "front",
+          getGaitSoundCueTones("effects-on")
+        );
       }
     }
     this.emit();
