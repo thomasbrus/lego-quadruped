@@ -13,9 +13,9 @@ import {
   RotateCcwIcon,
   UnfoldHorizontalIcon,
   UnlockIcon,
-  UnplugIcon,
 } from "lucide-react";
 
+import { HubDisconnectSplitButton } from "@/components/hubs/hub-disconnect-split-button";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
@@ -190,16 +190,14 @@ export function ConnectStep({
                     )}
 
                     {isConnected ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
+                      <HubDisconnectSplitButton
+                        onDisconnect={() => {
                           void controller.disconnectHub(hubId);
                         }}
-                      >
-                        <UnplugIcon className="size-3.5" />
-                        {m.hubs_disconnect_button()}
-                      </Button>
+                        onShutdown={() => {
+                          void controller.shutdownHub(hubId);
+                        }}
+                      />
                     ) : (
                       <Button
                         variant="default"

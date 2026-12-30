@@ -1,18 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { cn } from "cn";
-import {
-  BatteryIcon,
-  CpuIcon,
-  LoaderCircleIcon,
-  OctagonXIcon,
-  PlugIcon,
-  UnplugIcon,
-} from "lucide-react";
+import { BatteryIcon, CpuIcon, LoaderCircleIcon, PlugIcon } from "lucide-react";
 import type { PortName } from "pybricks-direct";
 import { useState } from "react";
 
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import { getHomingStatusLabel } from "@/components/hubs/calibration-gauges";
+import { HubDisconnectSplitButton } from "@/components/hubs/hub-disconnect-split-button";
 import {
   getConnectionStatusLabel,
   getHubTitle,
@@ -178,6 +172,7 @@ interface HubSetupCardProps {
   onHoverHighlight: (highlight: HardwareHighlight | null) => void;
   onConnect: (hubId: HubId) => void;
   onDisconnect: (hubId: HubId) => void;
+  onShutdown: (hubId: HubId) => void;
   onJogMotor: (hubId: HubId, port: PortName, deltaDeg: number) => void;
 }
 
@@ -188,6 +183,7 @@ function HubSetupCard({
   onHoverHighlight,
   onConnect,
   onDisconnect,
+  onShutdown,
   onJogMotor,
 }: HubSetupCardProps) {
   const isConnected = hub.connectionState === "connected";
@@ -222,14 +218,10 @@ function HubSetupCard({
         </button>
 
         {isConnected ? (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => onDisconnect(hub.id)}
-          >
-            <UnplugIcon className="size-3.5" />
-            {m.hubs_disconnect_button()}
-          </Button>
+          <HubDisconnectSplitButton
+            onDisconnect={() => onDisconnect(hub.id)}
+            onShutdown={() => onShutdown(hub.id)}
+          />
         ) : (
           <Button
             variant="default"
@@ -317,21 +309,9 @@ function SetupPage() {
 
   return (
     <PageShell className="gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <Text as="h2" variant="title">
-          {m.setup_page_title()}
-        </Text>
-
-        <Button
-          variant="destructive"
-          size="sm"
-          disabled={snapshot.connectedHubCount === 0}
-          onClick={() => controller.emergencyStop()}
-        >
-          <OctagonXIcon className="size-4" />
-          {m.controls_emergency_stop()}
-        </Button>
-      </div>
+      <Text as="h2" variant="title">
+        {m.setup_page_title()}
+      </Text>
 
       <HubSetupWizard
         controller={controller}
@@ -356,6 +336,9 @@ function SetupPage() {
             }}
             onDisconnect={(id) => {
               void controller.disconnectHub(id);
+            }}
+            onShutdown={(id) => {
+              void controller.shutdownHub(id);
             }}
             onJogMotor={(id, port, deltaDeg) => {
               controller.jogMotor(id, port, deltaDeg);

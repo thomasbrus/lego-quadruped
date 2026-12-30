@@ -185,9 +185,11 @@ describe("RobotPage", () => {
       within(drawer).getByRole("button", { name: "Stopping…" })
     ).toBeDisabled();
 
-    // Emergency Stop returns to idle immediately so the test can switch back to Pose
+    // Emergency Stop in the header returns to idle immediately so the test can switch back to Pose
     await user.click(
-      within(drawer).getByRole("button", { name: "Emergency Stop" })
+      within(screen.getByRole("banner")).getByRole("button", {
+        name: "Emergency Stop",
+      })
     );
     expect(within(drawer).getByRole("button", { name: "Start" })).toBeEnabled();
     expect(turnLeftRadio).toBeChecked();

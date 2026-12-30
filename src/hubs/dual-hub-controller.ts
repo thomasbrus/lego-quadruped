@@ -120,6 +120,7 @@ export class DualHubController {
   private readonly mappings: readonly ActuatorMapping[];
   private readonly config: RobotConfig;
   private readonly listeners = new Set<SnapshotListener>();
+  private readonly emergencyStopListeners = new Set<() => void>();
   private readonly hubs: Record<HubId, Hub | null> = {
     front: null,
     rear: null,
@@ -145,9 +146,9 @@ export class DualHubController {
     front: null,
     rear: null,
   };
-  private readonly simulatedAngleStore = createMemoryAngleStore();
+  private readonly simulationAngleStore = createMemoryAngleStore();
   private hardwareAngleStore: AngleStore | null = null;
-  private readonly simulatedImuTares: Record<HubId, ImuTareOffset | null> = {
+  private readonly simulationImuTares: Record<HubId, ImuTareOffset | null> = {
     front: null,
     rear: null,
   };
@@ -157,7 +158,7 @@ export class DualHubController {
   };
   private readonly sliderHoming = new Map<string, SliderHomingStatus>();
   private readonly speakerSynth = new HubSpeakerSynth();
-  private mode: HubTransportMode = "simulated";
+  private mode: HubTransportMode = "simulation";
   private readonly lastMotorAngles: Record<LegId, LegMotorAngles>;
   private readonly lastMotorSpeeds: Record<LegId, LegMotorAngles>;
   private targetMotorsByLeg: Record<LegId, LegMotorAngles> | null = null;
@@ -256,8 +257,8 @@ export class DualHubController {
     this.isZeroingImu = false;
     this.speakerSynth.stop();
 
-    if (mode === "simulated") {
-      await this.connectSimulated(this.lastMotorAngles);
+    if (mode === "simulation") {
+      await this.connectSimulation(this.lastMotorAngles);
       return;
     }
 
@@ -268,11 +269,11 @@ export class DualHubController {
   }
 
   public async connectHub(hubId: HubId): Promise<void> {
-    if (this.mode === "simulated") {
+    if (this.mode === "simulation") {
       const generation = this.connectGeneration;
       await this.disconnectSingleHub(hubId);
       if (generation !== this.connectGeneration) return;
-      await this.connectSingleSimulatedHub(
+      await this.connectSingleSimulationHub(
         hubId,
         this.lastMotorAngles,
         generation,
@@ -287,6 +288,14 @@ export class DualHubController {
   public async disconnectHub(hubId: HubId): Promise<void> {
     this.homingGeneration++;
     await this.disconnectSingleHub(hubId);
+    this.setHubSlidersStatus(hubId, "unhomed");
+    this.targetMotorsByLeg = null;
+    this.emit();
+  }
+
+  public async shutdownHub(hubId: HubId): Promise<void> {
+    this.homingGeneration++;
+    await this.shutdownSingleHub(hubId);
     this.setHubSlidersStatus(hubId, "unhomed");
     this.targetMotorsByLeg = null;
     this.emit();
@@ -589,7 +598,7 @@ export class DualHubController {
 
   /**
    * Forgets persisted slider angles and marks sliders as unhomed.
-   * Works identically in both simulated and hardware modes.
+   * Works identically in both simulation and hardware modes.
    */
   public async forgetHoming(hubId?: HubId): Promise<void> {
     this.homingGeneration++;
@@ -604,11 +613,11 @@ export class DualHubController {
           await persistence.clear().catch(() => {});
         } else {
           const store =
-            this.mode === "simulated"
-              ? this.simulatedAngleStore
+            this.mode === "simulation"
+              ? this.simulationAngleStore
               : this.getHardwareAngleStore();
           const storeKey =
-            this.mode === "simulated" ? `sim-${id}-hub` : `quadruped-${id}`;
+            this.mode === "simulation" ? `sim-${id}-hub` : `quadruped-${id}`;
           await Promise.resolve(store.clear(storeKey)).catch(() => {});
         }
       })
@@ -618,8 +627,8 @@ export class DualHubController {
   }
 
   private getActiveImuTares(): Record<HubId, ImuTareOffset | null> {
-    return this.mode === "simulated"
-      ? this.simulatedImuTares
+    return this.mode === "simulation"
+      ? this.simulationImuTares
       : this.hardwareImuTares;
   }
 
@@ -770,10 +779,10 @@ export class DualHubController {
     this.emit();
   }
 
-  public async connectSimulated(
+  public async connectSimulation(
     initialMotors: Record<LegId, LegMotorAngles>
   ): Promise<void> {
-    this.mode = "simulated";
+    this.mode = "simulation";
     const generation = ++this.connectGeneration;
     this.homingGeneration++;
     await this.disconnectHubsOnly();
@@ -781,7 +790,7 @@ export class DualHubController {
 
     await Promise.all(
       HUB_IDS.map((hubId) =>
-        this.connectSingleSimulatedHub(hubId, initialMotors, generation, true)
+        this.connectSingleSimulationHub(hubId, initialMotors, generation, true)
       )
     );
   }
@@ -832,7 +841,7 @@ export class DualHubController {
     this.syncFromTelemetry();
   }
 
-  private async connectSingleSimulatedHub(
+  private async connectSingleSimulationHub(
     hubId: HubId,
     initialMotors: Record<LegId, LegMotorAngles>,
     generation: number,
@@ -866,7 +875,7 @@ export class DualHubController {
     }
 
     if (seedAsHomed) {
-      // Seed exact multi-turn angles so simulated mode starts ready to drive.
+      // Seed exact multi-turn angles so simulation mode starts ready to drive.
       await Promise.all(
         hubMappings.map((entry, idx) =>
           hub.motor(entry.port).resetAngle(initialAngles[idx])
@@ -881,7 +890,7 @@ export class DualHubController {
     await this.attachHubSession(
       hubId,
       hub,
-      this.simulatedAngleStore,
+      this.simulationAngleStore,
       `sim-${hubId}-hub`,
       generation,
       seedAsHomed
@@ -1078,7 +1087,7 @@ export class DualHubController {
     void hub.speaker.playTones(tones).catch(() => {
       // Preemption by a newer sound or stop rejects the previous command.
     });
-    if (this.mode === "simulated") {
+    if (this.mode === "simulation") {
       this.speakerSynth.playTones(tones, snap.speaker.volume);
     }
   }
@@ -1123,6 +1132,13 @@ export class DualHubController {
     this.stopHubSound();
   }
 
+  public onEmergencyStop(listener: () => void): () => void {
+    this.emergencyStopListeners.add(listener);
+    return () => {
+      this.emergencyStopListeners.delete(listener);
+    };
+  }
+
   public emergencyStop(): void {
     this.homingGeneration++;
     this.targetMotorsByLeg = null;
@@ -1147,6 +1163,9 @@ export class DualHubController {
       this.clearHubLights();
     }
     this.emit();
+    for (const listener of this.emergencyStopListeners) {
+      listener();
+    }
   }
 
   private setHubSlidersStatus(hubId: HubId, status: SliderHomingStatus): void {
@@ -1163,7 +1182,7 @@ export class DualHubController {
     }
   }
 
-  private async disconnectSingleHub(hubId: HubId): Promise<void> {
+  private detachSingleHub(hubId: HubId): Hub | null {
     this.connectingHubs[hubId] = false;
     this.flashProgress[hubId] = null;
     this.persistences[hubId]?.dispose();
@@ -1173,8 +1192,22 @@ export class DualHubController {
     const hub = this.hubs[hubId];
     this.hubs[hubId] = null;
     this.hubSnapshots[hubId] = null;
+    return hub;
+  }
+
+  private async disconnectSingleHub(hubId: HubId): Promise<void> {
+    const hub = this.detachSingleHub(hubId);
     if (hub) {
       await hub.disconnect({ stopProgram: true }).catch(() => {});
+    }
+  }
+
+  private async shutdownSingleHub(hubId: HubId): Promise<void> {
+    const hub = this.detachSingleHub(hubId);
+    if (hub) {
+      await hub.shutdown().catch(() => {
+        // Hub disconnects during shutdown
+      });
     }
   }
 
@@ -1194,6 +1227,18 @@ export class DualHubController {
     this.emit();
   }
 
+  public async shutdownAll(): Promise<void> {
+    this.connectGeneration++;
+    this.homingGeneration++;
+    this.imuZeroGeneration++;
+    this.isZeroingImu = false;
+    this.speakerSynth.stop();
+    await Promise.all(HUB_IDS.map((hubId) => this.shutdownSingleHub(hubId)));
+    this.resetSliderHomingStates();
+    this.targetMotorsByLeg = null;
+    this.emit();
+  }
+
   public dispose(): void {
     this.connectGeneration++;
     this.homingGeneration++;
@@ -1201,6 +1246,7 @@ export class DualHubController {
     this.isZeroingImu = false;
     this.speakerSynth.dispose();
     this.listeners.clear();
+    this.emergencyStopListeners.clear();
     void this.disconnectHubsOnly();
   }
 

@@ -114,11 +114,11 @@ describe("DualHubController with simulated transports", () => {
 
     const controller = new DualHubController(neutralMotors);
     try {
-      await controller.connectSimulated(neutralMotors);
+      await controller.connectSimulation(neutralMotors);
 
       const initialSnap = controller.getSnapshot();
       expect(initialSnap.connected).toBe(true);
-      expect(initialSnap.mode).toBe("simulated");
+      expect(initialSnap.mode).toBe("simulation");
       expect(initialSnap.hubs.front.connectionState).toBe("connected");
       expect(initialSnap.hubs.rear.connectionState).toBe("connected");
       expect(initialSnap.hubs.front.ports).toHaveLength(6);
@@ -181,7 +181,7 @@ describe("DualHubController with simulated transports", () => {
 
     const controller = new DualHubController(nonZeroHipMotors);
     try {
-      await controller.connectSimulated(nonZeroHipMotors);
+      await controller.connectSimulation(nonZeroHipMotors);
 
       const initialSnap = controller.getSnapshot();
       expect(initialSnap.allSlidersHomed).toBe(true);
@@ -246,7 +246,7 @@ describe("DualHubController with simulated transports", () => {
         reason: "no-imu",
       });
 
-      await controller.connectSimulated(neutralMotors);
+      await controller.connectSimulation(neutralMotors);
 
       // Wait until simulated telemetry delivers non-null IMU snapshots
       const deadline = Date.now() + 2000;
@@ -421,7 +421,7 @@ describe("calibration helpers", () => {
 
     const controller = new DualHubController(neutralMotors);
     try {
-      await controller.connectSimulated(neutralMotors);
+      await controller.connectSimulation(neutralMotors);
 
       const extremeTargets: Record<LegId, LegMotorAngles> = {
         FL: { hipDeg: 9999, rearSliderDeg: -99999, frontSliderDeg: 99999 },
@@ -486,6 +486,48 @@ describe("calibration helpers", () => {
               : legTarget.frontSliderDeg;
         expect(move.targetAngleDeg).toBe(Math.round(expected));
       }
+    } finally {
+      controller.dispose();
+      await controller.disconnectAll();
+    }
+  });
+
+  it("shuts down individual or all connected hubs and notifies emergency stop listeners", async () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const neutralMotors = extractMotors(
+      solveRobotBodyPose(config, createNeutralBodyPose(config), nominalFeet)
+    );
+
+    const controller = new DualHubController(neutralMotors);
+    try {
+      await controller.connectSimulation(neutralMotors);
+      expect(controller.getSnapshot().connectedHubCount).toBe(2);
+
+      let estopCalls = 0;
+      const unsubscribe = controller.onEmergencyStop(() => {
+        estopCalls++;
+      });
+      controller.emergencyStop();
+      expect(estopCalls).toBe(1);
+      unsubscribe();
+      controller.emergencyStop();
+      expect(estopCalls).toBe(1);
+
+      await controller.shutdownHub("front");
+      expect(controller.getSnapshot().hubs.front.connectionState).toBe(
+        "disconnected"
+      );
+      expect(controller.getSnapshot().hubs.rear.connectionState).toBe(
+        "connected"
+      );
+      expect(controller.getSnapshot().connectedHubCount).toBe(1);
+
+      await controller.shutdownAll();
+      expect(controller.getSnapshot().hubs.rear.connectionState).toBe(
+        "disconnected"
+      );
+      expect(controller.getSnapshot().connectedHubCount).toBe(0);
     } finally {
       controller.dispose();
       await controller.disconnectAll();

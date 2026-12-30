@@ -382,7 +382,7 @@ describe("GaitController with simulated hubs", () => {
     const gaitController = new GaitController(hubController);
 
     try {
-      await hubController.connectSimulated(createNeutralMotors());
+      await hubController.connectSimulation(createNeutralMotors());
       gaitController.setSpeedScale(1);
 
       const initialFlX = gaitController.getSnapshot().worldFootAnchors.FL.x;
@@ -427,7 +427,7 @@ describe("GaitController with simulated hubs", () => {
     const gaitController = new GaitController(hubController);
 
     try {
-      await hubController.connectSimulated(createNeutralMotors());
+      await hubController.connectSimulation(createNeutralMotors());
       gaitController.setGaitType("trot");
       gaitController.setSpeedScale(1);
 
@@ -495,7 +495,7 @@ describe("GaitController with simulated hubs", () => {
     const gaitController = new GaitController(hubController);
 
     try {
-      await hubController.connectSimulated(createNeutralMotors());
+      await hubController.connectSimulation(createNeutralMotors());
       gaitController.setSpeedScale(1);
 
       // Walk 2 steps then abort mid-cycle (simulating E-Stop with staggered/lifted feet)
@@ -552,7 +552,7 @@ describe("GaitController with simulated hubs", () => {
     const gaitController = new GaitController(hubController);
 
     try {
-      await hubController.connectSimulated(createNeutralMotors());
+      await hubController.connectSimulation(createNeutralMotors());
       gaitController.setSpeedScale(1);
 
       // Crawl forward 4 steps to leave feet in a staggered non-trot phase
@@ -603,7 +603,7 @@ describe("GaitController with simulated hubs", () => {
     const gaitController = new GaitController(hubController);
 
     try {
-      await hubController.connectSimulated(createNeutralMotors());
+      await hubController.connectSimulation(createNeutralMotors());
 
       const lightsSpy = vi.spyOn(hubController, "setHubLights");
       const displaysSpy = vi.spyOn(hubController, "setHubDisplays");

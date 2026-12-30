@@ -1,8 +1,17 @@
 import { Link } from "@tanstack/react-router";
-import { BlocksIcon, BoxIcon, CpuIcon, ShapesIcon } from "lucide-react";
+import {
+  BlocksIcon,
+  BoxIcon,
+  CpuIcon,
+  OctagonXIcon,
+  PowerIcon,
+  ShapesIcon,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/ui/segmented-control";
+import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { HUB_IDS, useDualHub, type HubTransportMode } from "@/hubs";
 import { m } from "@/paraglide/messages";
@@ -11,7 +20,7 @@ const MODE_OPTIONS: readonly {
   readonly value: HubTransportMode;
   readonly getLabel: () => string;
 }[] = [
-  { value: "simulated", getLabel: () => m.hubs_mode_simulated() },
+  { value: "simulation", getLabel: () => m.hubs_mode_simulation() },
   { value: "hardware", getLabel: () => m.hubs_mode_hardware() },
 ];
 
@@ -21,6 +30,8 @@ function HubModeControl() {
   return (
     <SegmentedControl
       aria-label={m.hubs_mode_label()}
+      variant="outline"
+      size="sm"
       value={snapshot.mode}
       options={MODE_OPTIONS.map((option) => ({
         value: option.value,
@@ -34,7 +45,8 @@ function HubModeControl() {
 }
 
 export function AppHeader() {
-  const { snapshot } = useDualHub();
+  const { controller, snapshot } = useDualHub();
+  const hasConnectedHubs = snapshot.connectedHubCount > 0;
 
   return (
     <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-4">
@@ -102,7 +114,35 @@ export function AppHeader() {
         </nav>
       </div>
 
-      <HubModeControl />
+      <div className="flex items-center gap-3">
+        <HubModeControl />
+        {hasConnectedHubs && (
+          <>
+            <Separator
+              orientation="vertical"
+              className="h-4 data-vertical:self-center"
+            />
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void controller.shutdownAll()}
+              >
+                <PowerIcon className="size-3.5" aria-hidden="true" />
+                {m.hubs_shutdown_button()}
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => controller.emergencyStop()}
+              >
+                <OctagonXIcon className="size-3.5" aria-hidden="true" />
+                {m.controls_emergency_stop()}
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
     </header>
   );
 }

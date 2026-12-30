@@ -7,7 +7,7 @@ import { HubConnectionProgress } from "@/components/hubs/hub-telemetry";
 import { renderApp } from "./render";
 
 describe("SetupPage", () => {
-  it("renders the /setup Calibration stepper and Hub cards and switches between Simulated and Hardware mode", async () => {
+  it("renders the /setup Calibration stepper and Hub cards and switches between Simulation and Hardware mode", async () => {
     const user = userEvent.setup();
     renderApp("/setup");
 
@@ -26,14 +26,14 @@ describe("SetupPage", () => {
 
     const header = screen.getByRole("banner");
     const modeGroup = within(header).getByRole("group", { name: "Hub mode" });
-    const simulatedBtn = within(modeGroup).getByRole("button", {
-      name: "Simulated",
+    const simulationBtn = within(modeGroup).getByRole("button", {
+      name: "Simulation",
     });
     const hardwareBtn = within(modeGroup).getByRole("button", {
       name: "Hardware",
     });
 
-    expect(simulatedBtn).toHaveAttribute("aria-pressed", "true");
+    expect(simulationBtn).toHaveAttribute("aria-pressed", "true");
     expect(hardwareBtn).toHaveAttribute("aria-pressed", "false");
 
     // Stepper is always visible with Connect, Align Hips, Home Legs, and Zero IMU
@@ -68,20 +68,35 @@ describe("SetupPage", () => {
       expect(within(header).getByText("1/2")).toBeInTheDocument();
     });
     expect(
-      screen.getByRole("button", { name: "Emergency Stop" })
+      within(header).getByRole("button", { name: "Emergency Stop" })
     ).toBeEnabled();
+    expect(
+      screen.getAllByRole("button", { name: "Emergency Stop" })
+    ).toHaveLength(1);
 
-    // Switching to Hardware disconnects simulated hubs
+    // Shutting down the remaining hub from the header drops count to 0/2
+    await user.click(within(header).getByRole("button", { name: "Shut down" }));
+    await waitFor(() => {
+      expect(within(header).getByText("0/2")).toBeInTheDocument();
+    });
+    expect(
+      within(header).queryByRole("button", { name: "Emergency Stop" })
+    ).not.toBeInTheDocument();
+    expect(
+      within(header).queryByRole("button", { name: "Shut down" })
+    ).not.toBeInTheDocument();
+
+    // Switching to Hardware keeps hubs disconnected and jog controls disabled
     await user.click(hardwareBtn);
     expect(hardwareBtn).toHaveAttribute("aria-pressed", "true");
-    expect(simulatedBtn).toHaveAttribute("aria-pressed", "false");
+    expect(simulationBtn).toHaveAttribute("aria-pressed", "false");
 
     await waitFor(() => {
       expect(within(header).getByText("0/2")).toBeInTheDocument();
     });
     expect(
-      screen.getByRole("button", { name: "Emergency Stop" })
-    ).toBeDisabled();
+      screen.queryByRole("button", { name: "Emergency Stop" })
+    ).not.toBeInTheDocument();
     expect(
       screen.getAllByRole("button", { name: "Outward" })[0]
     ).toBeDisabled();
@@ -135,6 +150,12 @@ describe("SetupPage", () => {
     const drawer = await screen.findByRole("complementary", {
       name: "Controls",
     });
+    expect(
+      within(drawer).queryByRole("button", { name: "Emergency Stop" })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "Emergency Stop" })
+    ).toHaveLength(1);
     expect(
       within(drawer).getByRole("heading", { name: "Legs not homed" })
     ).toBeInTheDocument();
@@ -220,7 +241,7 @@ describe("SetupPage", () => {
     const calibrationSection = screen.getByRole("region", {
       name: "Calibration",
     });
-    // Both hubs are connected in simulated mode with 6 matching motors each (12 total)
+    // Both hubs are connected in simulation mode with 6 matching motors each (12 total)
     expect(
       within(calibrationSection).getAllByRole("img", {
         name: /Motor/i,
@@ -228,6 +249,21 @@ describe("SetupPage", () => {
     ).toHaveLength(12);
     expect(within(calibrationSection).getAllByText("Medium")).toHaveLength(4);
     expect(within(calibrationSection).getAllByText("Large")).toHaveLength(8);
+
+    // Per-hub split button allows shutting down a single hub
+    const morePowerButtons = within(calibrationSection).getAllByRole("button", {
+      name: "More power options",
+    });
+    expect(morePowerButtons).toHaveLength(2);
+    await user.click(morePowerButtons[0]!);
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Shut down" })
+    );
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole("banner")).getByText("1/2")
+      ).toBeInTheDocument();
+    });
 
     // HubConnectionProgress renders an accessible progressbar and percentage across phases
     const { rerender } = render(<HubConnectionProgress flashProgress={null} />);

@@ -43,7 +43,7 @@ export function DualHubProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     gaitController.attach();
     sequenceController.attach();
-    void controller.connectSimulated(initialMotors);
+    void controller.connectSimulation(initialMotors);
     return () => {
       gaitController.detach();
       sequenceController.detach();

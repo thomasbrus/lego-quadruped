@@ -41,7 +41,7 @@ import {
   type HubId,
 } from "./mapping";
 
-export type HubTransportMode = "simulated" | "hardware";
+export type HubTransportMode = "simulation" | "hardware";
 
 export interface PortTelemetryState {
   readonly port: PortName;

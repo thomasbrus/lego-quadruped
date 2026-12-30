@@ -5,7 +5,6 @@ import {
   ChevronRightIcon,
   CpuIcon,
   Gamepad2Icon,
-  OctagonXIcon,
   PlayIcon,
   RotateCcwIcon,
   SlidersHorizontalIcon,
@@ -363,7 +362,6 @@ export interface RobotControlsDrawerProps {
   onApplyPose: () => void;
   onCancelStagedPose: () => void;
   onResetPose: () => void;
-  onEmergencyStop: () => void;
   onSetGaitType: (type: GaitType) => void;
   onSelectDirection: (command: GaitCommand) => void;
   onSetImuLeveling: (enabled: boolean) => void;
@@ -400,7 +398,6 @@ export function RobotControlsDrawer({
   onApplyPose,
   onCancelStagedPose,
   onResetPose,
-  onEmergencyStop,
   onSetGaitType,
   onSelectDirection,
   onSetImuLeveling,
@@ -569,18 +566,8 @@ export function RobotControlsDrawer({
             />
           )}
 
-          <div className="flex shrink-0 flex-col gap-2 border-t border-border px-4 py-3">
-            <Button
-              variant="destructive"
-              size="lg"
-              className="w-full"
-              onClick={onEmergencyStop}
-            >
-              <OctagonXIcon className="size-4" />
-              {m.controls_emergency_stop()}
-            </Button>
-
-            {hubSnapshot.allSlidersHomed && (
+          {hubSnapshot.allSlidersHomed && (
+            <div className="flex shrink-0 flex-col gap-2 border-t border-border px-4 py-3">
               <ControlsFooterAction
                 controlMode={controlMode}
                 inputSource={inputSource}
@@ -596,8 +583,8 @@ export function RobotControlsDrawer({
                 onStopGait={onStopGait}
                 onStopSequence={onStopSequence}
               />
-            )}
-          </div>
+            </div>
+          )}
         </div>
       ) : (
         <HubsRequiredState />

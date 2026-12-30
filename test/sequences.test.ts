@@ -102,7 +102,7 @@ describe("SequenceController", () => {
     const sequenceController = new SequenceController(hubController);
     sequenceController.attach();
 
-    await hubController.connectSimulated(motors);
+    await hubController.connectSimulation(motors);
 
     expect(sequenceController.start("nod-yes")).toBe(true);
     expect(sequenceController.getSnapshot().active).toBe(true);
@@ -192,7 +192,7 @@ describe("hub effects (matrix expressions & sound cues)", () => {
   it("forwards lights, 5x5 display matrix, and sound to DualHubController and clears them on abort", async () => {
     const initialMotors = createNeutralMotors();
     const controller = new DualHubController(initialMotors);
-    await controller.connectSimulated(initialMotors);
+    await controller.connectSimulation(initialMotors);
     const seq = new SequenceController(controller);
     seq.attach();
 

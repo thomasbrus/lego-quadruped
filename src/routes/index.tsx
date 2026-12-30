@@ -337,17 +337,22 @@ function RobotPage() {
     executePose(pose, true);
   };
 
+  useEffect(() => {
+    return controller.onEmergencyStop(() => {
+      sequenceController.abort();
+      gaitController.abort();
+      const stoppedSolution = solveRobotFromMotorAngles(
+        config,
+        controller.getSnapshot().motorsByLeg,
+        gaitController.getSnapshot().worldFootAnchors
+      );
+      setCommandedPose(stoppedSolution.bodyPose);
+      setStagedPose(stoppedSolution.bodyPose);
+    });
+  }, [config, controller, gaitController, sequenceController]);
+
   const handleEmergencyStop = () => {
-    sequenceController.abort();
-    gaitController.abort();
     controller.emergencyStop();
-    const stoppedSolution = solveRobotFromMotorAngles(
-      config,
-      controller.getSnapshot().motorsByLeg,
-      gaitController.getSnapshot().worldFootAnchors
-    );
-    setCommandedPose(stoppedSolution.bodyPose);
-    setStagedPose(stoppedSolution.bodyPose);
   };
 
   const handleGamepadTakeControl = () => {
@@ -497,7 +502,6 @@ function RobotPage() {
           onApplyPose={handleApplyPose}
           onCancelStagedPose={handleCancelStagedPose}
           onResetPose={handleResetPose}
-          onEmergencyStop={handleEmergencyStop}
           onSetGaitType={handleSetGaitType}
           onSelectDirection={handleSelectDirection}
           onSetImuLeveling={(enabled) => gaitController.setImuLeveling(enabled)}
