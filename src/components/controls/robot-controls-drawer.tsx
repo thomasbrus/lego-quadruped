@@ -570,7 +570,11 @@ export function RobotControlsDrawer({
             <div className="shrink-0 border-t border-border px-4 py-2.5">
               <AxisSlider
                 label={m.controls_speed_label()}
-                value={Math.round(hubSnapshot.speedScale * 100)}
+                value={Math.round(
+                  (Number.isFinite(hubSnapshot.speedScale)
+                    ? hubSnapshot.speedScale
+                    : 1) * 100
+                )}
                 min={20}
                 max={100}
                 step={5}

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import {
+  DEFAULT_ACTUATOR_MAPPINGS,
   DualHubController,
   checkMotorDeviceMatch,
   clampMotorsToSoftLimits,
@@ -11,7 +12,9 @@ import {
   maxMotorAngleErrorDeg,
   planCoordinatedMotorMoves,
   resolveDisplayMotorsByLeg,
+  shouldRouteViaNeutral,
 } from "@/hubs";
+import { buildDualHubSnapshot } from "@/hubs/hub-snapshot";
 import {
   BODY_POSE_PRESETS,
   LEG_IDS,
@@ -101,6 +104,68 @@ describe("coordinated motor motion planner", () => {
     const plan = planCoordinatedMotorMoves(current, current);
     expect(plan.moves).toHaveLength(0);
     expect(plan.durationSec).toBe(0);
+  });
+
+  it("routes via neutral only when a direct transition would lift or scrub feet beyond thresholds", () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const motorsForPreset = (id: (typeof BODY_POSE_PRESETS)[number]["id"]) =>
+      extractMotors(
+        solveRobotBodyPose(
+          config,
+          resolveBodyPosePreset(
+            config,
+            BODY_POSE_PRESETS.find((p) => p.id === id)!
+          ),
+          nominalFeet
+        )
+      );
+
+    // Simple vertical / lateral / low-slip transitions stay direct and smooth
+    expect(
+      shouldRouteViaNeutral(
+        config,
+        motorsForPreset("down"),
+        motorsForPreset("up"),
+        nominalFeet
+      )
+    ).toBe(false);
+    expect(
+      shouldRouteViaNeutral(
+        config,
+        motorsForPreset("sway-left"),
+        motorsForPreset("sway-right"),
+        nominalFeet
+      )
+    ).toBe(false);
+    expect(
+      shouldRouteViaNeutral(
+        config,
+        motorsForPreset("sway-left"),
+        motorsForPreset("lean-forward"),
+        nominalFeet
+      )
+    ).toBe(false);
+
+    // Roll-to-pitch diagonal rocking (4.5 mm lift) routes via neutral
+    expect(
+      shouldRouteViaNeutral(
+        config,
+        motorsForPreset("lean-right"),
+        motorsForPreset("lean-forward"),
+        nominalFeet
+      )
+    ).toBe(true);
+
+    // Opposing yaw scrub (2.1 mm per foot / 4.2 mm pairwise) routes via neutral
+    expect(
+      shouldRouteViaNeutral(
+        config,
+        motorsForPreset("turn-left"),
+        motorsForPreset("turn-right"),
+        nominalFeet
+      )
+    ).toBe(true);
   });
 });
 
@@ -711,6 +776,137 @@ describe("calibration helpers", () => {
       ).toBeGreaterThan(20);
     } finally {
       controller.dispose();
+      await controller.disconnectAll();
+    }
+  });
+
+  it("derives isMoving from motor busy state rather than idle speed noise", () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const neutralMotors = extractMotors(
+      solveRobotBodyPose(config, createNeutralBodyPose(config), nominalFeet)
+    );
+
+    const makeRawHub = (speed: number, busy = false) => ({
+      name: "Hub",
+      connectionState: "connected" as const,
+      battery: null,
+      imu: null,
+      light: { on: false, h: 200, s: 100, v: 100 },
+      display: { pixels: Array(5).fill(Array(5).fill(0)) },
+      speaker: { volume: 100, playing: false },
+      motors: {
+        A: {
+          angle: 0,
+          speed,
+          load: 0,
+          busy,
+          stalled: false,
+          deviceId: LEGO_DEVICE_TYPE_ID.TECHNIC_M_ANGULAR_MOTOR,
+          deviceName: "Technic Medium Angular Motor",
+          limits: null,
+          hasTelemetry: true,
+        },
+      },
+    });
+
+    const buildWith = (speed: number, busy = false, speedScale = 1) =>
+      buildDualHubSnapshot({
+        mode: "hardware",
+        mappings: DEFAULT_ACTUATOR_MAPPINGS,
+        hubSnapshots: {
+          front: makeRawHub(speed, busy) as never,
+          rear: makeRawHub(0, false) as never,
+        },
+        connectingHubs: { front: false, rear: false },
+        flashProgress: { front: null, rear: null },
+        sliderHoming: new Map(),
+        activeImuTares: { front: null, rear: null },
+        isZeroingImu: false,
+        speedScale,
+        lastTelemetryMs: 0,
+        lastMotorAngles: neutralMotors,
+        targetMotorsByLeg: null,
+      });
+
+    expect(buildWith(10, false).isMoving).toBe(false);
+    expect(buildWith(-15, false).isMoving).toBe(false);
+    expect(buildWith(0, true).isMoving).toBe(true);
+    expect(buildWith(0, false, Number.NaN).speedScale).toBe(1);
+  });
+
+  it("ignores non-finite speedScale values in DualHubController.setSpeedScale", () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const neutralMotors = extractMotors(
+      solveRobotBodyPose(config, createNeutralBodyPose(config), nominalFeet)
+    );
+    const controller = new DualHubController(neutralMotors);
+    try {
+      expect(controller.setSpeedScale(Number.NaN)).toBe(false);
+      expect(controller.setSpeedScale(Number.POSITIVE_INFINITY)).toBe(false);
+      expect(controller.getSpeedScale()).toBe(1);
+      expect(controller.getSnapshot().speedScale).toBe(1);
+    } finally {
+      controller.dispose();
+    }
+  });
+
+  it("flushes persisted slider angles before shutdown/disconnect when homed, but not when unhomed", async () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const neutralMotors = extractMotors(
+      solveRobotBodyPose(config, createNeutralBodyPose(config), nominalFeet)
+    );
+    const rollLeftPreset = BODY_POSE_PRESETS.find((p) => p.id === "roll-left")!;
+    const targetMotors = extractMotors(
+      solveRobotBodyPose(
+        config,
+        resolveBodyPosePreset(config, rollLeftPreset),
+        nominalFeet
+      )
+    );
+
+    const controller = new DualHubController(neutralMotors);
+    try {
+      await controller.connectSimulation(neutralMotors);
+
+      // Move to a new pose and immediately shut down before the 250ms debounce fires
+      controller.moveToTargets(targetMotors, {
+        maxSpeedDegPerSec: 1200,
+        minDurationSec: 0.1,
+      });
+      const deadline = Date.now() + 2500;
+      while (Date.now() < deadline) {
+        const snap = controller.getSnapshot();
+        if (
+          !snap.isMoving &&
+          maxMotorAngleErrorDeg(snap.motorsByLeg, targetMotors) <= 2
+        ) {
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      await controller.shutdownAll();
+
+      // Reconnecting both hubs should restore the flushed homed angles
+      await controller.connectHub("front");
+      await controller.connectHub("rear");
+      expect(controller.getSnapshot().allSlidersHomed).toBe(true);
+      expect(
+        maxMotorAngleErrorDeg(
+          controller.getSnapshot().motorsByLeg,
+          targetMotors
+        )
+      ).toBeLessThanOrEqual(2);
+
+      // Forgetting homing and shutting down must NOT re-persist unhomed angles
+      await controller.forgetHoming();
+      await controller.shutdownAll();
+      await controller.connectHub("front");
+      await controller.connectHub("rear");
+      expect(controller.getSnapshot().allSlidersHomed).toBe(false);
+    } finally {
       await controller.disconnectAll();
     }
   });

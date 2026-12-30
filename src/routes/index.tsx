@@ -16,6 +16,7 @@ import { useRobotGamepad } from "@/hooks/use-robot-gamepad";
 import {
   getAverageHubImu,
   resolveDisplayMotorsByLeg,
+  shouldRouteViaNeutral,
   useDualHub,
 } from "@/hubs";
 import type { ControlMode, InputSource } from "@/lib/gamepad";
@@ -204,7 +205,7 @@ function RobotPage() {
   const executePose = (
     nextPose: BodyPose,
     resetOrigin = false,
-    options?: { viaNeutral?: boolean }
+    options?: { viaNeutralIfNeeded?: boolean }
   ) => {
     const liveHub = controller.getSnapshot();
     const liveGait = gaitController.getSnapshot();
@@ -225,17 +226,27 @@ function RobotPage() {
     setCommandedPose(nextPose);
     const nextSolution = solveRobotBodyPose(config, nextPose, targetFeet);
     const targetMotors = extractMotorsByLeg(nextSolution);
-    if (options?.viaNeutral) {
+    if (
+      options?.viaNeutralIfNeeded &&
+      shouldRouteViaNeutral(
+        config,
+        liveHub.motorsByLeg,
+        targetMotors,
+        targetFeet
+      )
+    ) {
       const neutralSolution = solveRobotBodyPose(
         config,
         createNeutralBodyPose(config),
         targetFeet
       );
-      controller.moveToTargetsVia(
-        extractMotorsByLeg(neutralSolution),
-        targetMotors
-      );
-      return;
+      if (neutralSolution.feasible) {
+        controller.moveToTargetsVia(
+          extractMotorsByLeg(neutralSolution),
+          targetMotors
+        );
+        return;
+      }
     }
     controller.moveToTargets(targetMotors);
   };
@@ -317,17 +328,17 @@ function RobotPage() {
       gaitController.recoverStance({
         resetOriginOnComplete: true,
         onComplete: () => {
-          executePose(targetPose, true, { viaNeutral: true });
+          executePose(targetPose, true, { viaNeutralIfNeeded: true });
         },
       });
       return;
     }
-    executePose(targetPose, true, { viaNeutral: true });
+    executePose(targetPose, true, { viaNeutralIfNeeded: true });
   };
 
   const handleApplyPose = () => {
     if (!stagedSolution.feasible) return;
-    executePose(stagedPose, false);
+    executePose(stagedPose, false, { viaNeutralIfNeeded: true });
   };
 
   const handleCancelStagedPose = () => {

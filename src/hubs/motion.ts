@@ -1,8 +1,18 @@
-import { clamp, type LegId, type LegMotorAngles } from "@/robot";
+import {
+  LEG_IDS,
+  clamp,
+  solveRobotFromMotorAngles,
+  type LegId,
+  type LegMotorAngles,
+  type RobotConfig,
+  type Vec3,
+} from "@/robot";
 
 import {
   DEFAULT_ACTUATOR_MAPPINGS,
+  cloneMotorsByLeg,
   getActuatorAngle,
+  setActuatorAngle,
   type ActuatorMapping,
 } from "./mapping";
 
@@ -40,6 +50,11 @@ export const DEFAULT_MAX_MOTOR_SPEED_DEG_PER_SEC = 1000;
 export const DEFAULT_MIN_MOTOR_SPEED_DEG_PER_SEC = 30;
 export const DEFAULT_MIN_MOVE_DURATION_SEC = 0.25;
 export const DEFAULT_ANGLE_TOLERANCE_DEG = 1;
+/** 1.5 mm at 8 mm/stud: catches diagonal rocking on roll↔pitch transitions. */
+export const DEFAULT_MAX_DIRECT_FOOT_LIFT_STUDS = 1.5 / 8;
+/** 2.0 mm at 8 mm/stud: catches high-scrub opposing yaw transitions. */
+export const DEFAULT_MAX_DIRECT_FOOT_SLIP_STUDS = 2.0 / 8;
+const DEFAULT_TRANSITION_SAMPLES = 10;
 
 /**
  * Plans synchronized per-motor `runTarget` speeds so all moving actuators finish
@@ -140,4 +155,73 @@ export function maxMotorAngleErrorDeg(
     }
   }
   return maxErr;
+}
+
+export interface NeutralRoutingOptions extends CoordinatedMoveOptions {
+  readonly maxFootLiftStuds?: number;
+  readonly maxFootSlipStuds?: number;
+  readonly samples?: number;
+}
+
+/**
+ * Samples the planned direct motor-space transition and returns `true` when
+ * intermediate foot lift (non-coplanarity / diagonal rocking) or horizontal
+ * foot slip exceeds safe thresholds, indicating the move should route via
+ * neutral instead of going directly.
+ */
+export function shouldRouteViaNeutral(
+  config: RobotConfig,
+  currentMotors: Record<LegId, LegMotorAngles>,
+  targetMotors: Record<LegId, LegMotorAngles>,
+  worldFootAnchors: Record<LegId, Vec3>,
+  options: NeutralRoutingOptions = {}
+): boolean {
+  const plan = planCoordinatedMotorMoves(currentMotors, targetMotors, options);
+  if (plan.durationSec <= 0 || plan.moves.length === 0) {
+    return false;
+  }
+
+  const maxLiftStuds =
+    options.maxFootLiftStuds ?? DEFAULT_MAX_DIRECT_FOOT_LIFT_STUDS;
+  const maxSlipStuds =
+    options.maxFootSlipStuds ?? DEFAULT_MAX_DIRECT_FOOT_SLIP_STUDS;
+  const samples = Math.max(2, options.samples ?? DEFAULT_TRANSITION_SAMPLES);
+
+  for (let i = 1; i < samples; i++) {
+    const elapsed = (plan.durationSec * i) / samples;
+    const sampleMotors = cloneMotorsByLeg(currentMotors);
+    for (const move of plan.moves) {
+      const direction = Math.sign(move.deltaDeg);
+      const traveled = Math.min(
+        Math.abs(move.deltaDeg),
+        move.speedDegPerSec * elapsed
+      );
+      setActuatorAngle(
+        sampleMotors,
+        move.mapping.legId,
+        move.mapping.role,
+        move.startAngleDeg + direction * traveled
+      );
+    }
+
+    const solution = solveRobotFromMotorAngles(
+      config,
+      sampleMotors,
+      worldFootAnchors
+    );
+    for (const id of LEG_IDS) {
+      const contact = solution.legs[id].pointsWorld.contactPoint;
+      if (contact.z > maxLiftStuds) {
+        return true;
+      }
+      const anchor = worldFootAnchors[id];
+      if (
+        Math.hypot(contact.x - anchor.x, contact.y - anchor.y) > maxSlipStuds
+      ) {
+        return true;
+      }
+    }
+  }
+
+  return false;
 }

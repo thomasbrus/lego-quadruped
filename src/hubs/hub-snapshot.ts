@@ -221,7 +221,7 @@ export function buildDualHubSnapshot(
         getActuatorAngle(input.lastMotorAngles, entry.legId, entry.role);
       const speedDegPerSec = motor?.speed ?? 0;
       const busy = motor?.busy ?? false;
-      if (busy || Math.abs(speedDegPerSec) >= 1) {
+      if (busy) {
         isMoving = true;
       }
       const targetAngleDeg = input.targetMotorsByLeg
@@ -292,7 +292,7 @@ export function buildDualHubSnapshot(
     anySliderHomed: homedSliderCount > 0,
     allImusZeroed: zeroedImuCount === HUB_IDS.length,
     anyImuZeroed: zeroedImuCount > 0,
-    speedScale: input.speedScale,
+    speedScale: Number.isFinite(input.speedScale) ? input.speedScale : 1,
     lastTelemetryMs: input.lastTelemetryMs,
     hubs: managedHubs,
     motorsByLeg: cloneMotorsByLeg(input.lastMotorAngles),

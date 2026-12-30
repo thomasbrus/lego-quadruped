@@ -217,6 +217,7 @@ export class DualHubController {
   }
 
   public setSpeedScale(speedScale: number): boolean {
+    if (!Number.isFinite(speedScale)) return false;
     const next = clamp(speedScale, MIN_SPEED_SCALE, MAX_SPEED_SCALE);
     if (Math.abs(next - this.speedScale) < 1e-4) return false;
     this.speedScale = next;
@@ -826,7 +827,7 @@ export class DualHubController {
     store: AngleStore,
     storeKey: string,
     generation: number,
-    seedAsHomed: boolean
+    seedAngles?: readonly { readonly port: PortName; readonly angle: number }[]
   ): Promise<void> {
     const persistence = attachAnglePersistence(hub, {
       hubId: storeKey,
@@ -848,7 +849,12 @@ export class DualHubController {
     const restore = await persistence.ready;
     if (generation !== this.connectGeneration) return;
 
-    if (seedAsHomed) {
+    if (seedAngles) {
+      // Seed exact multi-turn angles after boot telemetry so rawOffset stays accurate.
+      await Promise.all(
+        seedAngles.map(({ port, angle }) => hub.motor(port).resetAngle(angle))
+      );
+      if (generation !== this.connectGeneration) return;
       await persistence.saveNow().catch(() => {});
       this.setHubSlidersStatus(hubId, "homed");
     } else {
@@ -899,18 +905,12 @@ export class DualHubController {
       return;
     }
 
-    if (seedAsHomed) {
-      // Seed exact multi-turn angles so simulation mode starts ready to drive.
-      await Promise.all(
-        hubMappings.map((entry, idx) =>
-          hub.motor(entry.port).resetAngle(initialAngles[idx])
-        )
-      );
-      if (generation !== this.connectGeneration) {
-        await hub.disconnect({ stopProgram: false }).catch(() => {});
-        return;
-      }
-    }
+    const seedAngles = seedAsHomed
+      ? hubMappings.map((entry, idx) => ({
+          port: entry.port,
+          angle: initialAngles[idx],
+        }))
+      : undefined;
 
     await this.attachHubSession(
       hubId,
@@ -918,7 +918,7 @@ export class DualHubController {
       this.simulationAngleStore,
       `sim-${hubId}-hub`,
       generation,
-      seedAsHomed
+      seedAngles
     );
   }
 
@@ -952,8 +952,7 @@ export class DualHubController {
         hub,
         this.getHardwareAngleStore(),
         `quadruped-${hubId}`,
-        generation,
-        false
+        generation
       );
     } catch {
       // User cancelled Web Bluetooth picker or connection failed; keep hub disconnected.
@@ -1027,7 +1026,7 @@ export class DualHubController {
         Math.round(
           getActuatorAngle(previousTargets, mapping.legId, mapping.role)
         ) !== targetAngleDeg;
-      const isActive = Boolean(motor?.busy) || Math.abs(motor?.speed ?? 0) >= 1;
+      const isActive = Boolean(motor?.busy);
       if (hadDifferentTarget || isActive) {
         preemptMoves.push({ mapping, targetAngleDeg });
       }
@@ -1265,6 +1264,21 @@ export class DualHubController {
     }
   }
 
+  private areHubSlidersHomed(hubId: HubId): boolean {
+    const sliderPorts = getSliderPortsForHub(hubId, this.mappings);
+    return (
+      sliderPorts.length > 0 &&
+      sliderPorts.every(
+        (port) => this.sliderHoming.get(getPortKey(hubId, port)) === "homed"
+      )
+    );
+  }
+
+  private async flushHubPersistence(hubId: HubId): Promise<void> {
+    if (!this.areHubSlidersHomed(hubId)) return;
+    await this.persistences[hubId]?.saveNow().catch(() => {});
+  }
+
   private detachSingleHub(hubId: HubId): Hub | null {
     this.connectingHubs[hubId] = false;
     this.flashProgress[hubId] = null;
@@ -1279,6 +1293,7 @@ export class DualHubController {
   }
 
   private async disconnectSingleHub(hubId: HubId): Promise<void> {
+    await this.flushHubPersistence(hubId);
     const hub = this.detachSingleHub(hubId);
     if (hub) {
       await hub.disconnect({ stopProgram: true }).catch(() => {});
@@ -1286,6 +1301,7 @@ export class DualHubController {
   }
 
   private async shutdownSingleHub(hubId: HubId): Promise<void> {
+    await this.flushHubPersistence(hubId);
     const hub = this.detachSingleHub(hubId);
     if (hub) {
       await hub.shutdown().catch(() => {

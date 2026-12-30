@@ -46,18 +46,23 @@ export {
   type ActuatorMapping,
   type ActuatorRole,
   type HardwareHighlight,
+  type HardwareHighlightGroup,
   type HubId,
   type MotorSize,
 } from "./mapping";
 export {
   DEFAULT_ANGLE_TOLERANCE_DEG,
+  DEFAULT_MAX_DIRECT_FOOT_LIFT_STUDS,
+  DEFAULT_MAX_DIRECT_FOOT_SLIP_STUDS,
   DEFAULT_MAX_MOTOR_SPEED_DEG_PER_SEC,
   DEFAULT_MIN_MOTOR_SPEED_DEG_PER_SEC,
   DEFAULT_MIN_MOVE_DURATION_SEC,
   maxMotorAngleErrorDeg,
   planCoordinatedMotorMoves,
+  shouldRouteViaNeutral,
   type CoordinatedMoveOptions,
   type CoordinatedMovePlan,
+  type NeutralRoutingOptions,
   type PlannedMotorMove,
 } from "./motion";
 export { type DualHubContextValue } from "./dual-hub-context";
