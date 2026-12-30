@@ -61,6 +61,10 @@ export type {
   BodyPosePresetId,
 } from "./pose-presets";
 export {
+  CALIBRATION_ACTIVE_LIGHT_COLOR,
+  CALIBRATION_ERROR_LIGHT_COLOR,
+  CALIBRATION_SOUND_CUE_SPECS,
+  CALIBRATION_SUCCESS_LIGHT_COLOR,
   EMPTY_DISPLAY_PIXELS,
   GAIT_FAULT_LIGHT_COLOR,
   GAIT_LIGHT_COLORS,
@@ -70,6 +74,7 @@ export {
   MATRIX_EXPRESSIONS,
   SOUND_CUE_SPECS,
   flattenDisplayMatrix,
+  getCalibrationSoundCueTones,
   getFootContactMatrix,
   getGaitDirectionMatrix,
   getGaitSoundCueTones,
@@ -83,7 +88,12 @@ export {
   getSpeedStepTones,
   orientDisplayMatrixForHubYaw,
 } from "./hub-effects";
-export type { GaitSoundCue, Matrix5x5, SoundCueSpec } from "./hub-effects";
+export type {
+  CalibrationSoundCue,
+  GaitSoundCue,
+  Matrix5x5,
+  SoundCueSpec,
+} from "./hub-effects";
 export {
   SEQUENCES,
   SEQUENCE_GROUPS,

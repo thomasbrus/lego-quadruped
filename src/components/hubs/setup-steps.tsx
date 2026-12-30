@@ -23,9 +23,11 @@ import {
   HUB_IDS,
   MAX_IMU_TARE_RAW_TILT_DEG,
   getActuatorCalibrationSpec,
+  getActuatorMotorSize,
+  isSameHardwareHighlight,
   type DualHubController,
   type DualHubSnapshot,
-  type HubId,
+  type HardwareHighlight,
   type SliderHomingStatus,
 } from "@/hubs";
 import { m } from "@/paraglide/messages";
@@ -47,7 +49,16 @@ import {
   getHomingBadgeVariant,
   getHomingStatusLabel,
 } from "./calibration-gauges";
-import { getConnectionStatusLabel, getHubTitle } from "./hub-labels";
+import {
+  getConnectionStatusLabel,
+  getHubTitle,
+  getMotorSizeLabel,
+} from "./hub-labels";
+import {
+  HubConnectionProgress,
+  PortBadge,
+  PortDeviceStatus,
+} from "./hub-telemetry";
 
 function summarizeLegSliderStatus(
   statuses: readonly SliderHomingStatus[]
@@ -99,15 +110,15 @@ export function ConnectStep({
   controller,
   snapshot,
   hasConnectedHub,
-  hoveredConnectHub,
-  onHoverHub,
+  hoveredConnectTarget,
+  onHoverTarget,
   onNext,
 }: {
   controller: DualHubController;
   snapshot: DualHubSnapshot;
   hasConnectedHub: boolean;
-  hoveredConnectHub: HubId | null;
-  onHoverHub: (hubId: HubId | null) => void;
+  hoveredConnectTarget: HardwareHighlight | null;
+  onHoverTarget: (target: HardwareHighlight | null) => void;
   onNext: () => void;
 }) {
   return (
@@ -136,70 +147,138 @@ export function ConnectStep({
             const isBusy =
               hub.connectionState === "connecting" ||
               hub.connectionState === "flashing";
-            const isSelected = hoveredConnectHub === hubId;
+            const hubTarget: HardwareHighlight = { kind: "hub", hubId };
+            const isHubHovered = hoveredConnectTarget?.hubId === hubId;
 
             return (
               <div
                 key={hubId}
-                onMouseEnter={() => onHoverHub(hubId)}
-                onMouseLeave={() => onHoverHub(null)}
+                onMouseEnter={() => onHoverTarget(hubTarget)}
+                onMouseLeave={() => onHoverTarget(null)}
                 className={cn(
-                  "flex items-center justify-between gap-3 rounded-lg border border-border/70 bg-background/60 p-3 transition-colors",
-                  isSelected && "border-primary/60 bg-primary/5"
+                  "flex flex-col gap-2.5 rounded-lg border border-border/70 bg-background/60 p-3 transition-colors",
+                  isHubHovered && "border-primary/60 bg-primary/5"
                 )}
               >
-                <div className="flex min-w-0 flex-col gap-1">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
                     <CpuIcon
-                      className="size-4 text-muted-foreground"
+                      className="size-4 shrink-0 text-muted-foreground"
                       aria-hidden="true"
                     />
-                    <Text variant="body" weight="medium">
+                    <Text variant="body" weight="medium" className="truncate">
                       {getHubTitle(hubId)}
                     </Text>
                     <Badge variant={isConnected ? "success" : "secondary"}>
                       {getConnectionStatusLabel(hub.connectionState)}
                     </Badge>
                   </div>
-                  {hub.battery && (
-                    <div className="flex items-center gap-1 pl-6">
-                      <BatteryIcon
-                        className="size-3.5 text-muted-foreground"
-                        aria-hidden="true"
-                      />
-                      <Text variant="mono">
-                        {m.hubs_battery_value({
-                          percent: hub.battery.percentage,
-                        })}
-                      </Text>
-                    </div>
-                  )}
+
+                  <div className="flex shrink-0 items-center gap-2.5">
+                    {hub.battery && (
+                      <div className="flex items-center gap-1">
+                        <BatteryIcon
+                          className="size-3.5 text-muted-foreground"
+                          aria-hidden="true"
+                        />
+                        <Text variant="mono">
+                          {m.hubs_battery_value({
+                            percent: hub.battery.percentage,
+                          })}
+                        </Text>
+                      </div>
+                    )}
+
+                    {isConnected ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          void controller.disconnectHub(hubId);
+                        }}
+                      >
+                        <UnplugIcon className="size-3.5" />
+                        {m.hubs_disconnect_button()}
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="default"
+                        size="sm"
+                        disabled={isBusy}
+                        onClick={() => {
+                          void controller.connectHub(hubId);
+                        }}
+                      >
+                        {isBusy ? (
+                          <LoaderCircleIcon
+                            className="size-3.5 animate-spin"
+                            aria-hidden="true"
+                          />
+                        ) : (
+                          <PlugIcon className="size-3.5" aria-hidden="true" />
+                        )}
+                        {m.hubs_connect_button()}
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
-                {isConnected ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      void controller.disconnectHub(hubId);
-                    }}
-                  >
-                    <UnplugIcon className="size-3.5" />
-                    {m.hubs_disconnect_button()}
-                  </Button>
-                ) : (
-                  <Button
-                    variant="default"
-                    size="sm"
-                    disabled={isBusy}
-                    onClick={() => {
-                      void controller.connectHub(hubId);
-                    }}
-                  >
-                    <PlugIcon className="size-3.5" />
-                    {m.hubs_connect_button()}
-                  </Button>
+                {isBusy && (
+                  <HubConnectionProgress flashProgress={hub.flashProgress} />
                 )}
+
+                <div className="grid grid-cols-2 gap-1.5 border-t border-border/60 pt-2.5">
+                  {hub.ports.map((port) => {
+                    const expectedSize = getActuatorMotorSize(port.role);
+                    const portTarget: HardwareHighlight = {
+                      kind: "port",
+                      hubId,
+                      port: port.port,
+                      legId: port.legId,
+                      role: port.role,
+                    };
+                    const isPortHovered = isSameHardwareHighlight(
+                      hoveredConnectTarget,
+                      portTarget
+                    );
+                    const hasIssue =
+                      port.deviceMatch === "missing" ||
+                      port.deviceMatch === "mismatch";
+
+                    return (
+                      <div
+                        key={port.port}
+                        onMouseEnter={() => onHoverTarget(portTarget)}
+                        onMouseLeave={() => onHoverTarget(hubTarget)}
+                        className={cn(
+                          "flex items-center justify-between gap-1.5 rounded-md border px-2 py-1.5 transition-colors",
+                          hasIssue
+                            ? "border-destructive/40 bg-destructive/5"
+                            : "border-border/60 bg-card/60",
+                          isPortHovered && "border-primary/60 bg-primary/10"
+                        )}
+                      >
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          <PortBadge port={port.port} size="sm" />
+                          <Text
+                            variant="caption"
+                            weight="medium"
+                            className="truncate"
+                          >
+                            {getMotorSizeLabel(expectedSize)}
+                          </Text>
+                        </div>
+                        {port.deviceMatch === "unknown" ? (
+                          <Text variant="mono" className="shrink-0">
+                            {m.hubs_not_available()}
+                          </Text>
+                        ) : (
+                          <PortDeviceStatus port={port} />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             );
           })}
@@ -224,7 +303,7 @@ export function HipsStep({
   config,
   controller,
   snapshot,
-  hasConnectedHub,
+  hasConnectedHip,
   allConnectedHipsCentered,
   hipConnectedByLeg,
   onNext,
@@ -232,7 +311,7 @@ export function HipsStep({
   config: RobotConfig;
   controller: DualHubController;
   snapshot: DualHubSnapshot;
-  hasConnectedHub: boolean;
+  hasConnectedHip: boolean;
   allConnectedHipsCentered: boolean;
   hipConnectedByLeg: ReadonlyMap<LegId, boolean>;
   onNext: () => void;
@@ -288,7 +367,7 @@ export function HipsStep({
             variant={allConnectedHipsCentered ? "outline" : "default"}
             size="lg"
             className="flex-1"
-            disabled={!hasConnectedHub || snapshot.isHoming}
+            disabled={!hasConnectedHip || snapshot.isHoming}
             onClick={() => {
               void controller.zeroHips();
             }}
@@ -299,7 +378,7 @@ export function HipsStep({
           <Button
             variant="outline"
             size="lg"
-            disabled={!hasConnectedHub || snapshot.isHoming}
+            disabled={!hasConnectedHip || snapshot.isHoming}
             onClick={() => {
               void controller.releaseHips();
             }}
@@ -327,7 +406,7 @@ export function HomeSlidersStep({
   config,
   controller,
   snapshot,
-  hasConnectedHub,
+  canHomeSliders,
   isRobotReady,
   overallSliderStatus,
   slidersByLeg,
@@ -338,7 +417,7 @@ export function HomeSlidersStep({
   config: RobotConfig;
   controller: DualHubController;
   snapshot: DualHubSnapshot;
-  hasConnectedHub: boolean;
+  canHomeSliders: boolean;
   isRobotReady: boolean;
   overallSliderStatus: SliderHomingStatus;
   slidersByLeg: ReadonlyMap<LegId, readonly SliderHomingStatus[]>;
@@ -408,7 +487,7 @@ export function HomeSlidersStep({
             variant={isRobotReady ? "outline" : "default"}
             size="lg"
             className="grow-3"
-            disabled={!hasConnectedHub || snapshot.isHoming}
+            disabled={!canHomeSliders || snapshot.isHoming}
             onMouseEnter={() => onHoverHomeButton(true)}
             onMouseLeave={() => onHoverHomeButton(false)}
             onFocus={() => onHoverHomeButton(true)}

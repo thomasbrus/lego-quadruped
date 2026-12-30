@@ -1,3 +1,5 @@
+import type { FlashProgress } from "pybricks-direct";
+
 import type {
   ActuatorRole,
   HubId,
@@ -24,6 +26,49 @@ export function getConnectionStatusLabel(
       return m.hubs_status_flashing();
     case "disconnected":
       return m.hubs_status_disconnected();
+  }
+}
+
+export function getConnectionProgressPercent(
+  flashProgress: FlashProgress | null
+): number {
+  if (!flashProgress) {
+    return 15;
+  }
+  switch (flashProgress.phase) {
+    case "checking":
+      return 30;
+    case "stopping":
+      return 40;
+    case "uploading":
+      return Math.max(
+        45,
+        Math.min(90, Math.round(45 + (flashProgress.percent / 100) * 45))
+      );
+    case "starting":
+      return 94;
+    case "ready":
+      return 100;
+  }
+}
+
+export function getConnectionPhaseLabel(
+  flashProgress: FlashProgress | null
+): string {
+  if (!flashProgress) {
+    return m.hubs_phase_connecting();
+  }
+  switch (flashProgress.phase) {
+    case "checking":
+      return m.hubs_phase_checking();
+    case "stopping":
+      return m.hubs_phase_stopping();
+    case "uploading":
+      return m.hubs_phase_uploading();
+    case "starting":
+      return m.hubs_phase_starting();
+    case "ready":
+      return m.hubs_phase_ready();
   }
 }
 

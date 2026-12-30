@@ -10,6 +10,7 @@ import {
   type AnglePersistenceHandle,
   type AngleStore,
   type DisplayImageInput,
+  type FlashProgress,
   type Hub,
   type HubImuSnapshot,
   type HubSnapshot,
@@ -20,13 +21,18 @@ import {
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import { HubSpeakerSynth } from "@/lib/audio";
 import {
+  CALIBRATION_ACTIVE_LIGHT_COLOR,
+  CALIBRATION_ERROR_LIGHT_COLOR,
+  CALIBRATION_SUCCESS_LIGHT_COLOR,
   LEG_IDS,
   clamp,
   computeNominalWorldFeet,
   createNeutralBodyPose,
+  getCalibrationSoundCueTones,
   jointsToMotorAngles,
   motorAnglesToJoints,
   solveRobotBodyPose,
+  type CalibrationSoundCue,
   type HubLightColor,
   type LegId,
   type LegMotorAngles,
@@ -35,6 +41,7 @@ import {
 
 import {
   MAX_IMU_TARE_RAW_TILT_DEG,
+  checkMotorDeviceMatch,
   clampMotorsToSoftLimits,
   getActuatorCalibrationSpec,
   getSimulatedDeviceIdForRole,
@@ -133,6 +140,10 @@ export class DualHubController {
   private readonly connectingHubs: Record<HubId, boolean> = {
     front: false,
     rear: false,
+  };
+  private readonly flashProgress: Record<HubId, FlashProgress | null> = {
+    front: null,
+    rear: null,
   };
   private readonly simulatedAngleStore = createMemoryAngleStore();
   private hardwareAngleStore: AngleStore | null = null;
@@ -337,37 +348,69 @@ export class DualHubController {
    * so legs can be assembled upright (upside down) at mechanical neutral.
    */
   public async zeroHips(hubId?: HubId): Promise<void> {
-    await this.runForConnectedHips(hubId, (hub, port) =>
+    const affectedHubs = await this.runForConnectedHips(hubId, (hub, port) =>
       hub.motor(port).runTarget(HIP_ZERO_SPEED_DEG_PER_SEC, 0, "hold")
     );
+    if (affectedHubs.length > 0) {
+      this.setCalibrationFeedback(
+        affectedHubs,
+        CALIBRATION_SUCCESS_LIGHT_COLOR,
+        "calibration-hips-zero"
+      );
+    }
   }
 
   /** Releases (coasts) connected hip motors after mechanical assembly. */
   public async releaseHips(hubId?: HubId): Promise<void> {
-    await this.runForConnectedHips(hubId, (hub, port) =>
+    const affectedHubs = await this.runForConnectedHips(hubId, (hub, port) =>
       hub.motor(port).stop("coast")
     );
+    if (affectedHubs.length > 0) {
+      this.setCalibrationFeedback(
+        affectedHubs,
+        null,
+        "calibration-hips-release"
+      );
+    }
   }
 
   private async runForConnectedHips(
     hubId: HubId | undefined,
     action: (hub: Hub, port: PortName) => Promise<unknown>
-  ): Promise<void> {
+  ): Promise<HubId[]> {
     const targetHubs = hubId ? [hubId] : HUB_IDS;
     const tasks: Promise<unknown>[] = [];
+    const affectedHubs: HubId[] = [];
 
     for (const id of targetHubs) {
       const hub = this.hubs[id];
       const snap = this.hubSnapshots[id];
       if (!hub || !snap) continue;
 
+      let hasMatchedHip = false;
       for (const entry of getHubMappings(id, this.mappings)) {
-        if (entry.role !== "hip" || !snap.motors[entry.port]) continue;
+        if (entry.role !== "hip") continue;
+        const motor = snap.motors[entry.port];
+        if (
+          checkMotorDeviceMatch(
+            "medium",
+            snap.connectionState === "connected",
+            Boolean(motor),
+            motor?.deviceId
+          ) !== "match"
+        ) {
+          continue;
+        }
+        hasMatchedHip = true;
         tasks.push(action(hub, entry.port).catch(() => {}));
+      }
+      if (hasMatchedHip) {
+        affectedHubs.push(id);
       }
     }
 
     await Promise.all(tasks);
+    return affectedHubs;
   }
 
   /**
@@ -397,29 +440,66 @@ export class DualHubController {
       );
     }
 
-    const hubTasks: Promise<void>[] = [];
+    const hubTasks: Promise<{ id: HubId; ok: boolean }>[] = [];
+    const activeHubs: HubId[] = [];
 
     for (const id of targetHubs) {
       const hub = this.hubs[id];
       const snap = this.hubSnapshots[id];
-      if (!hub || !snap) continue;
+      if (!hub || !snap || snap.connectionState !== "connected") continue;
 
       const sliderEntries = getHubMappings(id, this.mappings).filter(
-        (entry) => entry.role !== "hip" && Boolean(snap.motors[entry.port])
+        (entry) => entry.role !== "hip"
       );
       if (sliderEntries.length === 0) continue;
+
+      const allSlidersMatched = sliderEntries.every((entry) => {
+        const motor = snap.motors[entry.port];
+        return (
+          checkMotorDeviceMatch(
+            "large",
+            true,
+            Boolean(motor),
+            motor?.deviceId
+          ) === "match"
+        );
+      });
+      if (!allSlidersMatched) continue;
 
       for (const entry of sliderEntries) {
         this.sliderHoming.set(getPortKey(id, entry.port), "homing");
       }
 
+      activeHubs.push(id);
       hubTasks.push(
         this.homeHubSliders(id, hub, sliderEntries, neutralByLeg, generation)
       );
     }
 
+    if (activeHubs.length > 0) {
+      this.setCalibrationFeedback(
+        activeHubs,
+        CALIBRATION_ACTIVE_LIGHT_COLOR,
+        "calibration-start"
+      );
+    }
+
     this.emit();
-    await Promise.all(hubTasks);
+    const outcomes = await Promise.all(hubTasks);
+    if (generation !== this.homingGeneration || outcomes.length === 0) return;
+
+    const succeededHubs = outcomes.filter((o) => o.ok).map((o) => o.id);
+    const failedHubs = outcomes.filter((o) => !o.ok).map((o) => o.id);
+    for (const id of succeededHubs) {
+      this.setHubLight(id, CALIBRATION_SUCCESS_LIGHT_COLOR);
+    }
+    for (const id of failedHubs) {
+      this.setHubLight(id, CALIBRATION_ERROR_LIGHT_COLOR);
+    }
+    this.playCalibrationSound(
+      activeHubs,
+      failedHubs.length > 0 ? "calibration-error" : "calibration-done"
+    );
   }
 
   private async homeHubSliders(
@@ -428,7 +508,7 @@ export class DualHubController {
     sliderEntries: readonly ActuatorMapping[],
     neutralByLeg: Record<LegId, LegMotorAngles>,
     generation: number
-  ): Promise<void> {
+  ): Promise<{ id: HubId; ok: boolean }> {
     const results = await Promise.all(
       sliderEntries.map(async (entry): Promise<boolean> => {
         const key = getPortKey(id, entry.port);
@@ -472,9 +552,12 @@ export class DualHubController {
       })
     );
 
-    if (generation !== this.homingGeneration) return;
+    if (generation !== this.homingGeneration) {
+      return { id, ok: false };
+    }
 
-    if (results.every(Boolean)) {
+    const allOk = results.every(Boolean);
+    if (allOk) {
       await Promise.all(
         sliderEntries.map(async (entry) => {
           const neutralAngle = Math.round(
@@ -486,7 +569,9 @@ export class DualHubController {
             .catch(() => {});
         })
       );
-      if (generation !== this.homingGeneration) return;
+      if (generation !== this.homingGeneration) {
+        return { id, ok: false };
+      }
       for (const entry of sliderEntries) {
         this.sliderHoming.set(getPortKey(id, entry.port), "homed");
       }
@@ -499,6 +584,7 @@ export class DualHubController {
       });
     }
     this.emit();
+    return { id, ok: allOk };
   }
 
   /**
@@ -570,12 +656,20 @@ export class DualHubController {
         Math.abs(imu.pitch) > MAX_IMU_TARE_RAW_TILT_DEG ||
         Math.abs(imu.roll) > MAX_IMU_TARE_RAW_TILT_DEG
       ) {
+        this.setCalibrationFeedback(
+          initialHubs.map((entry) => entry.id),
+          CALIBRATION_ERROR_LIGHT_COLOR,
+          "calibration-error"
+        );
         return { ok: false, reason: "tilt-too-large" };
       }
     }
 
     const generation = ++this.imuZeroGeneration;
     this.isZeroingImu = true;
+    for (const { id } of initialHubs) {
+      this.setHubLight(id, CALIBRATION_ACTIVE_LIGHT_COLOR);
+    }
     this.emit();
 
     const sums = new Map<
@@ -626,6 +720,11 @@ export class DualHubController {
         Math.abs(pitchDeg) > MAX_IMU_TARE_RAW_TILT_DEG ||
         Math.abs(rollDeg) > MAX_IMU_TARE_RAW_TILT_DEG
       ) {
+        this.setCalibrationFeedback(
+          initialHubs.map((entry) => entry.id),
+          CALIBRATION_ERROR_LIGHT_COLOR,
+          "calibration-error"
+        );
         this.emit();
         return { ok: false, reason: "tilt-too-large" };
       }
@@ -645,6 +744,11 @@ export class DualHubController {
       }
     }
 
+    this.setCalibrationFeedback(
+      averaged.map((entry) => entry.id),
+      CALIBRATION_SUCCESS_LIGHT_COLOR,
+      "calibration-done"
+    );
     this.emit();
     return { ok: true };
   }
@@ -718,6 +822,11 @@ export class DualHubController {
         hubId,
         restore.status === "restored" ? "homed" : "unhomed"
       );
+      this.setCalibrationFeedback(
+        [hubId],
+        CALIBRATION_SUCCESS_LIGHT_COLOR,
+        "calibration-connect"
+      );
     }
 
     this.syncFromTelemetry();
@@ -785,12 +894,18 @@ export class DualHubController {
     if (generation !== this.connectGeneration) return;
 
     this.connectingHubs[hubId] = true;
+    this.flashProgress[hubId] = null;
     this.emit();
 
     try {
       const hub = await connectHub({
         transport: webBluetoothTransport(),
         fastStart: true,
+        onFlashProgress: (progress) => {
+          if (generation !== this.connectGeneration) return;
+          this.flashProgress[hubId] = progress;
+          this.emit();
+        },
       });
 
       if (generation !== this.connectGeneration) {
@@ -812,6 +927,7 @@ export class DualHubController {
     } finally {
       if (generation === this.connectGeneration) {
         this.connectingHubs[hubId] = false;
+        this.flashProgress[hubId] = null;
         this.emit();
       }
     }
@@ -979,6 +1095,28 @@ export class DualHubController {
     this.speakerSynth.stop();
   }
 
+  private playCalibrationSound(
+    hubs: readonly HubId[],
+    cue: CalibrationSoundCue
+  ): void {
+    const soundHub = hubs.includes("front") ? "front" : hubs[0];
+    if (!soundHub) return;
+    this.playHubSound(soundHub, getCalibrationSoundCueTones(cue));
+  }
+
+  private setCalibrationFeedback(
+    hubs: readonly HubId[],
+    color: HubLightColor | null,
+    cue?: CalibrationSoundCue
+  ): void {
+    for (const id of hubs) {
+      this.setHubLight(id, color);
+    }
+    if (cue) {
+      this.playCalibrationSound(hubs, cue);
+    }
+  }
+
   public clearHubEffects(): void {
     this.clearHubLights();
     this.clearHubDisplays();
@@ -989,11 +1127,13 @@ export class DualHubController {
     this.homingGeneration++;
     this.targetMotorsByLeg = null;
     this.stopHubSound();
+    let wasHoming = false;
     for (const entry of this.mappings) {
       if (entry.role !== "hip") {
         const key = getPortKey(entry.hubId, entry.port);
         if (this.sliderHoming.get(key) === "homing") {
           this.sliderHoming.set(key, "unhomed");
+          wasHoming = true;
         }
       }
       const hub = this.hubs[entry.hubId];
@@ -1002,6 +1142,9 @@ export class DualHubController {
         .motor(entry.port)
         .stop("brake")
         .catch(() => {});
+    }
+    if (wasHoming) {
+      this.clearHubLights();
     }
     this.emit();
   }
@@ -1022,6 +1165,7 @@ export class DualHubController {
 
   private async disconnectSingleHub(hubId: HubId): Promise<void> {
     this.connectingHubs[hubId] = false;
+    this.flashProgress[hubId] = null;
     this.persistences[hubId]?.dispose();
     this.persistences[hubId] = null;
     this.unsubscribers[hubId]?.();
@@ -1113,6 +1257,7 @@ export class DualHubController {
       mappings: this.mappings,
       hubSnapshots: this.hubSnapshots,
       connectingHubs: this.connectingHubs,
+      flashProgress: this.flashProgress,
       sliderHoming: this.sliderHoming,
       activeImuTares: this.getActiveImuTares(),
       isZeroingImu: this.isZeroingImu,

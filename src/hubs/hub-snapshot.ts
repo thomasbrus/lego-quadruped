@@ -1,4 +1,5 @@
 import type {
+  FlashProgress,
   HubBatterySnapshot,
   HubConnectionState,
   HubDisplaySnapshot,
@@ -64,6 +65,7 @@ export interface ManagedHubSnapshot {
   readonly name: string;
   readonly mode: HubTransportMode;
   readonly connectionState: HubConnectionState;
+  readonly flashProgress: FlashProgress | null;
   readonly battery: HubBatterySnapshot | null;
   readonly imu: HubImuSnapshot | null;
   readonly rawImu: HubImuSnapshot | null;
@@ -99,6 +101,7 @@ function createEmptyHubSnapshot(
   hubId: HubId,
   mode: HubTransportMode,
   connectionState: HubConnectionState,
+  flashProgress: FlashProgress | null,
   initialMotors: Record<LegId, LegMotorAngles>,
   mappings: readonly ActuatorMapping[],
   sliderHoming: ReadonlyMap<string, SliderHomingStatus>,
@@ -110,6 +113,7 @@ function createEmptyHubSnapshot(
     name: hubId === "front" ? "Front Hub" : "Rear Hub",
     mode,
     connectionState,
+    flashProgress,
     battery: null,
     imu: null,
     rawImu: null,
@@ -146,6 +150,7 @@ export interface BuildDualHubSnapshotInput {
   readonly mappings: readonly ActuatorMapping[];
   readonly hubSnapshots: Record<HubId, HubSnapshot | null>;
   readonly connectingHubs: Record<HubId, boolean>;
+  readonly flashProgress: Record<HubId, FlashProgress | null>;
   readonly sliderHoming: ReadonlyMap<string, SliderHomingStatus>;
   readonly activeImuTares: Record<HubId, ImuTareOffset | null>;
   readonly isZeroingImu: boolean;
@@ -181,10 +186,19 @@ export function buildDualHubSnapshot(
     const imuTare = input.activeImuTares[hubId];
 
     if (!raw) {
+      const progress = input.connectingHubs[hubId]
+        ? input.flashProgress[hubId]
+        : null;
+      const connectionState: HubConnectionState = input.connectingHubs[hubId]
+        ? progress?.phase === "uploading"
+          ? "flashing"
+          : "connecting"
+        : "disconnected";
       managedHubs[hubId] = createEmptyHubSnapshot(
         hubId,
         input.mode,
-        input.connectingHubs[hubId] ? "connecting" : "disconnected",
+        connectionState,
+        progress,
         input.lastMotorAngles,
         input.mappings,
         input.sliderHoming,
@@ -248,6 +262,7 @@ export function buildDualHubSnapshot(
       name: raw.name || (hubId === "front" ? "Front Hub" : "Rear Hub"),
       mode: input.mode,
       connectionState: raw.connectionState,
+      flashProgress: null,
       battery: raw.battery,
       imu: applyImuTare(raw.imu, imuTare),
       rawImu: raw.imu,

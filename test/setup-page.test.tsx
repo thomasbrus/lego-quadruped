@@ -1,6 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+
+import { HubConnectionProgress } from "@/components/hubs/hub-telemetry";
 
 import { renderApp } from "./render";
 
@@ -197,5 +199,56 @@ describe("SetupPage", () => {
     expect(
       screen.queryByRole("button", { name: "Reset" })
     ).not.toBeInTheDocument();
+  });
+
+  it("shows per-hub ports with motor match checks on the Connect step and renders connection progress", async () => {
+    const user = userEvent.setup();
+    renderApp("/setup");
+
+    const stepper = await screen.findByRole("navigation", {
+      name: "Calibration",
+    });
+
+    await waitFor(() => {
+      expect(
+        within(screen.getByRole("banner")).getByText("2/2")
+      ).toBeInTheDocument();
+    });
+
+    await user.click(within(stepper).getByRole("button", { name: /Connect/ }));
+
+    const calibrationSection = screen.getByRole("region", {
+      name: "Calibration",
+    });
+    // Both hubs are connected in simulated mode with 6 matching motors each (12 total)
+    expect(
+      within(calibrationSection).getAllByRole("img", {
+        name: /Motor/i,
+      })
+    ).toHaveLength(12);
+    expect(within(calibrationSection).getAllByText("Medium")).toHaveLength(4);
+    expect(within(calibrationSection).getAllByText("Large")).toHaveLength(8);
+
+    // HubConnectionProgress renders an accessible progressbar and percentage across phases
+    const { rerender } = render(<HubConnectionProgress flashProgress={null} />);
+    expect(
+      screen.getByRole("progressbar", { name: "Connecting…" })
+    ).toHaveAttribute("aria-valuenow", "15");
+    expect(screen.getByText("15%")).toBeInTheDocument();
+
+    rerender(
+      <HubConnectionProgress
+        flashProgress={{
+          phase: "uploading",
+          bytesSent: 500,
+          totalBytes: 1000,
+          percent: 50,
+        }}
+      />
+    );
+    expect(
+      screen.getByRole("progressbar", { name: "Uploading runtime…" })
+    ).toHaveAttribute("aria-valuenow", "68");
+    expect(screen.getByText("68%")).toBeInTheDocument();
   });
 });

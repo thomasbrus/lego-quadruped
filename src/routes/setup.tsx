@@ -3,6 +3,7 @@ import { cn } from "cn";
 import {
   BatteryIcon,
   CpuIcon,
+  LoaderCircleIcon,
   OctagonXIcon,
   PlugIcon,
   UnplugIcon,
@@ -20,10 +21,12 @@ import {
 } from "@/components/hubs/hub-labels";
 import { HubSetupWizard } from "@/components/hubs/hub-setup-wizard";
 import {
+  HubConnectionProgress,
   LegPortGroup,
   MotorAngleReadout,
   MotorSizeChip,
   PortBadge,
+  PortDeviceStatus,
 } from "@/components/hubs/hub-telemetry";
 import { PageShell } from "@/components/layout/page-shell";
 import { Badge } from "@/components/ui/badge";
@@ -124,12 +127,7 @@ function MotorTestRow({
           {getRoleLabel(port.role)}
         </Text>
         <MotorSizeChip motorSize={motorSize} />
-        {port.deviceMatch === "mismatch" && (
-          <Badge variant="destructive">{m.hubs_port_mismatch()}</Badge>
-        )}
-        {port.deviceMatch === "missing" && (
-          <Badge variant="destructive">{m.hubs_port_missing()}</Badge>
-        )}
+        <PortDeviceStatus port={port} />
         {unhomedBadgeStatus && (
           <Badge
             variant={
@@ -239,11 +237,20 @@ function HubSetupCard({
             disabled={isBusy}
             onClick={() => onConnect(hub.id)}
           >
-            <PlugIcon className="size-3.5" />
+            {isBusy ? (
+              <LoaderCircleIcon
+                className="size-3.5 animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <PlugIcon className="size-3.5" aria-hidden="true" />
+            )}
             {m.hubs_connect_button()}
           </Button>
         )}
       </div>
+
+      {isBusy && <HubConnectionProgress flashProgress={hub.flashProgress} />}
 
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-1.5">

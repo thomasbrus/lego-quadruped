@@ -12,7 +12,6 @@ import {
   type DualHubController,
   type DualHubSnapshot,
   type HardwareHighlight,
-  type HubId,
   type SliderHomingStatus,
 } from "@/hubs";
 import { m } from "@/paraglide/messages";
@@ -105,9 +104,8 @@ export function HubSetupWizard({
   const nominalFeet = computeNominalWorldFeet(config);
 
   const [manualStep, setManualStep] = useState<CalibrationStepId | null>(null);
-  const [hoveredConnectHub, setHoveredConnectHub] = useState<HubId | null>(
-    null
-  );
+  const [hoveredConnectTarget, setHoveredConnectTarget] =
+    useState<HardwareHighlight | null>(null);
   const [isHoveringHomeButton, setIsHoveringHomeButton] = useState(false);
   const [imuZeroError, setImuZeroError] = useState<
     "no-imu" | "tilt-too-large" | null
@@ -155,21 +153,24 @@ export function HubSetupWizard({
 
   for (const hubId of HUB_IDS) {
     const hub = snapshot.hubs[hubId];
-    const connected = hub.connectionState === "connected";
+    const isHubConnected = hub.connectionState === "connected";
     for (const port of hub.ports) {
+      const isMotorMatched = isHubConnected && port.deviceMatch === "match";
       if (port.role === "hip") {
-        hipConnectedByLeg.set(port.legId, connected);
+        hipConnectedByLeg.set(port.legId, isMotorMatched);
       } else if (port.homingStatus) {
         const list = slidersByLeg.get(port.legId) ?? [];
         list.push(port.homingStatus);
         slidersByLeg.set(port.legId, list);
-        sliderConnectedByLeg.set(port.legId, connected);
+        const prev = sliderConnectedByLeg.get(port.legId) ?? true;
+        sliderConnectedByLeg.set(port.legId, prev && isMotorMatched);
       }
     }
   }
 
+  const hasConnectedHip = Array.from(hipConnectedByLeg.values()).some(Boolean);
   const allConnectedHipsCentered =
-    hasConnectedHub &&
+    hasConnectedHip &&
     LEG_IDS.every((legId) => {
       if (!hipConnectedByLeg.get(legId)) return true;
       const joints = motorAnglesToJoints(
@@ -179,6 +180,17 @@ export function HubSetupWizard({
       );
       return Math.abs(joints.hipRollDeg) <= 1;
     });
+
+  const connectedHubs = HUB_IDS.map((hubId) => snapshot.hubs[hubId]).filter(
+    (hub) => hub.connectionState === "connected"
+  );
+  const canHomeSliders =
+    connectedHubs.length > 0 &&
+    connectedHubs.every((hub) =>
+      hub.ports
+        .filter((port) => port.role !== "hip")
+        .every((port) => port.deviceMatch === "match")
+    );
 
   const overallSliderStatus: SliderHomingStatus = snapshot.isHoming
     ? "homing"
@@ -192,9 +204,7 @@ export function HubSetupWizard({
 
   const previewHighlight: HardwareHighlight | null =
     externalHighlight ??
-    (activeStep === "connect" && hoveredConnectHub
-      ? { kind: "hub", hubId: hoveredConnectHub }
-      : null);
+    (activeStep === "connect" ? hoveredConnectTarget : null);
 
   const showHomeGhost =
     activeStep === "home" && (isHoveringHomeButton || snapshot.isHoming);
@@ -256,7 +266,7 @@ export function HubSetupWizard({
 
       <div className="grid grid-cols-1 overflow-hidden rounded-lg border border-border bg-card lg:grid-cols-12">
         {/* Live 3D Visual Stage */}
-        <div className="relative flex h-72 min-h-0 flex-col border-b border-border bg-[#141518] lg:col-span-7 lg:h-full lg:min-h-[420px] lg:border-r lg:border-b-0">
+        <div className="relative flex h-72 min-h-0 flex-col border-b border-border bg-[#141518] lg:col-span-7 lg:h-full lg:min-h-72 lg:border-r lg:border-b-0">
           <RobotViewport
             config={config}
             solution={actualSolution}
@@ -265,7 +275,7 @@ export function HubSetupWizard({
             hubIndicators={snapshot.hubs}
             highlight={previewHighlight}
             onClearHighlight={() => {
-              setHoveredConnectHub(null);
+              setHoveredConnectTarget(null);
               onClearExternalHighlight();
             }}
             showAxes={false}
@@ -283,8 +293,8 @@ export function HubSetupWizard({
               controller={controller}
               snapshot={snapshot}
               hasConnectedHub={hasConnectedHub}
-              hoveredConnectHub={hoveredConnectHub}
-              onHoverHub={setHoveredConnectHub}
+              hoveredConnectTarget={hoveredConnectTarget}
+              onHoverTarget={setHoveredConnectTarget}
               onNext={() => selectStep("hips")}
             />
           )}
@@ -293,7 +303,7 @@ export function HubSetupWizard({
               config={config}
               controller={controller}
               snapshot={snapshot}
-              hasConnectedHub={hasConnectedHub}
+              hasConnectedHip={hasConnectedHip}
               allConnectedHipsCentered={allConnectedHipsCentered}
               hipConnectedByLeg={hipConnectedByLeg}
               onNext={() => selectStep("home")}
@@ -304,7 +314,7 @@ export function HubSetupWizard({
               config={config}
               controller={controller}
               snapshot={snapshot}
-              hasConnectedHub={hasConnectedHub}
+              canHomeSliders={canHomeSliders}
               isRobotReady={isRobotReady}
               overallSliderStatus={overallSliderStatus}
               slidersByLeg={slidersByLeg}

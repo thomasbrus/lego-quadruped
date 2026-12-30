@@ -449,3 +449,47 @@ export function getGaitTypeSoundCue(gaitType: GaitType): GaitSoundCue {
       return "gait-trot";
   }
 }
+
+export const CALIBRATION_ACTIVE_LIGHT_COLOR: HubLightColor = {
+  h: 40,
+  s: 100,
+  v: 90,
+};
+
+export const CALIBRATION_SUCCESS_LIGHT_COLOR: HubLightColor = {
+  h: 140,
+  s: 90,
+  v: 85,
+};
+
+export const CALIBRATION_ERROR_LIGHT_COLOR: HubLightColor = {
+  h: 0,
+  s: 100,
+  v: 100,
+};
+
+export type CalibrationSoundCue =
+  | "calibration-connect"
+  | "calibration-hips-zero"
+  | "calibration-hips-release"
+  | "calibration-start"
+  | "calibration-done"
+  | "calibration-error";
+
+export const CALIBRATION_SOUND_CUE_SPECS: Readonly<
+  Record<CalibrationSoundCue, SoundCueSpec>
+> = {
+  "calibration-connect": { notes: ["C5/32", "G5/32"], tempo: 175 },
+  "calibration-hips-zero": { notes: ["E5/32", "A5/32"], tempo: 185 },
+  "calibration-hips-release": { notes: ["A5/32", "E5/32"], tempo: 185 },
+  "calibration-start": { notes: ["D5/32", "F5/32"], tempo: 185 },
+  "calibration-done": { notes: ["C5/32", "E5/32", "G5/16"], tempo: 175 },
+  "calibration-error": { notes: ["D4/16", "R/32", "D4/16"], tempo: 155 },
+};
+
+export function getCalibrationSoundCueTones(
+  cue: CalibrationSoundCue
+): readonly SpeakerTone[] {
+  const spec = CALIBRATION_SOUND_CUE_SPECS[cue];
+  return parseNotesToTones(spec.notes, spec.tempo);
+}
