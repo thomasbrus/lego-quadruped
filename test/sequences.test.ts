@@ -11,6 +11,7 @@ import {
   SOUND_CUE_SPECS,
   analyzeRobotStability,
   computeNominalWorldFeet,
+  computeStandingHeightRange,
   createNeutralBodyPose,
   getMatrixExpressionPixels,
   getSequenceDefinition,
@@ -61,12 +62,15 @@ describe("sequences kinematics", () => {
     }
   });
 
-  it("shifts weight stably before lifting a paw in wave", () => {
+  it("shifts weight stably before lifting a paw and swings FR hip widely in wave", () => {
     const def = getSequenceDefinition("wave")!;
     const steps = resolveSequenceSteps(DEFAULT_ROBOT_CONFIG, def)!;
     expect(steps).not.toBeNull();
 
     let sawLiftedStep = false;
+    let minHipRollDeg = Infinity;
+    let maxHipRollDeg = -Infinity;
+    let maxClearanceZ = 0;
     for (let i = 0; i < steps.length; i++) {
       const step = steps[i]!;
       const liftedLegs = LEG_IDS.filter((leg) => !step.groundedFeet[leg]);
@@ -74,6 +78,14 @@ describe("sequences kinematics", () => {
         sawLiftedStep = true;
         expect(liftedLegs).toHaveLength(1);
         expect(i).toBeGreaterThan(0);
+
+        const hipRollDeg = step.solution.legs.FR.joints.hipRollDeg;
+        minHipRollDeg = Math.min(minHipRollDeg, hipRollDeg);
+        maxHipRollDeg = Math.max(maxHipRollDeg, hipRollDeg);
+        maxClearanceZ = Math.max(
+          maxClearanceZ,
+          step.worldFeet.FR.z - DEFAULT_ROBOT_CONFIG.leg.tireRadius
+        );
 
         const stability = analyzeRobotStability(
           DEFAULT_ROBOT_CONFIG,
@@ -84,6 +96,27 @@ describe("sequences kinematics", () => {
       }
     }
     expect(sawLiftedStep).toBe(true);
+    expect(minHipRollDeg).toBeLessThan(-20);
+    expect(maxHipRollDeg).toBeGreaterThan(20);
+    expect(maxHipRollDeg - minHipRollDeg).toBeGreaterThan(50);
+    expect(maxClearanceZ).toBeGreaterThan(5.0);
+  });
+
+  it("keeps the rear down while tilting the front up during push-ups", () => {
+    const def = getSequenceDefinition("push-ups")!;
+    const steps = resolveSequenceSteps(DEFAULT_ROBOT_CONFIG, def)!;
+    const heightRange = computeStandingHeightRange(DEFAULT_ROBOT_CONFIG);
+
+    const liftSteps = steps.filter((step) => step.effects?.sound === "lift");
+    expect(liftSteps.length).toBeGreaterThan(0);
+
+    for (const step of liftSteps) {
+      expect(step.bodyPose.orientation.pitch).toBeLessThan(-4);
+      const frontHipZ = step.solution.legs.FL.pointsWorld.hipOrigin.z;
+      const rearHipZ = step.solution.legs.RL.pointsWorld.hipOrigin.z;
+      expect(rearHipZ).toBeLessThanOrEqual(heightRange.min + 0.1);
+      expect(frontHipZ - rearHipZ).toBeGreaterThan(2.0);
+    }
   });
 
   it("uses 2 left-to-right steps for look-around", () => {

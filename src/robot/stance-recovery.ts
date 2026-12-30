@@ -1,5 +1,6 @@
 import { solveRobotBodyPose } from "./body-pose";
 import {
+  buildLiftCandidates,
   computeWorldFeetForBodyPose,
   estimateStanceCenterPose,
   legDisplacementFromNominal,
@@ -124,13 +125,7 @@ export function planRecoveryFootStep(
 ): RecoveryFootStepPlan | null {
   const currentFoot = worldFeet[legId];
   const groundedMask = createGroundedFeetExcept([legId]);
-  const liftCandidates = [
-    envelope.stepHeight,
-    Number((envelope.stepHeight * 0.75).toFixed(2)),
-    0.8,
-    0.6,
-    0.4,
-  ];
+  const liftCandidates = buildLiftCandidates(envelope.stepHeight, 0.4);
 
   for (const liftHeight of liftCandidates) {
     const liftZ = config.leg.tireRadius + liftHeight;

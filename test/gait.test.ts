@@ -15,6 +15,7 @@ import {
   computeImuLevelingOrientation,
   computeNextFootholdWorld,
   computeNominalWorldFeet,
+  computeStandingHeightRange,
   computeTrotPairFootholds,
   computeWalkEnvelope,
   computeWeightShiftPose,
@@ -70,9 +71,10 @@ describe("crawl gait math and workspace", () => {
   const nominalFeet = computeNominalWorldFeet(config);
 
   it("derives an optimal walking envelope within the robot standing range", () => {
+    const range = computeStandingHeightRange(config);
     const envelope = computeWalkEnvelope(config);
-    expect(envelope.walkHeight).toBeGreaterThan(12.2);
-    expect(envelope.walkHeight).toBeLessThan(13.3);
+    expect(envelope.walkHeight).toBeGreaterThan(range.min + 0.5);
+    expect(envelope.walkHeight).toBeLessThan(range.max - 0.3);
     expect(envelope.stepHeight).toBeGreaterThanOrEqual(0.8);
     expect(envelope.stepLengthX).toBeGreaterThanOrEqual(1.4);
   });
@@ -256,6 +258,9 @@ describe("crawl gait math and workspace", () => {
       envelope
     );
     expect(step).not.toBeNull();
+    expect(step!.liftedStartFoot.z).toBeGreaterThanOrEqual(
+      config.leg.tireRadius + 0.6
+    );
     expect(step!.landingFoot.z).toBeCloseTo(config.leg.tireRadius, 5);
   });
 
@@ -807,4 +812,46 @@ describe("GaitController with simulated hubs", () => {
     expect(flLifted[4][0]).toBe(100);
     expect(flLifted[4][4]).toBe(100);
   });
+
+  it("advances gait phases when hardware motors settle within Pybricks target tolerance (> 3° off target)", async () => {
+    const hubController = new DualHubController(createNeutralMotors());
+    const gaitController = new GaitController(hubController);
+
+    try {
+      await hubController.connectSimulation(createNeutralMotors());
+      gaitController.setSpeedScale(1);
+
+      // Simulate real-hardware motor steady-state offset (5° short of target on FL hip)
+      // after runTarget finishes with STATUS_DONE and busy=false.
+      const originalMoveToTargets =
+        hubController.moveToTargets.bind(hubController);
+      vi.spyOn(hubController, "moveToTargets").mockImplementation(
+        (targets, options) => {
+          const offsetTargets: Record<LegId, LegMotorAngles> = {
+            ...targets,
+            FL: {
+              ...targets.FL,
+              hipDeg: targets.FL.hipDeg - 5,
+            },
+          };
+          return originalMoveToTargets(offsetTargets, options);
+        }
+      );
+
+      gaitController.start({ vx: 1, vy: 0, yawRate: 0 });
+      await waitFor(
+        () =>
+          gaitController.getSnapshot().stepCount >= 5 ||
+          !gaitController.getSnapshot().active,
+        12000
+      );
+
+      const snap = gaitController.getSnapshot();
+      expect(snap.fault).toBeNull();
+      expect(snap.stepCount).toBeGreaterThanOrEqual(5);
+    } finally {
+      gaitController.dispose();
+      await hubController.disconnectAll();
+    }
+  }, 20000);
 });

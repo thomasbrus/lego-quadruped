@@ -59,6 +59,7 @@ export {
   DEFAULT_MIN_MOVE_DURATION_SEC,
   maxMotorAngleErrorDeg,
   planCoordinatedMotorMoves,
+  resolveActuatorMaxSpeedDegPerSec,
   shouldRouteViaNeutral,
   type CoordinatedMoveOptions,
   type CoordinatedMovePlan,

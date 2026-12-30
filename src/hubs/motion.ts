@@ -2,6 +2,7 @@ import {
   LEG_IDS,
   clamp,
   solveRobotFromMotorAngles,
+  type DriveConfig,
   type LegId,
   type LegMotorAngles,
   type RobotConfig,
@@ -14,6 +15,7 @@ import {
   getActuatorAngle,
   setActuatorAngle,
   type ActuatorMapping,
+  type ActuatorRole,
 } from "./mapping";
 
 export interface PlannedMotorMove {
@@ -55,6 +57,28 @@ export const DEFAULT_MAX_DIRECT_FOOT_LIFT_STUDS = 1.5 / 8;
 /** 2.0 mm at 8 mm/stud: catches high-scrub opposing yaw transitions. */
 export const DEFAULT_MAX_DIRECT_FOOT_SLIP_STUDS = 2.0 / 8;
 const DEFAULT_TRANSITION_SAMPLES = 10;
+
+/**
+ * Resolves the effective max motor speed for an actuator by combining any
+ * configured drive cap with the motor's reported hardware speed limit.
+ */
+export function resolveActuatorMaxSpeedDegPerSec(
+  drive: DriveConfig,
+  role: ActuatorRole,
+  hardwareLimitDegPerSec?: number
+): number | undefined {
+  const transmission = role === "hip" ? drive.hip : drive.wormSlider;
+  const driveCap = transmission.maxMotorSpeedDegPerSec;
+  const hasHardware =
+    hardwareLimitDegPerSec !== undefined && hardwareLimitDegPerSec > 0;
+  const hasDriveCap = driveCap !== undefined && driveCap > 0;
+  if (hasHardware && hasDriveCap) {
+    return Math.min(hardwareLimitDegPerSec, driveCap);
+  }
+  if (hasDriveCap) return driveCap;
+  if (hasHardware) return hardwareLimitDegPerSec;
+  return undefined;
+}
 
 /**
  * Plans synchronized per-motor `runTarget` speeds so all moving actuators finish
@@ -176,7 +200,11 @@ export function shouldRouteViaNeutral(
   worldFootAnchors: Record<LegId, Vec3>,
   options: NeutralRoutingOptions = {}
 ): boolean {
-  const plan = planCoordinatedMotorMoves(currentMotors, targetMotors, options);
+  const plan = planCoordinatedMotorMoves(currentMotors, targetMotors, {
+    getMaxSpeedDegPerSec: (mapping) =>
+      resolveActuatorMaxSpeedDegPerSec(config.drive, mapping.role),
+    ...options,
+  });
   if (plan.durationSec <= 0 || plan.moves.length === 0) {
     return false;
   }

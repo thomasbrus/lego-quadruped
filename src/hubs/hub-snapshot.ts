@@ -159,6 +159,7 @@ export interface BuildDualHubSnapshotInput {
   readonly lastTelemetryMs: number;
   readonly lastMotorAngles: Record<LegId, LegMotorAngles>;
   readonly targetMotorsByLeg: Record<LegId, LegMotorAngles> | null;
+  readonly hasPendingMoveCommands?: boolean;
 }
 
 export function buildDualHubSnapshot(
@@ -166,7 +167,7 @@ export function buildDualHubSnapshot(
 ): DualHubSnapshot {
   const managedHubs = {} as Record<HubId, ManagedHubSnapshot>;
   let connectedHubCount = 0;
-  let isMoving = false;
+  let isMoving = input.hasPendingMoveCommands ?? false;
   let isHoming = false;
   let homedSliderCount = 0;
   let totalSliderCount = 0;

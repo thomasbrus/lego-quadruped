@@ -14,7 +14,6 @@ import {
   solveRobotBodyPose,
   type HubLightColor,
   type LegId,
-  type LegMotorAngles,
   type ResolvedSequenceStep,
   type RobotConfig,
   type SequenceHubEffects,
@@ -24,7 +23,6 @@ import {
 
 import type { DualHubController } from "./dual-hub-controller";
 import { HUB_IDS } from "./mapping";
-import { DEFAULT_ANGLE_TOLERANCE_DEG, maxMotorAngleErrorDeg } from "./motion";
 
 export type SequenceFaultReason = "stall" | "unreachable";
 
@@ -43,7 +41,6 @@ export interface SequenceSnapshot {
 
 type SequenceListener = () => void;
 
-const SEQUENCE_SETTLE_TOLERANCE_DEG = Math.max(DEFAULT_ANGLE_TOLERANCE_DEG, 3);
 const MIN_SEQUENCE_SPEED_SCALE = 0.2;
 const MAX_SEQUENCE_SPEED_SCALE = 1;
 const MAX_MOTOR_SPEED_AT_FULL_SCALE = 700;
@@ -82,7 +79,7 @@ export class SequenceController {
   private groundedFeet: Record<LegId, boolean> = { ...ALL_GROUNDED_FEET };
   private fault: SequenceFaultReason | null = null;
 
-  private currentTargetMotors: Record<LegId, LegMotorAngles> | null = null;
+  private stepCommandDispatched = false;
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
   private soundEndAtMs = 0;
   private finishingNeutral = false;
@@ -221,7 +218,7 @@ export class SequenceController {
     this.steps = [];
     this.stepIndex = 0;
     this.groundedFeet = { ...ALL_GROUNDED_FEET };
-    this.currentTargetMotors = null;
+    this.stepCommandDispatched = false;
   }
 
   private applyEffects(effects?: SequenceHubEffects): void {
@@ -258,10 +255,10 @@ export class SequenceController {
 
   private dispatchStep(step: ResolvedSequenceStep): void {
     this.clearHoldTimer();
+    this.stepCommandDispatched = false;
     this.stepIndex = step.index;
     this.groundedFeet = { ...step.groundedFeet };
     const motors = extractMotorsByLeg(step.solution);
-    this.currentTargetMotors = motors;
 
     this.applyEffects(step.effects);
 
@@ -273,19 +270,23 @@ export class SequenceController {
     const maxSpeed = Math.round(MAX_MOTOR_SPEED_AT_FULL_SCALE * effectiveScale);
     const minDurationSec = clamp(0.18 / effectiveScale, 0.15, 0.9);
 
-    const plan = this.hubController.moveToTargets(motors, {
+    this.hubController.moveToTargets(motors, {
       maxSpeedDegPerSec: maxSpeed,
       minDurationSec,
     });
+    if (!this.active) return;
+
+    this.stepCommandDispatched = true;
     this.emit();
 
-    if (plan.moves.length === 0) {
+    if (!this.hubController.getSnapshot().isMoving) {
       this.onStepSettled();
     }
   }
 
   private returnToNeutralAndFinish(): void {
     this.finishingNeutral = true;
+    this.stepCommandDispatched = false;
     this.groundedFeet = { ...ALL_GROUNDED_FEET };
     const neutralPose = createNeutralBodyPose(this.config);
     const neutralSol = solveRobotBodyPose(
@@ -299,16 +300,18 @@ export class SequenceController {
     }
 
     const motors = extractMotorsByLeg(neutralSol);
-    this.currentTargetMotors = motors;
-    const plan = this.hubController.moveToTargets(motors, {
+    this.hubController.moveToTargets(motors, {
       maxSpeedDegPerSec: Math.round(
         MAX_MOTOR_SPEED_AT_FULL_SCALE * this.speedScale
       ),
       minDurationSec: 0.2,
     });
+    if (!this.active) return;
+
+    this.stepCommandDispatched = true;
     this.emit();
 
-    if (plan.moves.length === 0) {
+    if (!this.hubController.getSnapshot().isMoving) {
       this.completeCleanly();
     }
   }
@@ -347,19 +350,11 @@ export class SequenceController {
     }
 
     if (this.holdTimer !== null) return;
-    if (!this.currentTargetMotors) return;
+    if (!this.stepCommandDispatched) return;
 
-    const anyBusy = HUB_IDS.some((hubId) =>
-      hubSnap.hubs[hubId].ports.some((port) => port.busy)
-    );
-    if (anyBusy) return;
+    if (hubSnap.isMoving) return;
 
-    const maxErr = maxMotorAngleErrorDeg(
-      hubSnap.motorsByLeg,
-      this.currentTargetMotors
-    );
-    if (maxErr > SEQUENCE_SETTLE_TOLERANCE_DEG) return;
-
+    this.stepCommandDispatched = false;
     this.onStepSettled();
   }
 
@@ -382,17 +377,19 @@ export class SequenceController {
             this.nominalFeet
           );
           if (placeSol.feasible) {
+            this.stepCommandDispatched = false;
             this.groundedFeet = { ...ALL_GROUNDED_FEET };
             const motors = extractMotorsByLeg(placeSol);
-            this.currentTargetMotors = motors;
-            const plan = this.hubController.moveToTargets(motors, {
+            this.hubController.moveToTargets(motors, {
               maxSpeedDegPerSec: Math.round(
                 MAX_MOTOR_SPEED_AT_FULL_SCALE * this.speedScale
               ),
               minDurationSec: 0.18,
             });
+
+            this.stepCommandDispatched = true;
             this.emit();
-            if (plan.moves.length === 0) {
+            if (!this.hubController.getSnapshot().isMoving) {
               this.returnToNeutralAndFinish();
             }
             return;

@@ -55,8 +55,7 @@ import {
 } from "@/robot";
 
 import type { DualHubController, DualHubSnapshot } from "./dual-hub-controller";
-import { HUB_IDS, cloneMotorsByLeg } from "./mapping";
-import { DEFAULT_ANGLE_TOLERANCE_DEG, maxMotorAngleErrorDeg } from "./motion";
+import { HUB_IDS } from "./mapping";
 
 export type GaitPhase =
   "idle" | "shift" | "lift" | "swing" | "place" | "advance";
@@ -109,7 +108,6 @@ export function getAverageHubImu(
 
 type GaitListener = () => void;
 
-const GAIT_SETTLE_TOLERANCE_DEG = Math.max(DEFAULT_ANGLE_TOLERANCE_DEG, 3);
 const OVERLAY_DURATION_MS = 900;
 const SETTLED_SOUND_COOLDOWN_MS = 1500;
 const MAX_RECOVERY_STEPS = 8;
@@ -178,7 +176,6 @@ export class GaitController {
     liftedStartFeet: Record<LegId, Vec3>;
     liftedTargetFeet: Record<LegId, Vec3>;
   } | null = null;
-  private pendingTargetMotors: Record<LegId, LegMotorAngles> | null = null;
   private phaseCommandDispatched = false;
   private immediateSettleTimer: ReturnType<typeof setTimeout> | null = null;
   private recoveryTargetCenter: BodyPose | null = null;
@@ -422,7 +419,6 @@ export class GaitController {
     this.shiftedBodyPose = null;
     this.pendingFoothold = null;
     this.pendingTrotFootholds = null;
-    this.pendingTargetMotors = null;
     this.phaseCommandDispatched = false;
     this.phase = "idle";
     this.activeLeg = null;
@@ -467,7 +463,6 @@ export class GaitController {
     this.pendingFoothold = null;
     this.pendingTrotFootholds = null;
     this.shiftedBodyPose = null;
-    this.pendingTargetMotors = null;
     this.phaseCommandDispatched = false;
     this.activeLeg = null;
     this.activeLegs = [];
@@ -578,7 +573,6 @@ export class GaitController {
     if (resetGroundedFeet) {
       this.groundedFeet = { ...ALL_GROUNDED_FEET };
     }
-    this.pendingTargetMotors = null;
     this.pendingFoothold = null;
     this.pendingTrotFootholds = null;
     this.phaseCommandDispatched = false;
@@ -640,26 +634,17 @@ export class GaitController {
       }
     }
 
-    if (!this.phaseCommandDispatched || !this.pendingTargetMotors) {
+    if (!this.phaseCommandDispatched) {
       return;
     }
 
     if (hubSnap.isMoving) return;
-
-    const maxErr = maxMotorAngleErrorDeg(
-      hubSnap.motorsByLeg,
-      this.pendingTargetMotors
-    );
-    if (maxErr > GAIT_SETTLE_TOLERANCE_DEG) {
-      return;
-    }
 
     this.onPhaseSettled();
   }
 
   private onPhaseSettled(): void {
     this.phaseCommandDispatched = false;
-    this.pendingTargetMotors = null;
 
     if (this.recovering) {
       if (this.phase === "place") {
@@ -1292,8 +1277,8 @@ export class GaitController {
     targetMotors: Record<LegId, LegMotorAngles>,
     speedScale: number
   ): void {
-    this.pendingTargetMotors = cloneMotorsByLeg(targetMotors);
-    this.phaseCommandDispatched = true;
+    this.clearImmediateSettleTimer();
+    this.phaseCommandDispatched = false;
     this.emit();
     this.syncHubVisuals();
 
@@ -1308,14 +1293,17 @@ export class GaitController {
           1
         );
 
-    const plan = this.hubController.moveToTargets(targetMotors, {
+    this.hubController.moveToTargets(targetMotors, {
       speedScale: clamp(speedScale * commandMagnitude, 0.15, 1),
     });
 
+    if (!this.active) return;
+
+    this.phaseCommandDispatched = true;
+
     // If motors are already within tolerance of the target, advance asynchronously
     // on the next tick so rapid zero-delta phases can never overflow the call stack.
-    if (plan.moves.length === 0) {
-      this.clearImmediateSettleTimer();
+    if (!this.hubController.getSnapshot().isMoving) {
       this.immediateSettleTimer = setTimeout(() => {
         this.immediateSettleTimer = null;
         if (!this.active || !this.phaseCommandDispatched) return;

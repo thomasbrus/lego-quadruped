@@ -69,6 +69,52 @@ function resolveBodyPoseOffset(
   };
 }
 
+function resolveMaxPawLift(
+  config: RobotConfig,
+  bodyPose: BodyPose,
+  nominalFeet: Record<LegId, Vec3>,
+  legId: LegId,
+  offsetX: number,
+  offsetY: number
+): { feet: Record<LegId, Vec3>; solution: RobotPoseSolution } | null {
+  const baseFoot = nominalFeet[legId];
+  const tryLift = (liftZ: number) => {
+    const feet = cloneWorldFeet(nominalFeet);
+    feet[legId] = {
+      x: baseFoot.x + offsetX,
+      y: baseFoot.y + offsetY,
+      z: config.leg.tireRadius + liftZ,
+    };
+    const solution = solveRobotBodyPose(config, bodyPose, feet);
+    return solution.feasible ? { feet, solution } : null;
+  };
+
+  // Coarse scan to locate the upper feasible lift bound
+  let low = -1;
+  let high = 0;
+  const maxProbe = 12;
+  const probeStep = 0.25;
+  for (let z = probeStep; z <= maxProbe; z += probeStep) {
+    if (tryLift(z)) {
+      low = z;
+    } else if (low > 0) {
+      high = z;
+      break;
+    }
+  }
+  if (low <= 0) return null;
+  if (high <= low) high = Math.min(maxProbe, low + probeStep);
+
+  // Refine with binary search
+  for (let i = 0; i < 10; i++) {
+    const mid = (low + high) / 2;
+    if (tryLift(mid)) low = mid;
+    else high = mid;
+  }
+
+  return tryLift(Math.max(0.1, low - 0.05)) ?? tryLift(low);
+}
+
 interface DraftResolvedStep {
   readonly bodyPose: BodyPose;
   readonly worldFeet: Record<LegId, Vec3>;
@@ -144,13 +190,17 @@ export function resolveSequenceSteps(
     if (activeLiftLeg !== step.legId) {
       if (!appendPlaceDown(stepSpeed)) return null;
 
+      const shiftLiftZ =
+        typeof step.liftZ === "number" && !step.bodyOffset
+          ? step.liftZ
+          : walkEnvelope.stepHeight;
       const shifted = computeWeightShiftPose(
         config,
         currentBodyPose,
         nominalFeet,
         step.legId,
         walkEnvelope.walkHeight,
-        step.liftZ
+        shiftLiftZ
       );
       if (!shifted) return null;
 
@@ -167,7 +217,9 @@ export function resolveSequenceSteps(
       activeShiftPose = shifted.bodyPose;
     }
 
-    const shiftPose = activeShiftPose!;
+    const stepBodyPose = step.bodyOffset
+      ? resolveBodyPoseOffset(config, step.bodyOffset)
+      : activeShiftPose!;
     const baseFoot = nominalFeet[step.legId];
     const reqDx = step.offsetX ?? 0;
     const reqDy = step.offsetY ?? 0;
@@ -175,25 +227,43 @@ export function resolveSequenceSteps(
     let resolvedSolution: RobotPoseSolution | null = null;
     let resolvedFeet: Record<LegId, Vec3> | null = null;
 
-    for (const frac of [1, 0.85, 0.7, 0.55, 0.4, 0]) {
-      const candidateFeet = cloneWorldFeet(nominalFeet);
-      candidateFeet[step.legId] = {
-        x: baseFoot.x + reqDx * frac,
-        y: baseFoot.y + reqDy * frac,
-        z: config.leg.tireRadius + step.liftZ * (frac === 0 ? 0.65 : 1),
-      };
-      const sol = solveRobotBodyPose(config, shiftPose, candidateFeet);
-      if (sol.feasible) {
-        resolvedSolution = sol;
-        resolvedFeet = candidateFeet;
-        break;
+    if (step.liftZ === "max") {
+      for (const frac of [1, 0.85, 0.7, 0.55, 0.4, 0]) {
+        const result = resolveMaxPawLift(
+          config,
+          stepBodyPose,
+          nominalFeet,
+          step.legId,
+          reqDx * frac,
+          reqDy * frac
+        );
+        if (result) {
+          resolvedSolution = result.solution;
+          resolvedFeet = result.feet;
+          break;
+        }
+      }
+    } else {
+      for (const frac of [1, 0.85, 0.7, 0.55, 0.4, 0]) {
+        const candidateFeet = cloneWorldFeet(nominalFeet);
+        candidateFeet[step.legId] = {
+          x: baseFoot.x + reqDx * frac,
+          y: baseFoot.y + reqDy * frac,
+          z: config.leg.tireRadius + step.liftZ * (frac === 0 ? 0.65 : 1),
+        };
+        const sol = solveRobotBodyPose(config, stepBodyPose, candidateFeet);
+        if (sol.feasible) {
+          resolvedSolution = sol;
+          resolvedFeet = candidateFeet;
+          break;
+        }
       }
     }
 
     if (!resolvedSolution || !resolvedFeet) return null;
 
     drafts.push({
-      bodyPose: shiftPose,
+      bodyPose: stepBodyPose,
       worldFeet: resolvedFeet,
       groundedFeet: createGroundedFeetExcept([step.legId]),
       solution: resolvedSolution,
@@ -201,6 +271,7 @@ export function resolveSequenceSteps(
       speedScale: stepSpeed,
       effects: step.effects,
     });
+    currentBodyPose = stepBodyPose;
   }
 
   // Ensure a non-looping sequence never ends with a paw in the air

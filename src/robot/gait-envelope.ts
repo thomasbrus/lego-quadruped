@@ -125,6 +125,34 @@ export function isGaitCommandZero(command: GaitCommand): boolean {
 }
 
 /**
+ * Builds a descending list of foot lift clearances (studs) starting at
+ * `stepHeight` and degrading smoothly down to `minLift` so stretched legs keep
+ * the highest feasible clearance instead of dropping abruptly.
+ */
+export function buildLiftCandidates(
+  stepHeight: number,
+  minLift = 0.6
+): readonly number[] {
+  const candidates: number[] = [];
+  const pushUnique = (value: number) => {
+    const rounded = Number(value.toFixed(2));
+    if (rounded >= minLift - 1e-6 && !candidates.includes(rounded)) {
+      candidates.push(rounded);
+    }
+  };
+
+  for (const frac of [1, 0.9, 0.8, 0.7, 0.6]) {
+    pushUnique(stepHeight * frac);
+  }
+  for (const fallback of [0.8, 0.6, minLift]) {
+    pushUnique(fallback);
+  }
+
+  candidates.sort((a, b) => b - a);
+  return candidates;
+}
+
+/**
  * Derives the optimal walking height and step envelope directly from `RobotConfig`
  * by sweeping candidate standing heights and maximizing combined lift clearance
  * and stride under a realistic lateral weight shift.

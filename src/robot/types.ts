@@ -64,6 +64,8 @@ export type GearStage = readonly [number, number, ...number[]];
 export interface RotaryTransmission {
   /** Ordered compound gear stages from motor shaft to driven output. */
   gears: readonly GearStage[];
+  /** Optional software cap on motor shaft speed (deg/s); omit to use full hardware limit. */
+  maxMotorSpeedDegPerSec?: number;
 }
 
 export interface LinearTransmission extends RotaryTransmission {

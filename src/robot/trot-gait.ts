@@ -1,6 +1,7 @@
 import { solveRobotBodyPose } from "./body-pose";
 import {
   TROT_DIAGONAL_PAIRS,
+  buildLiftCandidates,
   computeWorldFeetForBodyPose,
   estimateStanceCenterPose,
   legDisplacementFromNominal,
@@ -61,12 +62,7 @@ export function computeTrotPairFootholds(
   const halfDyLocal = vy * envelope.stepLengthY * 0.75;
   const halfDYawDeg = yawRate * envelope.stepYawDeg * 0.75;
 
-  const liftCandidates = [
-    envelope.stepHeight,
-    Number((envelope.stepHeight * 0.75).toFixed(2)),
-    0.8,
-    0.6,
-  ];
+  const liftCandidates = buildLiftCandidates(envelope.stepHeight, 0.6);
   const minNextLiftZ = config.leg.tireRadius + 0.6;
 
   for (const liftHeight of liftCandidates) {

@@ -74,9 +74,10 @@ export interface SequenceBodyPoseStep {
 export interface SequencePawLiftStep {
   readonly kind: "paw-lift";
   readonly legId: LegId;
-  readonly liftZ: number;
+  readonly liftZ: number | "max";
   readonly offsetX?: number;
   readonly offsetY?: number;
+  readonly bodyOffset?: BodyPoseOffset;
   readonly holdMs?: number;
   readonly speedScale?: number;
   readonly effects?: SequenceHubEffects;
@@ -105,6 +106,15 @@ const NEUTRAL_OFFSET: BodyPoseOffset = {
   yaw: 0,
 };
 
+const WAVE_BODY_OFFSET: BodyPoseOffset = {
+  x: -1.0,
+  y: 1.0,
+  z: 1.15,
+  roll: -6.5,
+  pitch: -5.0,
+  yaw: 0,
+};
+
 const LIGHT_GREEN: HubLightColor = { h: 135, s: 90, v: 90 };
 const LIGHT_AMBER: HubLightColor = { h: 36, s: 95, v: 95 };
 const LIGHT_CYAN: HubLightColor = { h: 195, s: 85, v: 80 };
@@ -125,9 +135,10 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
           {
             kind: "paw-lift",
             legId: "FR",
-            liftZ: 1.0,
-            offsetX: 0.7,
+            liftZ: "max",
+            offsetX: -0.4,
             offsetY: 0,
+            bodyOffset: WAVE_BODY_OFFSET,
             holdMs: 120,
             effects: {
               light: LIGHT_GREEN,
@@ -138,27 +149,30 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
           {
             kind: "paw-lift",
             legId: "FR",
-            liftZ: 1.0,
-            offsetX: 0.7,
-            offsetY: -0.7,
+            liftZ: "max",
+            offsetX: -0.4,
+            offsetY: -4.5,
+            bodyOffset: WAVE_BODY_OFFSET,
             holdMs: 140,
             effects: { sound: "wave-a" },
           },
           {
             kind: "paw-lift",
             legId: "FR",
-            liftZ: 1.0,
-            offsetX: 0.7,
-            offsetY: 0.7,
+            liftZ: "max",
+            offsetX: -0.4,
+            offsetY: 4.5,
+            bodyOffset: WAVE_BODY_OFFSET,
             holdMs: 140,
             effects: { sound: "wave-b" },
           },
           {
             kind: "paw-lift",
             legId: "FR",
-            liftZ: 1.0,
-            offsetX: 0.7,
-            offsetY: -0.7,
+            liftZ: "max",
+            offsetX: -0.4,
+            offsetY: -4.5,
+            bodyOffset: WAVE_BODY_OFFSET,
             holdMs: 140,
             effects: { sound: "wave-a" },
           },
@@ -338,7 +352,7 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
           },
           {
             kind: "body-pose",
-            offset: { x: 0, y: 0, z: "max", roll: 0, pitch: 0, yaw: 0 },
+            offset: { x: -0.95, y: 0, z: -0.05, roll: 0, pitch: -5.2, yaw: 0 },
             holdMs: 140,
             effects: { light: LIGHT_GREEN, sound: "lift" },
           },
@@ -350,7 +364,7 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
           },
           {
             kind: "body-pose",
-            offset: { x: 0, y: 0, z: "max", roll: 0, pitch: 0, yaw: 0 },
+            offset: { x: -0.95, y: 0, z: -0.05, roll: 0, pitch: -5.2, yaw: 0 },
             holdMs: 140,
             effects: { light: LIGHT_GREEN, sound: "lift" },
           },

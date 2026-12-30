@@ -1,6 +1,7 @@
 import { solveRobotBodyPose } from "./body-pose";
 import {
   CRAWL_LEG_SEQUENCE,
+  buildLiftCandidates,
   computeWorldFeetForBodyPose,
   estimateStanceCenterPose,
   legDisplacementFromNominal,
@@ -65,6 +66,7 @@ export function computeWeightShiftPose(
 
   const { center: incenter } = computeTriangleIncenter(pA, pB, pC);
   const groundedMask = createGroundedFeetExcept([liftLegId]);
+  const liftCandidates = buildLiftCandidates(stepHeight, 0.6);
 
   const evaluateCandidate = (
     pose: BodyPose
@@ -72,12 +74,14 @@ export function computeWeightShiftPose(
     bodyPose: BodyPose;
     solution: RobotPoseSolution;
     marginStuds: number;
+    achievableLift: number;
   } | null => {
     const solution = solveRobotBodyPose(config, pose, worldFeet);
     if (!solution.feasible) return null;
 
-    const canLift = [stepHeight, 0.6].some(
-      (dz) =>
+    let achievableLift: number | null = null;
+    for (const dz of liftCandidates) {
+      if (
         solveRobotBodyPose(config, pose, {
           ...worldFeet,
           [liftLegId]: {
@@ -85,16 +89,26 @@ export function computeWeightShiftPose(
             z: config.leg.tireRadius + dz,
           },
         }).feasible
-    );
-    if (!canLift) return null;
+      ) {
+        achievableLift = dz;
+        break;
+      }
+    }
+    if (achievableLift === null) return null;
 
     const stability = analyzeRobotStability(config, solution, {
       groundedFeet: groundedMask,
     });
-    return { bodyPose: pose, solution, marginStuds: stability.marginStuds };
+    return {
+      bodyPose: pose,
+      solution,
+      marginStuds: stability.marginStuds,
+      achievableLift,
+    };
   };
 
-  // First check if the current body pose (at walkHeight) is already inside the 3-foot triangle
+  // First check if the current body pose (at walkHeight) is already inside the
+  // 3-foot triangle with full target lift clearance
   const currentAtWalkHeight: BodyPose = {
     position: {
       x: currentBodyPose.position.x,
@@ -108,8 +122,17 @@ export function computeWeightShiftPose(
     },
   };
   const currentEval = evaluateCandidate(currentAtWalkHeight);
-  if (currentEval && currentEval.marginStuds >= targetMarginStuds) {
-    return { ...currentEval, alreadyStable: true };
+  if (
+    currentEval &&
+    currentEval.marginStuds >= targetMarginStuds &&
+    currentEval.achievableLift >= stepHeight - 1e-6
+  ) {
+    return {
+      bodyPose: currentEval.bodyPose,
+      solution: currentEval.solution,
+      marginStuds: currentEval.marginStuds,
+      alreadyStable: true,
+    };
   }
 
   const stanceCenter = estimateStanceCenterPose(worldFeet, walkHeight);
@@ -122,12 +145,14 @@ export function computeWeightShiftPose(
     bodyPose: BodyPose;
     solution: RobotPoseSolution;
     marginStuds: number;
+    achievableLift: number;
     dist: number;
   } | null = null;
   let bestFallback: {
     bodyPose: BodyPose;
     solution: RobotPoseSolution;
     marginStuds: number;
+    achievableLift: number;
   } | null = null;
 
   const yawRad = degToRad(currentAtWalkHeight.orientation.yaw);
@@ -159,7 +184,12 @@ export function computeWeightShiftPose(
         const evaluated = evaluateCandidate(candidatePose);
         if (!evaluated) continue;
 
-        if (!bestFallback || evaluated.marginStuds > bestFallback.marginStuds) {
+        if (
+          !bestFallback ||
+          evaluated.marginStuds > bestFallback.marginStuds + 0.05 ||
+          (Math.abs(evaluated.marginStuds - bestFallback.marginStuds) <= 0.05 &&
+            evaluated.achievableLift > bestFallback.achievableLift)
+        ) {
           bestFallback = evaluated;
         }
 
@@ -168,7 +198,15 @@ export function computeWeightShiftPose(
             candidatePose.position.x - currentAtWalkHeight.position.x,
             candidatePose.position.y - currentAtWalkHeight.position.y
           );
-          if (!bestMeetingTarget || dist < bestMeetingTarget.dist) {
+          if (
+            !bestMeetingTarget ||
+            evaluated.achievableLift >
+              bestMeetingTarget.achievableLift + 0.05 ||
+            (Math.abs(
+              evaluated.achievableLift - bestMeetingTarget.achievableLift
+            ) <= 0.05 &&
+              dist < bestMeetingTarget.dist)
+          ) {
             bestMeetingTarget = { ...evaluated, dist };
           }
         }
@@ -181,11 +219,18 @@ export function computeWeightShiftPose(
       bodyPose: bestMeetingTarget.bodyPose,
       solution: bestMeetingTarget.solution,
       marginStuds: bestMeetingTarget.marginStuds,
-      alreadyStable: false,
+      alreadyStable: bestMeetingTarget.dist < 1e-4,
     };
   }
 
-  return bestFallback ? { ...bestFallback, alreadyStable: false } : null;
+  return bestFallback
+    ? {
+        bodyPose: bestFallback.bodyPose,
+        solution: bestFallback.solution,
+        marginStuds: bestFallback.marginStuds,
+        alreadyStable: false,
+      }
+    : null;
 }
 
 /**
@@ -229,12 +274,7 @@ export function computeNextFootholdWorld(
 
   const groundedMask = createGroundedFeetExcept([legId]);
   const currentFoot = worldFeet[legId];
-  const liftCandidates = [
-    envelope.stepHeight,
-    Number((envelope.stepHeight * 0.75).toFixed(2)),
-    0.8,
-    0.6,
-  ];
+  const liftCandidates = buildLiftCandidates(envelope.stepHeight, 0.6);
 
   for (const liftHeight of liftCandidates) {
     const liftZ = config.leg.tireRadius + liftHeight;

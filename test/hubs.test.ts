@@ -11,6 +11,7 @@ import {
   getSimulatedMechanicalLimits,
   maxMotorAngleErrorDeg,
   planCoordinatedMotorMoves,
+  resolveActuatorMaxSpeedDegPerSec,
   resolveDisplayMotorsByLeg,
   shouldRouteViaNeutral,
 } from "@/hubs";
@@ -92,6 +93,23 @@ describe("coordinated motor motion planner", () => {
     const byRole = new Map(plan.moves.map((m) => [m.mapping.role, m]));
     expect(byRole.get("hip")?.speedDegPerSec).toBe(400);
     expect(byRole.get("rearSlider")?.speedDegPerSec).toBe(500);
+  });
+
+  it("resolves per-drive max motor speed caps alongside hardware limits", () => {
+    const drive = {
+      hip: { gears: [[12, 60]] as const, maxMotorSpeedDegPerSec: 350 },
+      wormSlider: { gears: [] as const, leadStudsPerRev: 4 },
+    };
+
+    expect(resolveActuatorMaxSpeedDegPerSec(drive, "hip", 1000)).toBe(350);
+    expect(resolveActuatorMaxSpeedDegPerSec(drive, "hip", 200)).toBe(200);
+    expect(resolveActuatorMaxSpeedDegPerSec(drive, "hip")).toBe(350);
+    expect(resolveActuatorMaxSpeedDegPerSec(drive, "rearSlider", 1000)).toBe(
+      1000
+    );
+    expect(resolveActuatorMaxSpeedDegPerSec(drive, "frontSlider")).toBe(
+      undefined
+    );
   });
 
   it("returns no moves when all motors are within tolerance", () => {
@@ -226,6 +244,49 @@ describe("DualHubController with simulated transports", () => {
       expect(
         maxMotorAngleErrorDeg(finalSnap.motorsByLeg, targetMotors)
       ).toBeLessThanOrEqual(2);
+    } finally {
+      await controller.disconnectAll();
+    }
+  });
+
+  it("caps hip motor speed via drive config on lateral sway while keeping sliders at full limit", async () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const motorsForPreset = (id: (typeof BODY_POSE_PRESETS)[number]["id"]) =>
+      extractMotors(
+        solveRobotBodyPose(
+          config,
+          resolveBodyPosePreset(
+            config,
+            BODY_POSE_PRESETS.find((p) => p.id === id)!
+          ),
+          nominalFeet
+        )
+      );
+
+    const swayLeft = motorsForPreset("sway-left");
+    const swayRight = motorsForPreset("sway-right");
+    const hipCap = config.drive.hip.maxMotorSpeedDegPerSec!;
+    expect(hipCap).toBeGreaterThan(0);
+
+    const controller = new DualHubController(swayLeft, undefined, config);
+    try {
+      await controller.connectSimulation(swayLeft);
+
+      const swayPlan = controller.moveToTargets(swayRight);
+      const hipMoves = swayPlan.moves.filter((m) => m.mapping.role === "hip");
+      expect(hipMoves.length).toBe(4);
+      for (const move of hipMoves) {
+        expect(move.maxSpeedDegPerSec).toBe(hipCap);
+        expect(move.speedDegPerSec).toBe(hipCap);
+      }
+
+      const upPlan = controller.moveToTargets(motorsForPreset("up"));
+      const sliderMoves = upPlan.moves.filter((m) => m.mapping.role !== "hip");
+      expect(sliderMoves.length).toBeGreaterThan(0);
+      expect(
+        Math.max(...sliderMoves.map((m) => m.maxSpeedDegPerSec))
+      ).toBeGreaterThan(hipCap);
     } finally {
       await controller.disconnectAll();
     }
@@ -906,6 +967,47 @@ describe("calibration helpers", () => {
       await controller.connectHub("front");
       await controller.connectHub("rear");
       expect(controller.getSnapshot().allSlidersHomed).toBe(false);
+    } finally {
+      await controller.disconnectAll();
+    }
+  });
+
+  it("marks isMoving immediately on moveToTargets before notifying subscribers, even for small moves", async () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const neutralMotors = extractMotors(
+      solveRobotBodyPose(config, createNeutralBodyPose(config), nominalFeet)
+    );
+    const smallOffsetMotors: Record<LegId, LegMotorAngles> = {
+      ...neutralMotors,
+      FL: {
+        ...neutralMotors.FL,
+        hipDeg: neutralMotors.FL.hipDeg + 2,
+      },
+    };
+
+    const controller = new DualHubController(neutralMotors);
+    try {
+      await controller.connectSimulation(neutralMotors);
+
+      const observedIsMovingOnDispatch: boolean[] = [];
+      const unsubscribe = controller.subscribe(() => {
+        observedIsMovingOnDispatch.push(controller.getSnapshot().isMoving);
+      });
+
+      const plan = controller.moveToTargets(smallOffsetMotors);
+      unsubscribe();
+
+      expect(plan.moves.length).toBeGreaterThan(0);
+      expect(observedIsMovingOnDispatch[0]).toBe(true);
+      expect(controller.getSnapshot().isMoving).toBe(true);
+
+      const deadline = Date.now() + 2500;
+      while (Date.now() < deadline && controller.getSnapshot().isMoving) {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      expect(controller.getSnapshot().isMoving).toBe(false);
+      expect(controller.getSnapshot().targetMotorsByLeg).toBeNull();
     } finally {
       await controller.disconnectAll();
     }

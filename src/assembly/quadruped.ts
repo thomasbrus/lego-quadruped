@@ -231,9 +231,11 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
     nominalStanceForeAft: 0,
   },
   drive: {
-    // 12T gear driving the 60T hip turntable (5:1 reduction)
+    // 12T gear driving the 60T hip turntable (5:1 reduction).
+    // Capped below hardware max so pure lateral sway doesn't fling the chassis.
     hip: {
       gears: [[12, 60]],
+      maxMotorSpeedDegPerSec: 350,
     },
     // Direct-drive 6L 4-start worm screw (#73763): 1-stud thread pitch × 4 starts = 4 studs/rev
     // (5 studs of travel across the 6L screw = 1.25 rev = 450°)
