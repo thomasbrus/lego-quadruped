@@ -375,21 +375,25 @@ describe("SUBMODELS_CATALOG", () => {
     expect(submodel.anchors?.axlePinEnd?.position).toEqual([4, 0, 0]);
   });
 
-  it("builds Foot with horizontal wheel and tire, stacked 98585 and 39793 blocks, 3L axle, two friction pins, and upward 8L slider axle", () => {
+  it("builds Foot with horizontal 58090 tire, stacked 3482 wheels, 98585 and 39793 blocks, 3L axle, two friction pins, and upward 8L slider axle", () => {
     const submodel = SUBMODELS_CATALOG.find((s) => s.id === "foot");
     expect(submodel).toBeDefined();
     if (!submodel) return;
 
     const group = submodel.buildMesh();
 
-    const tire = group.getObjectByName("tire-43x28-6579");
-    const wheel = group.getObjectByName("wheel-43x28-6580");
+    const tire = group.getObjectByName("tire-30x14-58090");
+    const wheels = group.children.filter(
+      (child) => child.name === "wheel-17x8-3482"
+    );
     expect(tire).toBeDefined();
-    expect(wheel).toBeDefined();
-    expect(tire?.position.y).toBeCloseTo(-4.5, 5);
+    expect(wheels).toHaveLength(2);
+    expect(tire?.position.y).toBeCloseTo(-4.25, 5);
     expect(tire?.rotation.x).toBeCloseTo(0, 5);
-    expect(wheel?.position.y).toBeCloseTo(-4.5, 5);
-    expect(wheel?.rotation.x).toBeCloseTo(0, 5);
+    expect(wheels.map((w) => w.position.y)).toEqual([-4.25, -3.25]);
+    for (const wheel of wheels) {
+      expect(wheel.rotation.x).toBeCloseTo(0, 5);
+    }
 
     const roundBlock = group.getObjectByName("connector-block-round-3x3-98585");
     const topBlock = group.getObjectByName("connector-block-3x3-39793");
@@ -417,7 +421,7 @@ describe("SUBMODELS_CATALOG", () => {
     expect(sliderAxle?.rotation.z).toBeCloseTo(Math.PI / 2, 5);
 
     expect(submodel.anchors?.topCenter?.position).toEqual([0, -1.25, 0]);
-    expect(submodel.anchors?.groundContact?.position).toEqual([0, -6.25, 0]);
+    expect(submodel.anchors?.groundContact?.position).toEqual([0, -5.125, 0]);
     expect(submodel.anchors?.sliderTip?.position).toEqual([0, 6.25, 0]);
   });
 

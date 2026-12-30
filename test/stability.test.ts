@@ -27,7 +27,7 @@ describe("robot stability and mass model", () => {
     // Symmetrical chassis should have X and Y CoM centered at 0
     expect(Math.abs(config.mass!.chassisComBody.x)).toBeLessThan(1e-6);
     expect(Math.abs(config.mass!.chassisComBody.y)).toBeLessThan(1e-6);
-    expect(config.mass!.footMassGrams).toBeGreaterThan(20);
+    expect(config.mass!.footMassGrams).toBeGreaterThan(10);
   });
 
   it("computes centered CoM and large positive stability margin at neutral stance", () => {
@@ -94,7 +94,7 @@ describe("robot stability and mass model", () => {
 
   it("reconstructs a lifted leg cleanly when solveRobotFromMotorAngles uses grounded stance mask", () => {
     const bodyPose = {
-      position: { x: 0, y: -3, z: 12.8 },
+      position: { x: 0, y: -3, z: config.body.nominalHeight + 0.2 },
       orientation: { roll: 0, pitch: 0, yaw: 0 },
     };
     const feetWithLift = {

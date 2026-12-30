@@ -39,8 +39,8 @@ describe("QUADRUPED_ASSEMBLY", () => {
     expect(config.leg.frontSliderRange).toEqual([2, 7]);
     expect(config.leg.minSliderSeparation).toBeCloseTo(4, 5);
     expect(config.leg.linkLength).toBeCloseTo(8, 5);
-    expect(config.leg.tireOffset).toBeCloseTo(3.25, 5);
-    expect(config.leg.tireRadius).toBeCloseTo(1.75, 5);
+    expect(config.leg.tireOffset).toBeCloseTo(3.0, 5);
+    expect(config.leg.tireRadius).toBeCloseTo(0.875, 5);
     expect(QUADRUPED_ASSEMBLY.leg.sliderGuideSubmodelId).toBe("slider-guide");
     expect(QUADRUPED_ASSEMBLY.leg.rearLinkSubmodelId).toBe("leg-link");
     expect(QUADRUPED_ASSEMBLY.leg.frontLinkSubmodelId).toBe("leg-link");

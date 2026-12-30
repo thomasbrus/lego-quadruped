@@ -30,10 +30,10 @@ import {
   createPin3LCenterHoleGroup,
   createRobotInventorHubGroup,
   createSpikePrimeHubGroup,
-  createTire43x28Group,
+  createTire30x14Group,
   createTurntable60TBaseGroup,
   createTurntable60TTopGroup,
-  createWheel43x28Group,
+  createWheel17x8Group,
   createWormGear6LGroup,
   createWormGearSliderGroup,
 } from "@/parts";
@@ -60,8 +60,8 @@ describe("parts schematic models", () => {
       "2780",
       "39793",
       "40490",
-      "6579",
-      "6580",
+      "58090",
+      "3482",
       "98585",
       "55013",
       "87082",
@@ -332,28 +332,28 @@ describe("parts schematic models", () => {
     expect(liftarm1x6.userData.gridOffset).toEqual({ x: 0.5, z: 0 });
   });
 
-  it("models the black 43.2 x 28 balloon tire (6579) and matching yellow wheel rim (6580)", () => {
-    const tire = createTire43x28Group();
+  it("models the black 30.4 x 14 solid tire (58090) and matching yellow wheel rim (3482)", () => {
+    const tire = createTire30x14Group();
     const tireSize = new THREE.Box3()
       .setFromObject(tire)
       .getSize(new THREE.Vector3());
 
-    expect(tireSize.x).toBeCloseTo(5.4, 2);
-    expect(tireSize.y).toBeCloseTo(3.5, 2);
-    expect(tireSize.z).toBeCloseTo(5.4, 2);
+    expect(tireSize.x).toBeCloseTo(3.8, 2);
+    expect(tireSize.y).toBeCloseTo(1.75, 2);
+    expect(tireSize.z).toBeCloseTo(3.8, 2);
 
     const tireMat = (tire.children[0] as THREE.Mesh)
       .material as THREE.MeshStandardMaterial;
     expect(tireMat.color.getHex()).toBe(LEGO_COLORS.black.fill);
 
-    const wheel = createWheel43x28Group();
+    const wheel = createWheel17x8Group();
     const wheelSize = new THREE.Box3()
       .setFromObject(wheel)
       .getSize(new THREE.Vector3());
 
-    expect(wheelSize.x).toBeCloseTo(3.8, 2);
-    expect(wheelSize.y).toBeCloseTo(3.5, 2);
-    expect(wheelSize.z).toBeCloseTo(3.8, 2);
+    expect(wheelSize.x).toBeCloseTo(2.2, 2);
+    expect(wheelSize.y).toBeCloseTo(1.0, 2);
+    expect(wheelSize.z).toBeCloseTo(2.2, 2);
     expect(wheelSize.x).toBeLessThan(tireSize.x);
 
     const wheelMat = (wheel.children[0] as THREE.Mesh)

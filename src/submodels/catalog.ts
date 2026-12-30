@@ -183,8 +183,9 @@ export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
     id: "foot",
     getName: () => m.submodels_item_foot_name(),
     parts: [
-      { partId: "6579", position: [0, -4.5, 0] },
-      { partId: "6580", position: [0, -4.5, 0] },
+      { partId: "58090", position: [0, -4.25, 0] },
+      { partId: "3482", position: [0, -4.25, 0] },
+      { partId: "3482", position: [0, -3.25, 0] },
       { partId: "98585", position: [0, -2.25, 0], rotationDeg: [0, 90, 0] },
       { partId: "39793", position: [0, -1.25, 0] },
       { partId: "4519", position: [0, -3.25, 0], rotationDeg: [0, 0, 90] },
@@ -194,7 +195,7 @@ export const SUBMODELS_CATALOG: readonly SubmodelDefinition[] = [
     ],
     anchors: {
       topCenter: { position: [0, -1.25, 0] },
-      groundContact: { position: [0, -6.25, 0] },
+      groundContact: { position: [0, -5.125, 0] },
       sliderTip: { position: [0, 6.25, 0] },
     },
   }),

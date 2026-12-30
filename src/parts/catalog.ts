@@ -35,7 +35,7 @@ import {
   createTurntable60TBaseGroup,
   createTurntable60TTopGroup,
 } from "./turntables";
-import { createTire43x28Group, createWheel43x28Group } from "./wheels";
+import { createTire30x14Group, createWheel17x8Group } from "./wheels";
 import { createWormGear6LGroup, createWormGearSliderGroup } from "./worm-drive";
 
 export type PartCategory =
@@ -472,35 +472,13 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
     buildMesh: createLiftarm1x9Group,
   },
   {
-    id: "6579",
-    partNumber: "6579",
-    getName: () => m.parts_item_6579_name(),
+    id: "58090",
+    partNumber: "58090",
+    getName: () => m.parts_item_58090_name(),
     category: "tire",
-    massGrams: 21.5,
+    massGrams: 7.6,
     bricklinkUrl:
-      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=6579&C=11#T=C&C=11",
-    specs: [
-      {
-        id: "outer",
-        getLabel: () => m.parts_spec_outer_diameter(),
-        value: "5.4 studs (43.2 mm)",
-      },
-      {
-        id: "width",
-        getLabel: () => m.parts_spec_width(),
-        value: "3.5 studs (28 mm)",
-      },
-    ],
-    buildMesh: createTire43x28Group,
-  },
-  {
-    id: "6580",
-    partNumber: "6580",
-    getName: () => m.parts_item_6580_name(),
-    category: "wheel",
-    massGrams: 6.9,
-    bricklinkUrl:
-      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=6580&C=3#T=C&C=3",
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=58090&C=11#T=C&C=11",
     specs: [
       {
         id: "outer",
@@ -510,10 +488,32 @@ const RAW_PARTS_CATALOG: readonly PartDefinition[] = [
       {
         id: "width",
         getLabel: () => m.parts_spec_width(),
-        value: "3.5 studs (28 mm)",
+        value: "1.75 studs (14 mm)",
       },
     ],
-    buildMesh: createWheel43x28Group,
+    buildMesh: createTire30x14Group,
+  },
+  {
+    id: "3482",
+    partNumber: "3482",
+    getName: () => m.parts_item_3482_name(),
+    category: "wheel",
+    massGrams: 0.9,
+    bricklinkUrl:
+      "https://www.bricklink.com/v2/catalog/catalogitem.page?P=3482&C=3#T=C&C=3",
+    specs: [
+      {
+        id: "outer",
+        getLabel: () => m.parts_spec_outer_diameter(),
+        value: "2.2 studs (17.6 mm)",
+      },
+      {
+        id: "width",
+        getLabel: () => m.parts_spec_width(),
+        value: "1 stud (8 mm)",
+      },
+    ],
+    buildMesh: createWheel17x8Group,
   },
   {
     id: "98585",

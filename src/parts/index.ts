@@ -87,7 +87,7 @@ export {
   createTurntable60TBaseGroup,
   createTurntable60TTopGroup,
 } from "./turntables";
-export { createTire43x28Group, createWheel43x28Group } from "./wheels";
+export { createTire30x14Group, createWheel17x8Group } from "./wheels";
 export {
   WORM_LENGTH_STUDS,
   WORM_SLIDER_THICKNESS_STUDS,

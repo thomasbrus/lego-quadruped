@@ -7,22 +7,25 @@ import {
   createExtrudedDiscGeometry,
 } from "./primitives";
 
-/** Width of both the 6579 tire and 6580 wheel in studs (28 mm / 8 mm). */
-const WHEEL_43X28_WIDTH_STUDS = 3.5;
-/** Outer radius of the 6579 balloon tire in studs (43.2 mm / 8 mm / 2). */
-const TIRE_43X28_OUTER_RADIUS_STUDS = 2.7;
-/** Outer bead-flange radius of the 6580 wheel rim in studs (30.4 mm / 8 mm / 2). */
-const WHEEL_43X28_RIM_RADIUS_STUDS = 1.9;
-/** Outer radius of the narrow central barrel between the wheel flanges. */
-const WHEEL_43X28_BARREL_OUTER_RADIUS_STUDS = 1.22;
+/** Width of the 3482 wheel in studs (8 mm / 8 mm). */
+const WHEEL_17X8_WIDTH_STUDS = 1.0;
+/** Outer bead-flange radius of the 3482 wheel rim in studs (17.6 mm / 8 mm / 2). */
+const WHEEL_17X8_RIM_RADIUS_STUDS = 1.1;
+/** Outer radius of the recessed central barrel between the wheel flanges. */
+const WHEEL_17X8_BARREL_OUTER_RADIUS_STUDS = 0.88;
 /** Inner radius of the hollow rim barrel. */
-const WHEEL_43X28_BARREL_INNER_RADIUS_STUDS = 1.06;
+const WHEEL_17X8_BARREL_INNER_RADIUS_STUDS = 0.72;
+
+/** Width of the 58090 solid tire in studs (14 mm / 8 mm). */
+const TIRE_30X14_WIDTH_STUDS = 1.75;
+/** Outer radius of the 58090 solid tire in studs (30.4 mm / 8 mm / 2). */
+const TIRE_30X14_OUTER_RADIUS_STUDS = 1.9;
 /** Radial clearance between the tire inner seat and wheel rim to avoid z-fighting. */
 const TIRE_RIM_CLEARANCE_STUDS = 0.02;
 
 const RADIAL_SEGMENTS = 48;
-const TIRE_TREAD_COLUMNS = 20;
-const TIRE_TREAD_LUG_WIDTH_STUDS = 0.54;
+const TIRE_TREAD_COLUMNS = 24;
+const TIRE_TREAD_LUG_WIDTH_STUDS = 0.34;
 
 function addSchematicMesh(
   group: THREE.Group,
@@ -54,14 +57,15 @@ function createRevolvedYGeometry(
 }
 
 /**
- * Part 6580 — Wheel 43.2 x 28 Balloon Small (Yellow).
- * 3.8 studs outer rim diameter (30.4 mm) by 3.5 studs wide (28 mm), centered at
- * the origin lying flat in the XZ plane with the axle axis aligned to Y. Features
- * flanged bead lips, a recessed spoked web plate, and a central cross-axle hub.
+ * Part 3482 — Wheel 17 x 8 with Split Axle Hole (Yellow).
+ * 2.2 studs outer rim diameter (17.6 mm) by 1 stud wide (8 mm), centered at
+ * the origin lying flat in the XZ plane with the axle axis aligned to Y.
+ * Features flanged bead lips, a recessed spoked web plate, and a central
+ * cross-axle hub.
  */
-export function createWheel43x28Group(): THREE.Group {
+export function createWheel17x8Group(): THREE.Group {
   const group = new THREE.Group();
-  group.name = "wheel-43x28-6580";
+  group.name = "wheel-17x8-3482";
 
   const color = LEGO_COLORS.yellow;
   const mat = new THREE.MeshStandardMaterial({
@@ -75,33 +79,27 @@ export function createWheel43x28Group(): THREE.Group {
     opacity: 0.45,
   });
 
-  const halfW = WHEEL_43X28_WIDTH_STUDS / 2;
-  const rInner = WHEEL_43X28_BARREL_INNER_RADIUS_STUDS;
-  const rBarrel = WHEEL_43X28_BARREL_OUTER_RADIUS_STUDS;
-  const rRim = WHEEL_43X28_RIM_RADIUS_STUDS;
+  const halfW = WHEEL_17X8_WIDTH_STUDS / 2;
+  const rInner = WHEEL_17X8_BARREL_INNER_RADIUS_STUDS;
+  const rBarrel = WHEEL_17X8_BARREL_OUTER_RADIUS_STUDS;
+  const rRim = WHEEL_17X8_RIM_RADIUS_STUDS;
 
   const rimGeom = createRevolvedYGeometry([
     [rInner, -halfW],
-    [1.82, -halfW],
-    [1.82, -1.52],
-    [1.62, -1.52],
-    [1.62, -1.18],
-    [rRim, -1.18],
-    [rRim, -1.0],
-    [rBarrel, -1.0],
-    [rBarrel, 1.2],
-    [rRim, 1.2],
-    [rRim, 1.4],
-    [1.48, 1.4],
-    [1.48, halfW],
+    [rRim, -halfW],
+    [rRim, -0.36],
+    [rBarrel, -0.36],
+    [rBarrel, 0.36],
+    [rRim, 0.36],
+    [rRim, halfW],
     [rInner, halfW],
     [rInner, -halfW],
   ]);
   addSchematicMesh(group, rimGeom, mat, edgeMat);
 
   const spokeHoleCount = 6;
-  const spokeOrbitRadius = 0.78;
-  const spokeHoleRadius = 0.16;
+  const spokeOrbitRadius = 0.56;
+  const spokeHoleRadius = 0.09;
   const webHoles: THREE.Path[] = [createAxleHolePath()];
   for (let i = 0; i < spokeHoleCount; i++) {
     const angle = (i * Math.PI * 2) / spokeHoleCount;
@@ -115,8 +113,8 @@ export function createWheel43x28Group(): THREE.Group {
   }
 
   const webGeom = createExtrudedDiscGeometry({
-    radius: rInner + 0.03,
-    depth: 0.45,
+    radius: rInner + 0.02,
+    depth: 0.32,
     holes: webHoles,
     curveSegments: 36,
   });
@@ -124,8 +122,8 @@ export function createWheel43x28Group(): THREE.Group {
   addSchematicMesh(group, webGeom, mat, edgeMat);
 
   const hubGeom = createExtrudedDiscGeometry({
-    radius: 0.48,
-    depth: 3.0,
+    radius: 0.4,
+    depth: WHEEL_17X8_WIDTH_STUDS,
     holes: [createAxleHolePath()],
     curveSegments: 24,
   });
@@ -136,25 +134,17 @@ export function createWheel43x28Group(): THREE.Group {
 }
 
 function createTireTreadColumnGeometry(): THREE.ExtrudeGeometry {
-  const rOuter = TIRE_43X28_OUTER_RADIUS_STUDS;
+  const rOuter = TIRE_30X14_OUTER_RADIUS_STUDS;
   const shapes: THREE.Shape[] = [];
 
   for (const sign of [-1, 1] as const) {
-    const innerLug = new THREE.Shape();
-    innerLug.moveTo(2.38, sign * 0.1);
-    innerLug.lineTo(rOuter, sign * 0.1);
-    innerLug.lineTo(rOuter - 0.03, sign * 0.72);
-    innerLug.lineTo(2.38, sign * 0.72);
-    innerLug.closePath();
-    shapes.push(innerLug);
-
-    const shoulderLug = new THREE.Shape();
-    shoulderLug.moveTo(2.22, sign * 0.88);
-    shoulderLug.lineTo(rOuter - 0.08, sign * 0.88);
-    shoulderLug.lineTo(rOuter - 0.28, sign * 1.48);
-    shoulderLug.lineTo(2.22, sign * 1.48);
-    shoulderLug.closePath();
-    shapes.push(shoulderLug);
+    const lug = new THREE.Shape();
+    lug.moveTo(1.74, sign * 0.08);
+    lug.lineTo(rOuter, sign * 0.08);
+    lug.lineTo(rOuter - 0.04, sign * 0.68);
+    lug.lineTo(1.74, sign * 0.68);
+    lug.closePath();
+    shapes.push(lug);
   }
 
   const geom = new THREE.ExtrudeGeometry(shapes, {
@@ -167,15 +157,15 @@ function createTireTreadColumnGeometry(): THREE.ExtrudeGeometry {
 }
 
 /**
- * Part 6579 — Tire 43.2 x 28 S Balloon Small (Black).
- * 5.4 studs outer diameter (43.2 mm) by 3.5 studs wide (28 mm), centered at the
- * origin lying flat in the XZ plane with the rotation axis aligned to Y. Models
- * a schematic balloon profile with chunky 4-row tread lugs and an inner seat
- * sized to nest cleanly over part 6580.
+ * Part 58090 — Tire 30.4 x 14 Solid (Black).
+ * 3.8 studs outer diameter (30.4 mm) by 1.75 studs wide (14 mm), centered at
+ * the origin lying flat in the XZ plane with the rotation axis aligned to Y.
+ * Models a compact solid tire profile with dual-row tread lugs and an inner
+ * seat sized to nest cleanly over part 3482.
  */
-export function createTire43x28Group(): THREE.Group {
+export function createTire30x14Group(): THREE.Group {
   const group = new THREE.Group();
-  group.name = "tire-43x28-6579";
+  group.name = "tire-30x14-58090";
 
   const color = LEGO_COLORS.black;
   const mat = new THREE.MeshStandardMaterial({
@@ -189,18 +179,16 @@ export function createTire43x28Group(): THREE.Group {
     opacity: 0.45,
   });
 
-  const halfW = WHEEL_43X28_WIDTH_STUDS / 2;
-  const rRimSeat = WHEEL_43X28_RIM_RADIUS_STUDS + TIRE_RIM_CLEARANCE_STUDS;
+  const halfW = TIRE_30X14_WIDTH_STUDS / 2;
+  const rRimSeat = WHEEL_17X8_RIM_RADIUS_STUDS + TIRE_RIM_CLEARANCE_STUDS;
 
   const tireGeom = createRevolvedYGeometry([
     [rRimSeat, -halfW],
-    [2.18, -halfW],
-    [2.38, -1.52],
-    [2.48, -1.05],
-    [2.54, 0],
-    [2.48, 1.05],
-    [2.38, 1.52],
-    [2.18, halfW],
+    [1.62, -halfW],
+    [1.76, -0.72],
+    [1.82, 0],
+    [1.76, 0.72],
+    [1.62, halfW],
     [rRimSeat, halfW],
     [rRimSeat, -halfW],
   ]);
