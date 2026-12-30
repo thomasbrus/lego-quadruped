@@ -846,14 +846,25 @@ export class DualHubController {
       this.syncFromTelemetry();
     });
 
-    const restore = await persistence.ready;
+    let restore;
+    try {
+      restore = await persistence.ready;
+    } catch (err) {
+      if (generation !== this.connectGeneration) return;
+      throw err;
+    }
     if (generation !== this.connectGeneration) return;
 
     if (seedAngles) {
       // Seed exact multi-turn angles after boot telemetry so rawOffset stays accurate.
-      await Promise.all(
-        seedAngles.map(({ port, angle }) => hub.motor(port).resetAngle(angle))
-      );
+      try {
+        await Promise.all(
+          seedAngles.map(({ port, angle }) => hub.motor(port).resetAngle(angle))
+        );
+      } catch (err) {
+        if (generation !== this.connectGeneration) return;
+        throw err;
+      }
       if (generation !== this.connectGeneration) return;
       await persistence.saveNow().catch(() => {});
       this.setHubSlidersStatus(hubId, "homed");
@@ -908,7 +919,7 @@ export class DualHubController {
     const seedAngles = seedAsHomed
       ? hubMappings.map((entry, idx) => ({
           port: entry.port,
-          angle: initialAngles[idx],
+          angle: initialAngles[idx] ?? 0,
         }))
       : undefined;
 
