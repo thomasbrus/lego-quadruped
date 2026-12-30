@@ -54,15 +54,21 @@ describe("RobotPage", () => {
       within(drawer).queryByRole("tab", { name: "Hubs" })
     ).not.toBeInTheDocument();
 
-    // On-screen mode does not render controller chrome
+    // On-screen mode does not render controller chrome, and shows the shared Speed slider
     expect(
       within(drawer).queryByRole("region", { name: "Controller" })
     ).not.toBeInTheDocument();
+    expect(
+      within(drawer).getByRole("group", { name: "Speed" })
+    ).toBeInTheDocument();
 
-    // Switching to Gamepad shows the controller preview, pose bindings, and Take Control footer
+    // Switching to Gamepad shows the controller preview, pose status & bindings, and hides the Speed slider
     await user.click(gamepadInputBtn);
     expect(gamepadInputBtn).toHaveAttribute("aria-pressed", "true");
     expect(onScreenInputBtn).toHaveAttribute("aria-pressed", "false");
+    expect(
+      within(drawer).queryByRole("group", { name: "Speed" })
+    ).not.toBeInTheDocument();
     const controllerRegion = within(drawer).getByRole("region", {
       name: "Controller",
     });
@@ -71,9 +77,12 @@ describe("RobotPage", () => {
         name: "Controller preview waiting for connection",
       })
     ).toBeInTheDocument();
+    expect(within(drawer).getByText("Neutral")).toBeInTheDocument();
+    expect(within(drawer).getByText("100%")).toBeInTheDocument();
     expect(within(drawer).getByText("Shift (X / Y)")).toBeInTheDocument();
-    expect(within(drawer).getByText("Height (Up)")).toBeInTheDocument();
-    expect(within(drawer).getByText("Height (Down)")).toBeInTheDocument();
+    expect(within(drawer).getByText("Cycle preset")).toBeInTheDocument();
+    expect(within(drawer).getByText("Speed (Increase)")).toBeInTheDocument();
+    expect(within(drawer).getByText("Speed (Decrease)")).toBeInTheDocument();
     expect(
       within(drawer).getByRole("button", { name: "Take Control" })
     ).toBeDisabled();

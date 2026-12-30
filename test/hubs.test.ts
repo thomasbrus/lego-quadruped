@@ -533,4 +533,185 @@ describe("calibration helpers", () => {
       await controller.disconnectAll();
     }
   });
+
+  it("routes moveToTargetsVia through a waypoint before advancing to the final target", async () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const neutralMotors = extractMotors(
+      solveRobotBodyPose(config, createNeutralBodyPose(config), nominalFeet)
+    );
+    const swayLeftMotors = extractMotors(
+      solveRobotBodyPose(
+        config,
+        resolveBodyPosePreset(
+          config,
+          BODY_POSE_PRESETS.find((p) => p.id === "sway-left")!
+        ),
+        nominalFeet
+      )
+    );
+    const leanForwardMotors = extractMotors(
+      solveRobotBodyPose(
+        config,
+        resolveBodyPosePreset(
+          config,
+          BODY_POSE_PRESETS.find((p) => p.id === "lean-forward")!
+        ),
+        nominalFeet
+      )
+    );
+
+    const controller = new DualHubController(swayLeftMotors);
+    try {
+      await controller.connectSimulation(swayLeftMotors);
+
+      let reachedNeutral = false;
+      const unsubscribe = controller.subscribe(() => {
+        const snap = controller.getSnapshot();
+        if (maxMotorAngleErrorDeg(snap.motorsByLeg, neutralMotors) <= 3) {
+          reachedNeutral = true;
+        }
+      });
+
+      controller.moveToTargetsVia(neutralMotors, leanForwardMotors, {
+        maxSpeedDegPerSec: 1500,
+        minDurationSec: 0.08,
+      });
+
+      // Stage 1 targets neutral first
+      const stage1Targets = controller.getSnapshot().targetMotorsByLeg;
+      expect(stage1Targets).not.toBeNull();
+      expect(
+        maxMotorAngleErrorDeg(stage1Targets!, neutralMotors)
+      ).toBeLessThanOrEqual(1);
+
+      // Wait for stage 1 (neutral) -> stage 2 (lean-forward) to complete
+      const deadline = Date.now() + 4000;
+      while (Date.now() < deadline) {
+        const snap = controller.getSnapshot();
+        if (
+          !snap.isMoving &&
+          snap.targetMotorsByLeg === null &&
+          maxMotorAngleErrorDeg(snap.motorsByLeg, leanForwardMotors) <= 2
+        ) {
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      }
+
+      unsubscribe();
+      const finalSnap = controller.getSnapshot();
+      expect(reachedNeutral).toBe(true);
+      expect(finalSnap.isMoving).toBe(false);
+      expect(
+        maxMotorAngleErrorDeg(finalSnap.motorsByLeg, leanForwardMotors)
+      ).toBeLessThanOrEqual(2);
+    } finally {
+      controller.dispose();
+      await controller.disconnectAll();
+    }
+  });
+
+  it("skips the waypoint in moveToTargetsVia when already at neutral or already at the target", async () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const neutralMotors = extractMotors(
+      solveRobotBodyPose(config, createNeutralBodyPose(config), nominalFeet)
+    );
+    const swayLeftMotors = extractMotors(
+      solveRobotBodyPose(
+        config,
+        resolveBodyPosePreset(
+          config,
+          BODY_POSE_PRESETS.find((p) => p.id === "sway-left")!
+        ),
+        nominalFeet
+      )
+    );
+
+    // Starting at neutral: moves directly to sway-left
+    const fromNeutral = new DualHubController(neutralMotors);
+    try {
+      await fromNeutral.connectSimulation(neutralMotors);
+      fromNeutral.moveToTargetsVia(neutralMotors, swayLeftMotors, {
+        maxSpeedDegPerSec: 1200,
+        minDurationSec: 0.1,
+      });
+      const activeTarget = fromNeutral.getSnapshot().targetMotorsByLeg;
+      expect(activeTarget).not.toBeNull();
+      expect(
+        maxMotorAngleErrorDeg(activeTarget!, swayLeftMotors)
+      ).toBeLessThanOrEqual(1);
+    } finally {
+      fromNeutral.dispose();
+      await fromNeutral.disconnectAll();
+    }
+
+    // Already at sway-left: does not bounce through neutral
+    const alreadyAtTarget = new DualHubController(swayLeftMotors);
+    try {
+      await alreadyAtTarget.connectSimulation(swayLeftMotors);
+      const plan = alreadyAtTarget.moveToTargetsVia(
+        neutralMotors,
+        swayLeftMotors
+      );
+      expect(plan.moves).toHaveLength(0);
+      expect(alreadyAtTarget.getSnapshot().targetMotorsByLeg).toBeNull();
+    } finally {
+      alreadyAtTarget.dispose();
+      await alreadyAtTarget.disconnectAll();
+    }
+  });
+
+  it("cancels the queued follow-up move on emergencyStop", async () => {
+    const config = DEFAULT_ROBOT_CONFIG;
+    const nominalFeet = computeNominalWorldFeet(config);
+    const neutralMotors = extractMotors(
+      solveRobotBodyPose(config, createNeutralBodyPose(config), nominalFeet)
+    );
+    const swayLeftMotors = extractMotors(
+      solveRobotBodyPose(
+        config,
+        resolveBodyPosePreset(
+          config,
+          BODY_POSE_PRESETS.find((p) => p.id === "sway-left")!
+        ),
+        nominalFeet
+      )
+    );
+    const leanForwardMotors = extractMotors(
+      solveRobotBodyPose(
+        config,
+        resolveBodyPosePreset(
+          config,
+          BODY_POSE_PRESETS.find((p) => p.id === "lean-forward")!
+        ),
+        nominalFeet
+      )
+    );
+
+    const controller = new DualHubController(swayLeftMotors);
+    try {
+      await controller.connectSimulation(swayLeftMotors);
+      controller.moveToTargetsVia(neutralMotors, leanForwardMotors, {
+        maxSpeedDegPerSec: 1200,
+        minDurationSec: 0.2,
+      });
+
+      controller.emergencyStop();
+      expect(controller.getSnapshot().targetMotorsByLeg).toBeNull();
+
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(controller.getSnapshot().targetMotorsByLeg).toBeNull();
+      expect(
+        maxMotorAngleErrorDeg(
+          controller.getSnapshot().motorsByLeg,
+          leanForwardMotors
+        )
+      ).toBeGreaterThan(20);
+    } finally {
+      controller.dispose();
+      await controller.disconnectAll();
+    }
+  });
 });

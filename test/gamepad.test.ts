@@ -13,8 +13,10 @@ import {
   type GamepadSnapshot,
 } from "@/lib/gamepad";
 import {
+  BODY_POSE_PRESETS,
   computeNominalWorldFeet,
-  computeStandingHeightRange,
+  createNeutralBodyPose,
+  resolveBodyPosePreset,
   solveRobotBodyPose,
 } from "@/robot";
 
@@ -109,84 +111,47 @@ describe("evaluateGamepadGait", () => {
 describe("evaluateGamepadPose", () => {
   const config = DEFAULT_ROBOT_CONFIG;
   const nominalFeet = computeNominalWorldFeet(config);
-  const heightRange = computeStandingHeightRange(config);
 
-  it("keeps standing height sticky via D-Pad Up/Down while sticks spring back to neutral", () => {
-    const startZ = config.body.nominalHeight;
-    const raised = evaluateGamepadPose(
-      makeGamepad({ buttons: { [GAMEPAD_BUTTON.DPAD_UP]: { pressed: true } } }),
+  it("holds the baseline pose when sticks and triggers are centered, ignoring D-Pad buttons", () => {
+    const neutral = createNeutralBodyPose(config);
+    const withDpad = evaluateGamepadPose(
+      makeGamepad({
+        buttons: {
+          [GAMEPAD_BUTTON.DPAD_UP]: { pressed: true },
+          [GAMEPAD_BUTTON.DPAD_LEFT]: { pressed: true },
+        },
+      }),
       config,
       nominalFeet,
-      startZ,
-      0.5
+      neutral
     );
-    expect(raised.nextStickyZ).toBeGreaterThan(startZ);
-    expect(raised.pose.position.z).toBeCloseTo(raised.nextStickyZ, 5);
-    expect(raised.pose.position.x).toBe(0);
-    expect(raised.pose.position.y).toBe(0);
-
-    // Releasing D-Pad holds the new standing height
-    const held = evaluateGamepadPose(
-      makeGamepad(),
-      config,
-      nominalFeet,
-      raised.nextStickyZ,
-      0.5
-    );
-    expect(held.nextStickyZ).toBeCloseTo(raised.nextStickyZ, 5);
-    expect(held.pose.position.z).toBeCloseTo(raised.nextStickyZ, 5);
-
-    // Clamps to standing height bounds
-    const clampedHigh = evaluateGamepadPose(
-      makeGamepad({ buttons: { [GAMEPAD_BUTTON.DPAD_UP]: { pressed: true } } }),
-      config,
-      nominalFeet,
-      heightRange.max,
-      1
-    );
-    expect(clampedHigh.nextStickyZ).toBeCloseTo(heightRange.max, 5);
+    expect(withDpad).toEqual(neutral);
   });
 
-  it("keeps lateral shift sticky via D-Pad Left/Right and clamps to IK-feasible bounds", () => {
-    const startZ = config.body.nominalHeight;
-    const shiftedLeft = evaluateGamepadPose(
-      makeGamepad({
-        buttons: { [GAMEPAD_BUTTON.DPAD_LEFT]: { pressed: true } },
-      }),
-      config,
-      nominalFeet,
-      startZ,
-      0.5,
-      0
-    );
-    expect(shiftedLeft.nextStickyY).toBeGreaterThan(0);
-    expect(shiftedLeft.pose.position.y).toBeCloseTo(shiftedLeft.nextStickyY, 5);
-
-    const held = evaluateGamepadPose(
+  it("applies stick and trigger offsets around a preset baseline pose", () => {
+    const forwardPreset = BODY_POSE_PRESETS.find((p) => p.id === "forward")!;
+    const presetBase = resolveBodyPosePreset(config, forwardPreset);
+    const centered = evaluateGamepadPose(
       makeGamepad(),
       config,
       nominalFeet,
-      startZ,
-      0.5,
-      shiftedLeft.nextStickyY
+      presetBase
     );
-    expect(held.nextStickyY).toBeCloseTo(shiftedLeft.nextStickyY, 5);
-    expect(held.pose.position.y).toBeCloseTo(shiftedLeft.nextStickyY, 5);
+    expect(centered).toEqual(presetBase);
 
-    const shiftedRight = evaluateGamepadPose(
-      makeGamepad({
-        buttons: { [GAMEPAD_BUTTON.DPAD_RIGHT]: { pressed: true } },
-      }),
+    const pitched = evaluateGamepadPose(
+      makeGamepad({ axes: [0, 0, 0, 0.5] }),
       config,
       nominalFeet,
-      startZ,
-      1,
-      0
+      presetBase
     );
-    expect(shiftedRight.nextStickyY).toBeLessThan(0);
-    expect(
-      solveRobotBodyPose(config, shiftedRight.pose, nominalFeet).feasible
-    ).toBe(true);
+    expect(pitched.position.x).toBeCloseTo(presetBase.position.x, 5);
+    expect(pitched.orientation.pitch).toBeGreaterThan(
+      presetBase.orientation.pitch
+    );
+    expect(solveRobotBodyPose(config, pitched, nominalFeet).feasible).toBe(
+      true
+    );
   });
 
   it("maps mode switching to LB/RB across all modes and LT/RT to stop/play in sequence mode", () => {
@@ -211,8 +176,8 @@ describe("evaluateGamepadPose", () => {
       index: GAMEPAD_BUTTON.SEQUENCE_STOP,
     });
 
-    // LB/RB no longer override standing height in pose mode
-    const startZ = config.body.nominalHeight;
+    // LB/RB do not alter pose output
+    const neutral = createNeutralBodyPose(config);
     const withBumpers = evaluateGamepadPose(
       makeGamepad({
         buttons: {
@@ -222,10 +187,9 @@ describe("evaluateGamepadPose", () => {
       }),
       config,
       nominalFeet,
-      startZ,
-      0.016
+      neutral
     );
-    expect(withBumpers.pose.position.z).toBeCloseTo(startZ, 5);
+    expect(withBumpers).toEqual(neutral);
   });
 
   it("maps sticks and triggers to 6-DOF pose and clamps extreme combinations to IK-feasible poses", () => {
@@ -235,13 +199,11 @@ describe("evaluateGamepadPose", () => {
         buttons: { [GAMEPAD_BUTTON.ROLL_RIGHT]: { pressed: true, value: 1 } },
       }),
       config,
-      nominalFeet,
-      config.body.nominalHeight,
-      0.016
+      nominalFeet
     );
-    const solution = solveRobotBodyPose(config, extreme.pose, nominalFeet);
+    const solution = solveRobotBodyPose(config, extreme, nominalFeet);
     expect(solution.feasible).toBe(true);
-    expect(extreme.pose.position.x).toBeGreaterThan(0);
-    expect(extreme.pose.orientation.roll).toBeGreaterThan(0);
+    expect(extreme.position.x).toBeGreaterThan(0);
+    expect(extreme.orientation.roll).toBeGreaterThan(0);
   });
 });

@@ -6,7 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Text } from "@/components/ui/text";
 import type { RobotGamepadState } from "@/hooks/use-robot-gamepad";
-import type { GaitSnapshot, SequenceSnapshot } from "@/hubs";
+import type { DualHubSnapshot, GaitSnapshot, SequenceSnapshot } from "@/hubs";
 import {
   GAMEPAD_BUTTON,
   GAMEPAD_MAPPED_INPUTS,
@@ -17,11 +17,21 @@ import {
   type GamepadLayout,
 } from "@/lib/gamepad";
 import { m } from "@/paraglide/messages";
-import type { SequenceId, StabilityAnalysis } from "@/robot";
+import {
+  BODY_POSE_PRESETS,
+  createNeutralBodyPose,
+  isBodyPoseMatchingPreset,
+  type BodyPose,
+  type RobotConfig,
+  type SequenceId,
+  type StabilityAnalysis,
+} from "@/robot";
 
+import { getPosePresetLabel } from "./body-pose-panel";
 import { GaitStatusCard } from "./gait-status-card";
 import { GamepadVisualizer } from "./gamepad-visualizer";
 import { SequenceStatusCard } from "./sequence-panel";
+import { StatusCard } from "./status-card";
 
 interface BindingLegendItem {
   readonly inputs: readonly string[];
@@ -130,20 +140,16 @@ function getBindingLegend(
       action: m.gamepad_legend_roll_right(),
     },
     {
+      inputs: [m.gamepad_input_dpad_left(), m.gamepad_input_dpad_right()],
+      action: m.gamepad_legend_pose_preset(),
+    },
+    {
       inputs: [m.gamepad_input_dpad_up()],
-      action: m.gamepad_legend_height_up(),
+      action: m.gamepad_legend_speed_increase(),
     },
     {
       inputs: [m.gamepad_input_dpad_down()],
-      action: m.gamepad_legend_height_down(),
-    },
-    {
-      inputs: [m.gamepad_input_dpad_left()],
-      action: m.gamepad_legend_shift_left(),
-    },
-    {
-      inputs: [m.gamepad_input_dpad_right()],
-      action: m.gamepad_legend_shift_right(),
+      action: m.gamepad_legend_speed_decrease(),
     },
     {
       inputs: [btn(GAMEPAD_BUTTON.RESET_POSE)],
@@ -153,9 +159,24 @@ function getBindingLegend(
   ];
 }
 
+function isNeutralPose(config: RobotConfig, pose: BodyPose): boolean {
+  const neutral = createNeutralBodyPose(config);
+  return (
+    Math.abs(pose.position.x - neutral.position.x) < 1e-4 &&
+    Math.abs(pose.position.y - neutral.position.y) < 1e-4 &&
+    Math.abs(pose.position.z - neutral.position.z) < 1e-4 &&
+    Math.abs(pose.orientation.roll - neutral.orientation.roll) < 1e-4 &&
+    Math.abs(pose.orientation.pitch - neutral.orientation.pitch) < 1e-4 &&
+    Math.abs(pose.orientation.yaw - neutral.orientation.yaw) < 1e-4
+  );
+}
+
 export interface GamepadPanelProps {
   mode: ControlMode;
+  config: RobotConfig;
+  pose: BodyPose;
   gamepadState: RobotGamepadState;
+  hubSnapshot: DualHubSnapshot;
   gaitSnapshot: GaitSnapshot;
   sequenceSnapshot: SequenceSnapshot;
   selectedSequenceId: SequenceId;
@@ -164,7 +185,10 @@ export interface GamepadPanelProps {
 
 export function GamepadPanel({
   mode,
+  config,
+  pose,
   gamepadState,
+  hubSnapshot,
   gaitSnapshot,
   sequenceSnapshot,
   selectedSequenceId,
@@ -176,6 +200,15 @@ export function GamepadPanel({
   const connected = activeGamepad !== null;
   const layout = detectGamepadLayout(activeGamepad?.id);
   const legend = getBindingLegend(mode, layout);
+  const activePreset = BODY_POSE_PRESETS.find((preset) =>
+    isBodyPoseMatchingPreset(config, pose, preset)
+  );
+  const posePresetLabel = activePreset
+    ? getPosePresetLabel(activePreset.id)
+    : isNeutralPose(config, pose)
+      ? m.controls_status_preset_neutral()
+      : m.controls_status_preset_custom();
+  const speedPercent = Math.round(hubSnapshot.speedScale * 100);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
@@ -259,6 +292,38 @@ export function GamepadPanel({
           </div>
         )}
       </section>
+
+      {mode === "pose" && (
+        <>
+          <Separator />
+          <section className="flex flex-col gap-2">
+            <Text variant="eyebrow" tone="default">
+              {m.pose_status_heading()}
+            </Text>
+            <StatusCard
+              statusText={
+                hubSnapshot.isMoving
+                  ? m.pose_status_moving()
+                  : m.controls_status_ready()
+              }
+              stability={stability.status}
+              settings={[
+                {
+                  label: m.controls_status_preset(),
+                  value: posePresetLabel,
+                },
+                {
+                  label: m.controls_speed_label(),
+                  value: m.controls_status_speed_value({
+                    percent: speedPercent,
+                  }),
+                  numeric: true,
+                },
+              ]}
+            />
+          </section>
+        </>
+      )}
 
       {mode === "gait" && (
         <>

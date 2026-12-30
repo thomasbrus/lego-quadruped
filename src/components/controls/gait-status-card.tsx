@@ -70,7 +70,7 @@ export function GaitStatusCard({
           value: getGaitTypeLabel(snapshot.gaitType),
         },
         {
-          label: m.gait_speed_label(),
+          label: m.controls_speed_label(),
           value: m.controls_status_speed_value({ percent: speedPercent }),
           numeric: true,
         },

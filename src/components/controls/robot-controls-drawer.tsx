@@ -14,6 +14,7 @@ import {
   XIcon,
 } from "lucide-react";
 
+import { AxisSlider } from "@/components/controls/axis-slider";
 import { BodyPosePanel } from "@/components/controls/body-pose-panel";
 import { GaitPanel } from "@/components/controls/gait-panel";
 import { GamepadPanel } from "@/components/controls/gamepad-panel";
@@ -366,12 +367,11 @@ export interface RobotControlsDrawerProps {
   onSelectDirection: (command: GaitCommand) => void;
   onSetImuLeveling: (enabled: boolean) => void;
   onSetGaitEffectsEnabled: (enabled: boolean) => void;
-  onSetGaitSpeedScale: (scale: number) => void;
+  onSetSpeedScale: (scale: number) => void;
   onStartGait: () => void;
   onStopGait: () => void;
   onStartSequence: (id: SequenceId) => void;
   onStopSequence: () => void;
-  onSetSequenceSpeedScale: (scale: number) => void;
   onSetSequenceEffectsEnabled: (enabled: boolean) => void;
 }
 
@@ -402,12 +402,11 @@ export function RobotControlsDrawer({
   onSelectDirection,
   onSetImuLeveling,
   onSetGaitEffectsEnabled,
-  onSetGaitSpeedScale,
+  onSetSpeedScale,
   onStartGait,
   onStopGait,
   onStartSequence,
   onStopSequence,
-  onSetSequenceSpeedScale,
   onSetSequenceEffectsEnabled,
 }: RobotControlsDrawerProps) {
   return (
@@ -524,7 +523,10 @@ export function RobotControlsDrawer({
           ) : inputSource === "gamepad" ? (
             <GamepadPanel
               mode={controlMode}
+              config={config}
+              pose={stagedPose}
               gamepadState={gamepadState}
+              hubSnapshot={hubSnapshot}
               gaitSnapshot={gaitSnapshot}
               sequenceSnapshot={sequenceSnapshot}
               selectedSequenceId={selectedSequenceId}
@@ -538,7 +540,6 @@ export function RobotControlsDrawer({
               lockedByGait={gaitSnapshot.active}
               onStartSequence={onStartSequence}
               onStopSequence={onStopSequence}
-              onSetSpeedScale={onSetSequenceSpeedScale}
               onSetEffectsEnabled={onSetSequenceEffectsEnabled}
             />
           ) : controlMode === "pose" ? (
@@ -562,8 +563,24 @@ export function RobotControlsDrawer({
               onSelectDirection={onSelectDirection}
               onSetImuLeveling={onSetImuLeveling}
               onSetEffectsEnabled={onSetGaitEffectsEnabled}
-              onSetSpeedScale={onSetGaitSpeedScale}
             />
+          )}
+
+          {hubSnapshot.allSlidersHomed && inputSource === "on-screen" && (
+            <div className="shrink-0 border-t border-border px-4 py-2.5">
+              <AxisSlider
+                label={m.controls_speed_label()}
+                value={Math.round(hubSnapshot.speedScale * 100)}
+                min={20}
+                max={100}
+                step={5}
+                precision={0}
+                unit={m.controls_speed_unit()}
+                defaultValue={100}
+                disabled={!hubSnapshot.connected}
+                onChange={(percent) => onSetSpeedScale(percent / 100)}
+              />
+            </div>
           )}
 
           {hubSnapshot.allSlidersHomed && (

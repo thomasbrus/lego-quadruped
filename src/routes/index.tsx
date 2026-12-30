@@ -201,7 +201,11 @@ function RobotPage() {
       }
     : undefined;
 
-  const executePose = (nextPose: BodyPose, resetOrigin = false) => {
+  const executePose = (
+    nextPose: BodyPose,
+    resetOrigin = false,
+    options?: { viaNeutral?: boolean }
+  ) => {
     const liveHub = controller.getSnapshot();
     const liveGait = gaitController.getSnapshot();
     const liveSequence = sequenceController.getSnapshot();
@@ -220,7 +224,20 @@ function RobotPage() {
     setStagedPose(nextPose);
     setCommandedPose(nextPose);
     const nextSolution = solveRobotBodyPose(config, nextPose, targetFeet);
-    controller.moveToTargets(extractMotorsByLeg(nextSolution));
+    const targetMotors = extractMotorsByLeg(nextSolution);
+    if (options?.viaNeutral) {
+      const neutralSolution = solveRobotBodyPose(
+        config,
+        createNeutralBodyPose(config),
+        targetFeet
+      );
+      controller.moveToTargetsVia(
+        extractMotorsByLeg(neutralSolution),
+        targetMotors
+      );
+      return;
+    }
+    controller.moveToTargets(targetMotors);
   };
 
   const rezeroOriginIfSquare = () => {
@@ -300,12 +317,12 @@ function RobotPage() {
       gaitController.recoverStance({
         resetOriginOnComplete: true,
         onComplete: () => {
-          executePose(targetPose, true);
+          executePose(targetPose, true, { viaNeutral: true });
         },
       });
       return;
     }
-    executePose(targetPose, true);
+    executePose(targetPose, true, { viaNeutral: true });
   };
 
   const handleApplyPose = () => {
@@ -370,11 +387,11 @@ function RobotPage() {
     mode: controlMode,
     config,
     nominalFeet,
-    currentHeightZ: commandedPose.position.z,
-    currentLateralY: commandedPose.position.y,
+    basePose: commandedPose,
     gaitController,
     sequenceController,
     selectedSequenceId,
+    onSelectPreset: handleSelectPreset,
     onSelectSequence: setSelectedSequenceId,
     onStartSequence: handleStartSequence,
     onStopSequence: () => sequenceController.requestStop(),
@@ -508,14 +525,11 @@ function RobotPage() {
           onSetGaitEffectsEnabled={(enabled) =>
             gaitController.setEffectsEnabled(enabled)
           }
-          onSetGaitSpeedScale={(scale) => gaitController.setSpeedScale(scale)}
+          onSetSpeedScale={(scale) => gaitController.setSpeedScale(scale)}
           onStartGait={handleStartGait}
           onStopGait={() => gaitController.requestStop()}
           onStartSequence={handleStartSequence}
           onStopSequence={() => sequenceController.requestStop()}
-          onSetSequenceSpeedScale={(scale) =>
-            sequenceController.setSpeedScale(scale)
-          }
           onSetSequenceEffectsEnabled={(enabled) =>
             sequenceController.setEffectsEnabled(enabled)
           }

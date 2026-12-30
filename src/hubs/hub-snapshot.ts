@@ -87,6 +87,7 @@ export interface DualHubSnapshot {
   readonly anySliderHomed: boolean;
   readonly allImusZeroed: boolean;
   readonly anyImuZeroed: boolean;
+  readonly speedScale: number;
   readonly lastTelemetryMs: number;
   readonly hubs: Record<HubId, ManagedHubSnapshot>;
   readonly motorsByLeg: Record<LegId, LegMotorAngles>;
@@ -154,6 +155,7 @@ export interface BuildDualHubSnapshotInput {
   readonly sliderHoming: ReadonlyMap<string, SliderHomingStatus>;
   readonly activeImuTares: Record<HubId, ImuTareOffset | null>;
   readonly isZeroingImu: boolean;
+  readonly speedScale: number;
   readonly lastTelemetryMs: number;
   readonly lastMotorAngles: Record<LegId, LegMotorAngles>;
   readonly targetMotorsByLeg: Record<LegId, LegMotorAngles> | null;
@@ -290,6 +292,7 @@ export function buildDualHubSnapshot(
     anySliderHomed: homedSliderCount > 0,
     allImusZeroed: zeroedImuCount === HUB_IDS.length,
     anyImuZeroed: zeroedImuCount > 0,
+    speedScale: input.speedScale,
     lastTelemetryMs: input.lastTelemetryMs,
     hubs: managedHubs,
     motorsByLeg: cloneMotorsByLeg(input.lastMotorAngles),

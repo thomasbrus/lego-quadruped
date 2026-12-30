@@ -1,6 +1,6 @@
 import {
   clamp,
-  computeStandingHeightRange,
+  createNeutralBodyPose,
   solveRobotBodyPose,
   type BodyPose,
   type GaitCommand,
@@ -87,8 +87,6 @@ export const POSE_GAMEPAD_LIMITS = {
   roll: 10, // deg
   pitch: 8, // deg
   yaw: 12, // deg
-  heightRateStudsPerSec: 1.8,
-  lateralRateStudsPerSec: 2.5,
 } as const;
 
 export const GAIT_STICK_DEADZONE = 0.15;
@@ -194,71 +192,16 @@ export function evaluateGamepadGait(
 }
 
 /**
- * Evaluates hybrid Spot-style 6-DOF pose control:
- * - Standing height (`z`) and lateral shift (`y`) are sticky and nudged
- *   incrementally by the D-Pad.
+ * Evaluates 6-DOF pose control around a baseline pose (neutral or active preset):
  * - Translation (`x`, `y`) and rotation (`roll`, `pitch`, `yaw`) from sticks
- *   and triggers are spring-back offsets around the sticky baseline.
+ *   and triggers are spring-back offsets around `basePose`.
  */
 export function evaluateGamepadPose(
   gamepad: GamepadSnapshot,
   config: RobotConfig,
   nominalFeet: Record<LegId, Vec3>,
-  currentStickyZ: number,
-  dtSec: number,
-  currentStickyY = 0
-): { pose: BodyPose; nextStickyZ: number; nextStickyY: number } {
-  const range = computeStandingHeightRange(config);
-  const dpadUp = readButtonPressed(gamepad, GAMEPAD_BUTTON.DPAD_UP);
-  const dpadDown = readButtonPressed(gamepad, GAMEPAD_BUTTON.DPAD_DOWN);
-  const dpadLeft = readButtonPressed(gamepad, GAMEPAD_BUTTON.DPAD_LEFT);
-  const dpadRight = readButtonPressed(gamepad, GAMEPAD_BUTTON.DPAD_RIGHT);
-
-  const heightDir = (dpadUp ? 1 : 0) - (dpadDown ? 1 : 0);
-  const nextStickyZ = clamp(
-    currentStickyZ +
-      heightDir * POSE_GAMEPAD_LIMITS.heightRateStudsPerSec * dtSec,
-    range.min,
-    range.max
-  );
-
-  const lateralDir = (dpadLeft ? 1 : 0) - (dpadRight ? 1 : 0);
-  const rawStickyY = clamp(
-    currentStickyY +
-      lateralDir * POSE_GAMEPAD_LIMITS.lateralRateStudsPerSec * dtSec,
-    -POSE_GAMEPAD_LIMITS.y,
-    POSE_GAMEPAD_LIMITS.y
-  );
-
-  // Keep sticky baseline IK-feasible at `nextStickyZ`
-  let nextStickyY = rawStickyY;
-  const stickyBaselinePose: BodyPose = {
-    position: { x: 0, y: rawStickyY, z: nextStickyZ },
-    orientation: { roll: 0, pitch: 0, yaw: 0 },
-  };
-  if (
-    Math.abs(rawStickyY) > 1e-4 &&
-    !solveRobotBodyPose(config, stickyBaselinePose, nominalFeet).feasible
-  ) {
-    let lo = 0;
-    let hi = 1;
-    let bestScale = 0;
-    for (let i = 0; i < 6; i++) {
-      const mid = (lo + hi) / 2;
-      const candidate: BodyPose = {
-        position: { x: 0, y: rawStickyY * mid, z: nextStickyZ },
-        orientation: { roll: 0, pitch: 0, yaw: 0 },
-      };
-      if (solveRobotBodyPose(config, candidate, nominalFeet).feasible) {
-        bestScale = mid;
-        lo = mid;
-      } else {
-        hi = mid;
-      }
-    }
-    nextStickyY = rawStickyY * bestScale;
-  }
-
+  basePose: BodyPose = createNeutralBodyPose(config)
+): BodyPose {
   const lx = gamepad.axes[0] ?? 0;
   const ly = gamepad.axes[1] ?? 0;
   const rx = gamepad.axes[2] ?? 0;
@@ -266,49 +209,55 @@ export function evaluateGamepadPose(
   const lt = readButtonValue(gamepad, GAMEPAD_BUTTON.ROLL_LEFT);
   const rt = readButtonValue(gamepad, GAMEPAD_BUTTON.ROLL_RIGHT);
 
-  const x =
+  const dx =
     applyDeadzoneAndCurve(-ly, POSE_STICK_DEADZONE, 1.6) *
     POSE_GAMEPAD_LIMITS.x;
-  const stickY =
+  const dy =
     applyDeadzoneAndCurve(-lx, POSE_STICK_DEADZONE, 1.6) *
     POSE_GAMEPAD_LIMITS.y;
-  const y = nextStickyY + stickY;
-  const yaw =
+  const dYaw =
     applyDeadzoneAndCurve(-rx, POSE_STICK_DEADZONE, 1.6) *
     POSE_GAMEPAD_LIMITS.yaw;
-  const pitch =
+  const dPitch =
     applyDeadzoneAndCurve(ry, POSE_STICK_DEADZONE, 1.6) *
     POSE_GAMEPAD_LIMITS.pitch;
-  const roll =
+  const dRoll =
     applyDeadzoneAndCurve(rt - lt, TRIGGER_DEADZONE, 1.4) *
     POSE_GAMEPAD_LIMITS.roll;
 
   const rawPose: BodyPose = {
-    position: { x, y, z: nextStickyZ },
-    orientation: { roll, pitch, yaw },
+    position: {
+      x: basePose.position.x + dx,
+      y: basePose.position.y + dy,
+      z: basePose.position.z,
+    },
+    orientation: {
+      roll: basePose.orientation.roll + dRoll,
+      pitch: basePose.orientation.pitch + dPitch,
+      yaw: basePose.orientation.yaw + dYaw,
+    },
   };
 
   if (solveRobotBodyPose(config, rawPose, nominalFeet).feasible) {
-    return { pose: rawPose, nextStickyZ, nextStickyY };
+    return rawPose;
   }
 
-  // Smoothly scale back offsets toward the feasible anchor at `nextStickyZ`
-  const anchorY = nextStickyY;
-  const deltaY = y - anchorY;
+  // Smoothly scale back offsets toward `basePose` so extreme stick combinations remain IK-feasible
   let lo = 0;
   let hi = 1;
-  let bestPose: BodyPose = {
-    position: { x: 0, y: anchorY, z: nextStickyZ },
-    orientation: { roll: 0, pitch: 0, yaw: 0 },
-  };
+  let bestPose: BodyPose = basePose;
   for (let i = 0; i < 6; i++) {
     const mid = (lo + hi) / 2;
     const candidate: BodyPose = {
-      position: { x: x * mid, y: anchorY + deltaY * mid, z: nextStickyZ },
+      position: {
+        x: basePose.position.x + dx * mid,
+        y: basePose.position.y + dy * mid,
+        z: basePose.position.z,
+      },
       orientation: {
-        roll: roll * mid,
-        pitch: pitch * mid,
-        yaw: yaw * mid,
+        roll: basePose.orientation.roll + dRoll * mid,
+        pitch: basePose.orientation.pitch + dPitch * mid,
+        yaw: basePose.orientation.yaw + dYaw * mid,
       },
     };
     if (solveRobotBodyPose(config, candidate, nominalFeet).feasible) {
@@ -319,5 +268,5 @@ export function evaluateGamepadPose(
     }
   }
 
-  return { pose: bestPose, nextStickyZ, nextStickyY };
+  return bestPose;
 }

@@ -18,7 +18,6 @@ import type { GaitSnapshot } from "@/hubs";
 import { m } from "@/paraglide/messages";
 import type { GaitCommand, GaitType, StabilityAnalysis } from "@/robot";
 
-import { AxisSlider } from "./axis-slider";
 import { GaitStatusCard } from "./gait-status-card";
 
 interface DirectionPreset {
@@ -93,7 +92,6 @@ interface GaitPanelProps {
   onSelectDirection: (command: GaitCommand) => void;
   onSetImuLeveling: (enabled: boolean) => void;
   onSetEffectsEnabled: (enabled: boolean) => void;
-  onSetSpeedScale: (speedScale: number) => void;
 }
 
 export function GaitPanel({
@@ -106,7 +104,6 @@ export function GaitPanel({
   onSelectDirection,
   onSetImuLeveling,
   onSetEffectsEnabled,
-  onSetSpeedScale,
 }: GaitPanelProps) {
   const controlsDisabled = disabled || lockedBySequence;
   const activeCommand = snapshot.active ? snapshot.command : selectedCommand;
@@ -176,18 +173,6 @@ export function GaitPanel({
       <Separator />
 
       <section className="flex flex-col gap-3">
-        <AxisSlider
-          label={m.gait_speed_label()}
-          value={Math.round(snapshot.speedScale * 100)}
-          min={20}
-          max={100}
-          step={5}
-          precision={0}
-          unit={m.gait_speed_unit()}
-          defaultValue={60}
-          disabled={controlsDisabled}
-          onChange={(percent) => onSetSpeedScale(percent / 100)}
-        />
         <Button
           variant="outline"
           size="sm"

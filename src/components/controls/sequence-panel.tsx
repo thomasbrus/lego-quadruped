@@ -13,7 +13,6 @@ import {
   type StabilityAnalysis,
 } from "@/robot";
 
-import { AxisSlider } from "./axis-slider";
 import { StatusCard, type StatusSetting } from "./status-card";
 
 function getSequenceGroupLabel(groupId: SequenceGroupId): string {
@@ -94,7 +93,7 @@ export function SequenceStatusCard({
       });
     }
     settings.push({
-      label: m.sequence_speed_label(),
+      label: m.controls_speed_label(),
       value: m.controls_status_speed_value({ percent: speedPercent }),
       numeric: true,
     });
@@ -117,7 +116,6 @@ interface SequencePanelProps {
   lockedByGait?: boolean;
   onStartSequence: (id: SequenceId) => void;
   onStopSequence: () => void;
-  onSetSpeedScale: (speedScale: number) => void;
   onSetEffectsEnabled: (enabled: boolean) => void;
 }
 
@@ -128,7 +126,6 @@ export function SequencePanel({
   lockedByGait = false,
   onStartSequence,
   onStopSequence,
-  onSetSpeedScale,
   onSetEffectsEnabled,
 }: SequencePanelProps) {
   const controlsDisabled = disabled || lockedByGait;
@@ -199,18 +196,6 @@ export function SequencePanel({
       <Separator />
 
       <section className="flex flex-col gap-3">
-        <AxisSlider
-          label={m.sequence_speed_label()}
-          value={Math.round(snapshot.speedScale * 100)}
-          min={20}
-          max={100}
-          step={5}
-          precision={0}
-          unit={m.sequence_speed_unit()}
-          defaultValue={100}
-          disabled={controlsDisabled}
-          onChange={(percent) => onSetSpeedScale(percent / 100)}
-        />
         <Button
           variant="outline"
           size="sm"

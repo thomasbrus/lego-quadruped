@@ -110,7 +110,6 @@ export function getAverageHubImu(
 type GaitListener = () => void;
 
 const GAIT_SETTLE_TOLERANCE_DEG = Math.max(DEFAULT_ANGLE_TOLERANCE_DEG, 3);
-const DEFAULT_GAIT_SPEED_SCALE = 1;
 const OVERLAY_DURATION_MS = 900;
 const SETTLED_SOUND_COOLDOWN_MS = 1500;
 const MAX_RECOVERY_STEPS = 8;
@@ -146,7 +145,6 @@ export class GaitController {
   private effectsEnabled = true;
   private feedbackActive = false;
   private command: GaitCommand = ZERO_GAIT_COMMAND;
-  private speedScale = DEFAULT_GAIT_SPEED_SCALE;
   private phase: GaitPhase = "idle";
   private activeLeg: LegId | null = null;
   private activeLegs: readonly LegId[] = [];
@@ -230,6 +228,10 @@ export class GaitController {
     return this.snapshot;
   };
 
+  private get speedScale(): number {
+    return this.hubController.getSpeedScale();
+  }
+
   public getWalkEnvelope(): WalkEnvelope {
     return this.envelope;
   }
@@ -295,9 +297,8 @@ export class GaitController {
     this.playCue("sequence-select");
   }
 
-  public notifySequenceSpeed(speedScale: number): void {
-    if (!this.effectsEnabled) return;
-    this.hubController.playHubSound("front", getSpeedStepTones(speedScale));
+  public notifyPosePresetSelected(): void {
+    this.playCue("sequence-select");
   }
 
   public notifySequenceStop(): void {
@@ -331,9 +332,8 @@ export class GaitController {
   }
 
   public setSpeedScale(speedScale: number): void {
-    const next = clamp(speedScale, 0.2, 1);
-    if (Math.abs(next - this.speedScale) < 1e-4) return;
-    this.speedScale = next;
+    if (!this.hubController.setSpeedScale(speedScale)) return;
+    const next = this.speedScale;
     this.emit();
     this.showTransientOverlay(getSpeedLevelMatrix(next));
     if (this.effectsEnabled) {
@@ -615,6 +615,9 @@ export class GaitController {
   }
 
   private handleTelemetry(hubSnap: DualHubSnapshot): void {
+    if (Math.abs(this.snapshot.speedScale - hubSnap.speedScale) >= 1e-4) {
+      this.emit();
+    }
     if (!hubSnap.connected) {
       this.resetVisualCache();
     } else if (this.shouldDisplayVisuals() && !this.visualsOwned) {

@@ -44,7 +44,6 @@ export interface SequenceSnapshot {
 type SequenceListener = () => void;
 
 const SEQUENCE_SETTLE_TOLERANCE_DEG = Math.max(DEFAULT_ANGLE_TOLERANCE_DEG, 3);
-const DEFAULT_SEQUENCE_SPEED_SCALE = 1;
 const MIN_SEQUENCE_SPEED_SCALE = 0.2;
 const MAX_SEQUENCE_SPEED_SCALE = 1;
 const MAX_MOTOR_SPEED_AT_FULL_SCALE = 700;
@@ -77,7 +76,6 @@ export class SequenceController {
   private stopping = false;
   private sequenceId: SequenceId | null = null;
   private loop = false;
-  private speedScale = DEFAULT_SEQUENCE_SPEED_SCALE;
   private effectsEnabled = true;
   private steps: ResolvedSequenceStep[] = [];
   private stepIndex = 0;
@@ -124,14 +122,12 @@ export class SequenceController {
     return this.snapshot;
   };
 
+  private get speedScale(): number {
+    return this.hubController.getSpeedScale();
+  }
+
   public setSpeedScale(scale: number): void {
-    const clamped = clamp(
-      scale,
-      MIN_SEQUENCE_SPEED_SCALE,
-      MAX_SEQUENCE_SPEED_SCALE
-    );
-    if (Math.abs(clamped - this.speedScale) < 1e-4) return;
-    this.speedScale = clamped;
+    if (!this.hubController.setSpeedScale(scale)) return;
     this.emit();
   }
 
@@ -332,9 +328,12 @@ export class SequenceController {
   }
 
   private onHubTelemetry(): void {
+    const hubSnap = this.hubController.getSnapshot();
+    if (Math.abs(this.snapshot.speedScale - hubSnap.speedScale) >= 1e-4) {
+      this.emit();
+    }
     if (!this.active) return;
 
-    const hubSnap = this.hubController.getSnapshot();
     if (!hubSnap.connected || !hubSnap.allSlidersHomed) {
       this.abort();
       return;

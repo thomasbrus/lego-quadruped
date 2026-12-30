@@ -26,7 +26,7 @@ function getPresetGroupLabel(groupId: BodyPosePresetGroupId): string {
   }
 }
 
-function getPresetLabel(presetId: BodyPosePresetId): string {
+export function getPosePresetLabel(presetId: BodyPosePresetId): string {
   switch (presetId) {
     case "up":
       return m.pose_preset_up();
@@ -107,7 +107,7 @@ function PosePresetGroups({
                   aria-pressed={isActive}
                   onClick={() => onSelectPreset(preset)}
                 >
-                  {getPresetLabel(preset.id)}
+                  {getPosePresetLabel(preset.id)}
                 </Button>
               );
             })}

@@ -73,6 +73,7 @@ import {
 import {
   DEFAULT_ANGLE_TOLERANCE_DEG,
   DEFAULT_MIN_MOTOR_SPEED_DEG_PER_SEC,
+  maxMotorAngleErrorDeg,
   planCoordinatedMotorMoves,
   type CoordinatedMoveOptions,
   type CoordinatedMovePlan,
@@ -89,6 +90,7 @@ export {
 type SnapshotListener = () => void;
 
 const MAX_INTERPOLATION_DT_SEC = 0.06;
+const WAYPOINT_SETTLE_TOLERANCE_DEG = Math.max(DEFAULT_ANGLE_TOLERANCE_DEG, 3);
 const DEFAULT_JOG_SPEED_DEG_PER_SEC = 180;
 const HIP_ZERO_SPEED_DEG_PER_SEC = 240;
 const SLIDER_HOMING_SPEED_DEG_PER_SEC = 450;
@@ -97,6 +99,9 @@ const ANGLE_PERSISTENCE_TOLERANCE_DEG = 5;
 const IMU_ZERO_SAMPLE_DURATION_MS = 600;
 const IMU_ZERO_SAMPLE_INTERVAL_MS = 50;
 const HARDWARE_ANGLE_STORAGE_PREFIX = "lego-quadruped:angles:";
+const DEFAULT_SPEED_SCALE = 1;
+const MIN_SPEED_SCALE = 0.2;
+const MAX_SPEED_SCALE = 1;
 
 const SIMULATED_HUB_DEVICES = [
   DEVICE_TYPE.MOTOR,
@@ -159,9 +164,14 @@ export class DualHubController {
   private readonly sliderHoming = new Map<string, SliderHomingStatus>();
   private readonly speakerSynth = new HubSpeakerSynth();
   private mode: HubTransportMode = "simulation";
+  private speedScale = DEFAULT_SPEED_SCALE;
   private readonly lastMotorAngles: Record<LegId, LegMotorAngles>;
   private readonly lastMotorSpeeds: Record<LegId, LegMotorAngles>;
   private targetMotorsByLeg: Record<LegId, LegMotorAngles> | null = null;
+  private queuedMove: {
+    readonly targetMotorsByLeg: Record<LegId, LegMotorAngles>;
+    readonly options?: CoordinatedMoveOptions;
+  } | null = null;
   private lastTelemetryMs = 0;
   private snapshot: DualHubSnapshot;
   private connectGeneration = 0;
@@ -201,6 +211,18 @@ export class DualHubController {
   public getSnapshot = (): DualHubSnapshot => {
     return this.snapshot;
   };
+
+  public getSpeedScale(): number {
+    return this.speedScale;
+  }
+
+  public setSpeedScale(speedScale: number): boolean {
+    const next = clamp(speedScale, MIN_SPEED_SCALE, MAX_SPEED_SCALE);
+    if (Math.abs(next - this.speedScale) < 1e-4) return false;
+    this.speedScale = next;
+    this.emit();
+    return true;
+  }
 
   /**
    * Returns live telemetry motor angles with lightweight linear extrapolation
@@ -251,7 +273,7 @@ export class DualHubController {
   public async setMode(mode: HubTransportMode): Promise<void> {
     if (this.mode === mode) return;
     this.mode = mode;
-    this.targetMotorsByLeg = null;
+    this.clearActiveMove();
     this.homingGeneration++;
     this.imuZeroGeneration++;
     this.isZeroingImu = false;
@@ -289,7 +311,7 @@ export class DualHubController {
     this.homingGeneration++;
     await this.disconnectSingleHub(hubId);
     this.setHubSlidersStatus(hubId, "unhomed");
-    this.targetMotorsByLeg = null;
+    this.clearActiveMove();
     this.emit();
   }
 
@@ -297,7 +319,7 @@ export class DualHubController {
     this.homingGeneration++;
     await this.shutdownSingleHub(hubId);
     this.setHubSlidersStatus(hubId, "unhomed");
-    this.targetMotorsByLeg = null;
+    this.clearActiveMove();
     this.emit();
   }
 
@@ -325,6 +347,7 @@ export class DualHubController {
     const hub = this.hubs[hubId];
     const hubSnap = this.hubSnapshots[hubId];
     if (!hub || !hubSnap?.motors[port]) return;
+    this.queuedMove = null;
 
     const currentAngle = hubSnap.motors[port].angle;
     let targetAngle = Math.round(currentAngle + deltaDeg);
@@ -357,6 +380,7 @@ export class DualHubController {
    * so legs can be assembled upright (upside down) at mechanical neutral.
    */
   public async zeroHips(hubId?: HubId): Promise<void> {
+    this.queuedMove = null;
     const affectedHubs = await this.runForConnectedHips(hubId, (hub, port) =>
       hub.motor(port).runTarget(HIP_ZERO_SPEED_DEG_PER_SEC, 0, "hold")
     );
@@ -371,6 +395,7 @@ export class DualHubController {
 
   /** Releases (coasts) connected hip motors after mechanical assembly. */
   public async releaseHips(hubId?: HubId): Promise<void> {
+    this.queuedMove = null;
     const affectedHubs = await this.runForConnectedHips(hubId, (hub, port) =>
       hub.motor(port).stop("coast")
     );
@@ -429,7 +454,7 @@ export class DualHubController {
   public async homeSliders(hubId?: HubId): Promise<void> {
     const targetHubs = hubId ? [hubId] : HUB_IDS;
     const generation = ++this.homingGeneration;
-    this.targetMotorsByLeg = null;
+    this.clearActiveMove();
 
     const neutralSolution = solveRobotBodyPose(
       this.config,
@@ -602,7 +627,7 @@ export class DualHubController {
    */
   public async forgetHoming(hubId?: HubId): Promise<void> {
     this.homingGeneration++;
-    this.targetMotorsByLeg = null;
+    this.clearActiveMove();
     const targetHubs = hubId ? [hubId] : HUB_IDS;
 
     await Promise.all(
@@ -956,10 +981,16 @@ export class DualHubController {
       });
   }
 
+  private clearActiveMove(): void {
+    this.targetMotorsByLeg = null;
+    this.queuedMove = null;
+  }
+
   public moveToTargets(
     targetMotorsByLeg: Record<LegId, LegMotorAngles>,
     options?: CoordinatedMoveOptions
   ): CoordinatedMovePlan {
+    this.queuedMove = null;
     if (!this.snapshot.connected || !this.snapshot.allSlidersHomed) {
       return { moves: [], durationSec: 0, maxDeltaDeg: 0 };
     }
@@ -970,6 +1001,7 @@ export class DualHubController {
     const plan = planCoordinatedMotorMoves(this.lastMotorAngles, safeTargets, {
       getMaxSpeedDegPerSec: (mapping) =>
         this.hubSnapshots[mapping.hubId]?.motors[mapping.port]?.limits?.speed,
+      speedScale: this.speedScale,
       ...options,
       mappings: this.mappings,
     });
@@ -1027,6 +1059,57 @@ export class DualHubController {
       );
     }
 
+    return plan;
+  }
+
+  /**
+   * Moves through an intermediate waypoint (such as neutral stance) before
+   * advancing to the final target once the waypoint settles. Skips the waypoint
+   * if the robot is already at the waypoint or already at the final target.
+   */
+  public moveToTargetsVia(
+    waypointMotorsByLeg: Record<LegId, LegMotorAngles>,
+    targetMotorsByLeg: Record<LegId, LegMotorAngles>,
+    options?: CoordinatedMoveOptions
+  ): CoordinatedMovePlan {
+    this.queuedMove = null;
+    if (!this.snapshot.connected || !this.snapshot.allSlidersHomed) {
+      return { moves: [], durationSec: 0, maxDeltaDeg: 0 };
+    }
+
+    const tolerance = options?.toleranceDeg ?? DEFAULT_ANGLE_TOLERANCE_DEG;
+    const safeWaypoint = clampMotorsToSoftLimits(
+      this.config,
+      waypointMotorsByLeg
+    );
+    const safeTarget = clampMotorsToSoftLimits(this.config, targetMotorsByLeg);
+
+    if (
+      maxMotorAngleErrorDeg(this.lastMotorAngles, safeTarget, this.mappings) <=
+      tolerance
+    ) {
+      return this.moveToTargets(safeTarget, options);
+    }
+
+    if (
+      maxMotorAngleErrorDeg(
+        this.lastMotorAngles,
+        safeWaypoint,
+        this.mappings
+      ) <= tolerance
+    ) {
+      return this.moveToTargets(safeTarget, options);
+    }
+
+    const plan = this.moveToTargets(safeWaypoint, options);
+    if (plan.moves.length === 0) {
+      return this.moveToTargets(safeTarget, options);
+    }
+
+    this.queuedMove = {
+      targetMotorsByLeg: cloneMotorsByLeg(safeTarget),
+      options,
+    };
     return plan;
   }
 
@@ -1141,7 +1224,7 @@ export class DualHubController {
 
   public emergencyStop(): void {
     this.homingGeneration++;
-    this.targetMotorsByLeg = null;
+    this.clearActiveMove();
     this.stopHubSound();
     let wasHoming = false;
     for (const entry of this.mappings) {
@@ -1223,7 +1306,7 @@ export class DualHubController {
     this.speakerSynth.stop();
     await this.disconnectHubsOnly();
     this.resetSliderHomingStates();
-    this.targetMotorsByLeg = null;
+    this.clearActiveMove();
     this.emit();
   }
 
@@ -1235,7 +1318,7 @@ export class DualHubController {
     this.speakerSynth.stop();
     await Promise.all(HUB_IDS.map((hubId) => this.shutdownSingleHub(hubId)));
     this.resetSliderHomingStates();
-    this.targetMotorsByLeg = null;
+    this.clearActiveMove();
     this.emit();
   }
 
@@ -1244,6 +1327,7 @@ export class DualHubController {
     this.homingGeneration++;
     this.imuZeroGeneration++;
     this.isZeroingImu = false;
+    this.clearActiveMove();
     this.speakerSynth.dispose();
     this.listeners.clear();
     this.emergencyStopListeners.clear();
@@ -1270,13 +1354,25 @@ export class DualHubController {
       );
     }
 
-    // Clear active target once every motor has settled at its target angle
+    // Clear active target once every motor has settled at its target angle,
+    // advancing to any queued waypoint follow-up move.
     if (this.targetMotorsByLeg) {
+      const anyStalled = this.mappings.some((entry) => {
+        const motor = this.hubSnapshots[entry.hubId]?.motors[entry.port];
+        return motor?.stalled ?? false;
+      });
+      if (anyStalled) {
+        this.queuedMove = null;
+      }
+
       const anyBusy = this.mappings.some((entry) => {
         const motor = this.hubSnapshots[entry.hubId]?.motors[entry.port];
         return motor?.busy ?? false;
       });
       if (!anyBusy) {
+        const settleTolerance = this.queuedMove
+          ? WAYPOINT_SETTLE_TOLERANCE_DEG
+          : DEFAULT_ANGLE_TOLERANCE_DEG;
         const allSettled = this.mappings.every((entry) => {
           const actual = getActuatorAngle(
             this.lastMotorAngles,
@@ -1286,9 +1382,15 @@ export class DualHubController {
           const target = Math.round(
             getActuatorAngle(this.targetMotorsByLeg!, entry.legId, entry.role)
           );
-          return Math.abs(actual - target) <= DEFAULT_ANGLE_TOLERANCE_DEG;
+          return Math.abs(actual - target) <= settleTolerance;
         });
         if (allSettled) {
+          const nextMove = this.queuedMove;
+          if (nextMove) {
+            this.queuedMove = null;
+            this.moveToTargets(nextMove.targetMotorsByLeg, nextMove.options);
+            return;
+          }
           this.targetMotorsByLeg = null;
         }
       }
@@ -1307,6 +1409,7 @@ export class DualHubController {
       sliderHoming: this.sliderHoming,
       activeImuTares: this.getActiveImuTares(),
       isZeroingImu: this.isZeroingImu,
+      speedScale: this.speedScale,
       lastTelemetryMs: this.lastTelemetryMs,
       lastMotorAngles: this.lastMotorAngles,
       targetMotorsByLeg: this.targetMotorsByLeg,
