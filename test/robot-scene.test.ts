@@ -14,7 +14,6 @@ import { HardwareHighlighter } from "@/components/viewport/hardware-highlighter"
 import { updateHubVisuals } from "@/components/viewport/hub-visuals";
 import { RobotScene } from "@/components/viewport/robot-scene";
 import {
-  HUB_PORT_LETTERS,
   HUB_STATUS_LIGHT_NAME,
   createCachedPartMeshBuilder,
   createSpikePrimeHubGroup,
@@ -178,7 +177,7 @@ describe("RobotScene", () => {
 });
 
 describe("HardwareHighlighter", () => {
-  it("skips no-op null highlights and restores materials cleanly", () => {
+  it("selects outline targets without turning the rest of the robot transparent and restores emissive tint cleanly", () => {
     const bodyGroup = new THREE.Group();
     bodyGroup.add(buildChassisAssemblyGroup(QUADRUPED_ASSEMBLY));
 
@@ -198,31 +197,38 @@ describe("HardwareHighlighter", () => {
     const initialTransparentCount = materials.filter(
       (m) => m.transparent
     ).length;
-    highlighter.apply(bodyGroup, null);
+
+    expect(highlighter.apply(bodyGroup, null)).toEqual([]);
     expect(materials.map((m) => m.version)).toEqual(initialVersions);
 
-    highlighter.apply(bodyGroup, { kind: "hub", hubId: "front" });
-    const dimmedCount = materials.filter((m) => m.transparent).length;
-    expect(dimmedCount).toBeGreaterThan(initialTransparentCount);
+    const hubTargets = highlighter.apply(bodyGroup, {
+      kind: "hub",
+      hubId: "front",
+    });
+    expect(hubTargets).toHaveLength(1);
+    expect(materials.filter((m) => m.transparent).length).toBe(
+      initialTransparentCount
+    );
+    expect(
+      bodyGroup.getObjectByName("hardware-highlight-wires")
+    ).toBeUndefined();
 
-    const hubWires = bodyGroup.getObjectByName("hardware-highlight-wires");
-    expect(hubWires).toBeDefined();
-    for (const port of HUB_PORT_LETTERS) {
-      expect(hubWires?.getObjectByName(`wire-port-${port}`)).toBeDefined();
-    }
-
-    highlighter.apply(bodyGroup, {
+    const portTargets = highlighter.apply(bodyGroup, {
       kind: "port",
       hubId: "front",
       port: "A",
       legId: "FR",
       role: "frontSlider",
     });
+    expect(portTargets.length).toBeGreaterThanOrEqual(1);
+    expect(materials.filter((m) => m.transparent).length).toBe(
+      initialTransparentCount
+    );
     const portWires = bodyGroup.getObjectByName("hardware-highlight-wires");
     expect(portWires?.getObjectByName("wire-port-A")).toBeDefined();
     expect(portWires?.getObjectByName("wire-port-B")).toBeUndefined();
 
-    highlighter.apply(bodyGroup, null);
+    expect(highlighter.apply(bodyGroup, null)).toEqual([]);
     expect(
       bodyGroup.getObjectByName("hardware-highlight-wires")
     ).toBeUndefined();

@@ -1,4 +1,8 @@
 import * as THREE from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 
 import {
   QUADRUPED_ASSEMBLY,
@@ -74,6 +78,8 @@ export class RobotScene {
   private readonly bodyGroup: THREE.Group;
   private ghostRig: GhostRig | null = null;
   private readonly highlighter = new HardwareHighlighter();
+  private composer: EffectComposer | null = null;
+  private outlinePass: OutlinePass | null = null;
   private readonly axesGroup: THREE.Group;
   private readonly legVisuals: Record<LegId, LegVisuals>;
   private readonly groundGrid: InfiniteGrid;
@@ -214,8 +220,53 @@ export class RobotScene {
     this.liveSolutionSampler = sampler;
   }
 
+  private ensureOutlineComposer(): OutlinePass {
+    if (this.outlinePass && this.composer) {
+      return this.outlinePass;
+    }
+    const width = Math.max(this.container.clientWidth, 1);
+    const height = Math.max(this.container.clientHeight, 1);
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+
+    const renderTarget = new THREE.WebGLRenderTarget(
+      Math.max(1, Math.round(width * pixelRatio)),
+      Math.max(1, Math.round(height * pixelRatio)),
+      { samples: 4 }
+    );
+    const composer = new EffectComposer(this.renderer, renderTarget);
+    composer.setPixelRatio(pixelRatio);
+    composer.setSize(width, height);
+
+    const renderPass = new RenderPass(this.scene, this.cameraRig.camera);
+    const outlinePass = new OutlinePass(
+      new THREE.Vector2(width, height),
+      this.scene,
+      this.cameraRig.camera
+    );
+    outlinePass.visibleEdgeColor.set(0x3b82f6);
+    outlinePass.hiddenEdgeColor.set(0x2563eb);
+    outlinePass.edgeStrength = 8;
+    outlinePass.edgeGlow = 0.45;
+    outlinePass.edgeThickness = 2.8;
+    outlinePass.pulsePeriod = 0;
+
+    composer.addPass(renderPass);
+    composer.addPass(outlinePass);
+    composer.addPass(new OutputPass());
+
+    this.composer = composer;
+    this.outlinePass = outlinePass;
+    return outlinePass;
+  }
+
   public setHardwareHighlight(highlight: HardwareHighlight | null) {
-    this.highlighter.apply(this.bodyGroup, highlight);
+    const selectedObjects = this.highlighter.apply(this.bodyGroup, highlight);
+    if (selectedObjects.length > 0) {
+      const outlinePass = this.ensureOutlineComposer();
+      outlinePass.selectedObjects = selectedObjects;
+    } else if (this.outlinePass) {
+      this.outlinePass.selectedObjects = [];
+    }
   }
 
   public setHubIndicators(indicators: HubIndicatorsById | null) {
@@ -442,9 +493,15 @@ export class RobotScene {
   private syncViewportSize() {
     const width = Math.max(this.container.clientWidth, 1);
     const height = Math.max(this.container.clientHeight, 1);
+    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     this.cameraRig.setAspect(width / height);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(width, height, false);
+    if (this.composer && this.outlinePass) {
+      this.composer.setPixelRatio(pixelRatio);
+      this.composer.setSize(width, height);
+      this.outlinePass.resolution.set(width, height);
+    }
   }
 
   private handleResize() {
@@ -470,7 +527,15 @@ export class RobotScene {
       this.cameraRig.controls.target.z,
       this.cameraRig.camera.zoom
     );
-    this.renderer.render(this.scene, this.cameraRig.camera);
+    if (
+      this.composer &&
+      this.outlinePass &&
+      this.outlinePass.selectedObjects.length > 0
+    ) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.cameraRig.camera);
+    }
   };
 
   public dispose() {
@@ -478,6 +543,8 @@ export class RobotScene {
     cancelAnimationFrame(this.animationFrameId);
     this.resizeObserver.disconnect();
     this.cameraRig.dispose();
+    this.outlinePass?.dispose();
+    this.composer?.dispose();
 
     disposeObject3D(this.scene);
 
