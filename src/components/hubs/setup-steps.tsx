@@ -22,7 +22,6 @@ import { Text } from "@/components/ui/text";
 import {
   HUB_IDS,
   MAX_IMU_TARE_RAW_TILT_DEG,
-  getActuatorCalibrationSpec,
   getActuatorMotorSize,
   isSameHardwareHighlight,
   type DualHubController,
@@ -34,12 +33,8 @@ import { m } from "@/paraglide/messages";
 import {
   LEG_IDS,
   motorAnglesToJoints,
-  solveRobotFromMotorAngles,
   type LegId,
-  type LegMotorAngles,
   type RobotConfig,
-  type RobotPoseSolution,
-  type Vec3,
 } from "@/robot";
 
 import {
@@ -69,41 +64,6 @@ function summarizeLegSliderStatus(
     return "homed";
   }
   return "unhomed";
-}
-
-export function computeCollapsedHomeSolution(
-  config: RobotConfig,
-  motorsByLeg: Record<LegId, LegMotorAngles>,
-  nominalFeet: Record<LegId, Vec3>
-): RobotPoseSolution {
-  const collapsedMotors = {} as Record<LegId, LegMotorAngles>;
-  for (const legId of LEG_IDS) {
-    const hipRollDeg = motorAnglesToJoints(
-      motorsByLeg[legId],
-      config.drive,
-      config.mounts[legId]
-    ).hipRollDeg;
-    const rearSpec = getActuatorCalibrationSpec(
-      config,
-      legId,
-      "rearSlider",
-      hipRollDeg
-    );
-    const frontSpec = getActuatorCalibrationSpec(
-      config,
-      legId,
-      "frontSlider",
-      hipRollDeg
-    );
-    collapsedMotors[legId] = {
-      hipDeg: motorsByLeg[legId].hipDeg,
-      rearSliderDeg:
-        rearSpec.collapseStopAngleDeg ?? motorsByLeg[legId].rearSliderDeg,
-      frontSliderDeg:
-        frontSpec.collapseStopAngleDeg ?? motorsByLeg[legId].frontSliderDeg,
-    };
-  }
-  return solveRobotFromMotorAngles(config, collapsedMotors, nominalFeet);
 }
 
 export function ConnectStep({
@@ -148,7 +108,10 @@ export function ConnectStep({
               hub.connectionState === "connecting" ||
               hub.connectionState === "flashing";
             const hubTarget: HardwareHighlight = { kind: "hub", hubId };
-            const isHubHovered = hoveredConnectTarget?.hubId === hubId;
+            const isHubHovered =
+              hoveredConnectTarget !== null &&
+              hoveredConnectTarget.kind !== "motors" &&
+              hoveredConnectTarget.hubId === hubId;
 
             return (
               <div
@@ -304,6 +267,7 @@ export function HipsStep({
   hasConnectedHip,
   allConnectedHipsCentered,
   hipConnectedByLeg,
+  onHoverAlignButton,
   onNext,
 }: {
   config: RobotConfig;
@@ -312,6 +276,7 @@ export function HipsStep({
   hasConnectedHip: boolean;
   allConnectedHipsCentered: boolean;
   hipConnectedByLeg: ReadonlyMap<LegId, boolean>;
+  onHoverAlignButton: (hovering: boolean) => void;
   onNext: () => void;
 }) {
   return (
@@ -366,6 +331,10 @@ export function HipsStep({
             size="lg"
             className="flex-1"
             disabled={!hasConnectedHip || snapshot.isHoming}
+            onMouseEnter={() => onHoverAlignButton(true)}
+            onMouseLeave={() => onHoverAlignButton(false)}
+            onFocus={() => onHoverAlignButton(true)}
+            onBlur={() => onHoverAlignButton(false)}
             onClick={() => {
               void controller.zeroHips();
             }}

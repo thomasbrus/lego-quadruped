@@ -10,6 +10,8 @@ export type ActuatorRole = "hip" | "rearSlider" | "frontSlider";
 
 export type MotorSize = "medium" | "large";
 
+export type HardwareHighlightGroup = "hips" | "sliders";
+
 export type HardwareHighlight =
   | { readonly kind: "hub"; readonly hubId: HubId }
   | {
@@ -18,7 +20,8 @@ export type HardwareHighlight =
       readonly port: PortName;
       readonly legId: LegId;
       readonly role: ActuatorRole;
-    };
+    }
+  | { readonly kind: "motors"; readonly group: HardwareHighlightGroup };
 
 export const ACTUATOR_ROLES: readonly ActuatorRole[] = [
   "hip",
@@ -108,11 +111,15 @@ export function isSameHardwareHighlight(
   a: HardwareHighlight | null,
   b: HardwareHighlight
 ): boolean {
-  if (!a || a.kind !== b.kind || a.hubId !== b.hubId) return false;
-  if (a.kind === "port" && b.kind === "port") {
-    return a.port === b.port;
+  if (!a || a.kind !== b.kind) return false;
+  switch (a.kind) {
+    case "hub":
+      return b.kind === "hub" && a.hubId === b.hubId;
+    case "port":
+      return b.kind === "port" && a.hubId === b.hubId && a.port === b.port;
+    case "motors":
+      return b.kind === "motors" && a.group === b.group;
   }
-  return true;
 }
 
 export function getHubMappings(

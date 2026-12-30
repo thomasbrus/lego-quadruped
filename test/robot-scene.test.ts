@@ -228,6 +228,24 @@ describe("HardwareHighlighter", () => {
     expect(portWires?.getObjectByName("wire-port-A")).toBeDefined();
     expect(portWires?.getObjectByName("wire-port-B")).toBeUndefined();
 
+    const hipTargets = highlighter.apply(bodyGroup, {
+      kind: "motors",
+      group: "hips",
+    });
+    expect(hipTargets).toHaveLength(4);
+    expect(
+      bodyGroup.getObjectByName("hardware-highlight-wires")
+    ).toBeUndefined();
+
+    const sliderTargets = highlighter.apply(bodyGroup, {
+      kind: "motors",
+      group: "sliders",
+    });
+    expect(sliderTargets).toHaveLength(8);
+    expect(
+      bodyGroup.getObjectByName("hardware-highlight-wires")
+    ).toBeUndefined();
+
     expect(highlighter.apply(bodyGroup, null)).toEqual([]);
     expect(
       bodyGroup.getObjectByName("hardware-highlight-wires")

@@ -1,4 +1,9 @@
-import { CpuIcon, XIcon } from "lucide-react";
+import {
+  CpuIcon,
+  CrosshairIcon,
+  UnfoldHorizontalIcon,
+  XIcon,
+} from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import type { Vec3Tuple } from "@/assembly";
@@ -42,6 +47,25 @@ function ViewportHighlightPill({
             />
             <Text variant="label" className="truncate">
               {getHubTitle(highlight.hubId)}
+            </Text>
+          </>
+        ) : highlight.kind === "motors" ? (
+          <>
+            {highlight.group === "hips" ? (
+              <CrosshairIcon
+                className="size-3.5 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+            ) : (
+              <UnfoldHorizontalIcon
+                className="size-3.5 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+            )}
+            <Text variant="label" className="truncate">
+              {highlight.group === "hips"
+                ? m.viewport_highlight_hips()
+                : m.viewport_highlight_sliders()}
             </Text>
           </>
         ) : (

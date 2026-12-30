@@ -23,13 +23,7 @@ import {
   type LegId,
 } from "@/robot";
 
-import {
-  ConnectStep,
-  HipsStep,
-  HomeSlidersStep,
-  ImuStep,
-  computeCollapsedHomeSolution,
-} from "./setup-steps";
+import { ConnectStep, HipsStep, HomeSlidersStep, ImuStep } from "./setup-steps";
 
 type CalibrationStepId = "connect" | "hips" | "home" | "imu";
 
@@ -106,6 +100,7 @@ export function HubSetupWizard({
   const [manualStep, setManualStep] = useState<CalibrationStepId | null>(null);
   const [hoveredConnectTarget, setHoveredConnectTarget] =
     useState<HardwareHighlight | null>(null);
+  const [isHoveringAlignButton, setIsHoveringAlignButton] = useState(false);
   const [isHoveringHomeButton, setIsHoveringHomeButton] = useState(false);
   const [imuZeroError, setImuZeroError] = useState<
     "no-imu" | "tilt-too-large" | null
@@ -113,6 +108,9 @@ export function HubSetupWizard({
 
   const selectStep = (step: CalibrationStepId) => {
     setImuZeroError(null);
+    setHoveredConnectTarget(null);
+    setIsHoveringAlignButton(false);
+    setIsHoveringHomeButton(false);
     setManualStep(step);
   };
 
@@ -202,16 +200,20 @@ export function HubSetupWizard({
         ? "error"
         : "unhomed";
 
+  let stepHighlight: HardwareHighlight | null = null;
+  if (activeStep === "connect") {
+    stepHighlight = hoveredConnectTarget;
+  } else if (activeStep === "hips" && isHoveringAlignButton) {
+    stepHighlight = { kind: "motors", group: "hips" };
+  } else if (
+    activeStep === "home" &&
+    (isHoveringHomeButton || snapshot.isHoming)
+  ) {
+    stepHighlight = { kind: "motors", group: "sliders" };
+  }
+
   const previewHighlight: HardwareHighlight | null =
-    externalHighlight ??
-    (activeStep === "connect" ? hoveredConnectTarget : null);
-
-  const showHomeGhost =
-    activeStep === "home" && (isHoveringHomeButton || snapshot.isHoming);
-
-  const homeGhostSolution = showHomeGhost
-    ? computeCollapsedHomeSolution(config, snapshot.motorsByLeg, nominalFeet)
-    : null;
+    externalHighlight ?? stepHighlight;
 
   return (
     <section
@@ -270,12 +272,13 @@ export function HubSetupWizard({
           <RobotViewport
             config={config}
             solution={actualSolution}
-            ghostSolution={homeGhostSolution}
             sampleLiveSolution={sampleLiveSolution}
             hubIndicators={snapshot.hubs}
             highlight={previewHighlight}
             onClearHighlight={() => {
               setHoveredConnectTarget(null);
+              setIsHoveringAlignButton(false);
+              setIsHoveringHomeButton(false);
               onClearExternalHighlight();
             }}
             showAxes={false}
@@ -306,6 +309,7 @@ export function HubSetupWizard({
               hasConnectedHip={hasConnectedHip}
               allConnectedHipsCentered={allConnectedHipsCentered}
               hipConnectedByLeg={hipConnectedByLeg}
+              onHoverAlignButton={setIsHoveringAlignButton}
               onNext={() => selectStep("home")}
             />
           )}

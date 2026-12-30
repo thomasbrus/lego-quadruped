@@ -5,13 +5,18 @@ import {
   getHubChassisPartTarget,
   resolveChassisPartObject,
 } from "@/assembly";
-import { isSameHardwareHighlight, type HardwareHighlight } from "@/hubs";
+import {
+  isSameHardwareHighlight,
+  type ActuatorRole,
+  type HardwareHighlight,
+} from "@/hubs";
 import {
   HUB_INDICATOR_USER_DATA_KEY,
   MOTOR_CABLE_EXIT_NAME,
   disposeObject3D,
   getHubPortObjectName,
 } from "@/parts";
+import { LEG_IDS } from "@/robot";
 
 const HIGHLIGHT_EMISSIVE_COLOR = 0x3b82f6;
 const HIGHLIGHT_HUB_EMISSIVE_INTENSITY = 0.25;
@@ -182,24 +187,38 @@ export class HardwareHighlighter {
     let wireConnection: WireConnection | null = null;
 
     if (highlight) {
-      const hubObject = resolveChassisPartObject(
-        bodyGroup,
-        getHubChassisPartTarget(highlight.hubId)
-      );
-      if (highlight.kind === "hub") {
-        if (hubObject) outlineTargets.push(hubObject);
+      if (highlight.kind === "motors") {
+        const roles: readonly ActuatorRole[] =
+          highlight.group === "hips" ? ["hip"] : ["rearSlider", "frontSlider"];
+        for (const legId of LEG_IDS) {
+          for (const role of roles) {
+            const motorObject = resolveChassisPartObject(
+              bodyGroup,
+              getActuatorChassisPartTarget(legId, role)
+            );
+            if (motorObject) outlineTargets.push(motorObject);
+          }
+        }
       } else {
-        const motorObject = resolveChassisPartObject(
+        const hubObject = resolveChassisPartObject(
           bodyGroup,
-          getActuatorChassisPartTarget(highlight.legId, highlight.role)
+          getHubChassisPartTarget(highlight.hubId)
         );
-        const portObject = hubObject?.getObjectByName(
-          getHubPortObjectName(highlight.port)
-        );
-        if (motorObject) outlineTargets.push(motorObject);
-        if (portObject) outlineTargets.push(portObject);
-        if (portObject && motorObject) {
-          wireConnection = { portObject, motorObject };
+        if (highlight.kind === "hub") {
+          if (hubObject) outlineTargets.push(hubObject);
+        } else {
+          const motorObject = resolveChassisPartObject(
+            bodyGroup,
+            getActuatorChassisPartTarget(highlight.legId, highlight.role)
+          );
+          const portObject = hubObject?.getObjectByName(
+            getHubPortObjectName(highlight.port)
+          );
+          if (motorObject) outlineTargets.push(motorObject);
+          if (portObject) outlineTargets.push(portObject);
+          if (portObject && motorObject) {
+            wireConnection = { portObject, motorObject };
+          }
         }
       }
     }
@@ -208,9 +227,9 @@ export class HardwareHighlighter {
       const targetMaterials = new Set<THREE.MeshStandardMaterial>();
       collectStandardMaterials(outlineTargets, targetMaterials);
       const intensity =
-        highlight.kind === "port"
-          ? HIGHLIGHT_PORT_EMISSIVE_INTENSITY
-          : HIGHLIGHT_HUB_EMISSIVE_INTENSITY;
+        highlight.kind === "hub"
+          ? HIGHLIGHT_HUB_EMISSIVE_INTENSITY
+          : HIGHLIGHT_PORT_EMISSIVE_INTENSITY;
 
       for (const mat of targetMaterials) {
         this.tintedMaterials.set(mat, {
