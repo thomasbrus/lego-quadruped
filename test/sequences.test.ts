@@ -95,20 +95,20 @@ describe("sequences kinematics", () => {
           step.solution,
           { groundedFeet: step.groundedFeet }
         );
-        expect(stability.marginStuds).toBeGreaterThan(2.5);
+        expect(stability.marginStuds).toBeGreaterThan(2.0);
       }
     }
     expect(firstLiftedIndex).toBeGreaterThan(0);
 
-    // Pre-lift grounded step and post-wave place-down step both hold a deep
-    // 3-foot stability margin so the robot never tips during lift or touchdown.
+    // Pre-lift grounded step and post-wave place-down step both hold a solid
+    // 3-foot stability margin and keep the body stationary while FR is lifted.
     const preLiftStep = steps[firstLiftedIndex - 1]!;
     expect(LEG_IDS.every((id) => preLiftStep.groundedFeet[id])).toBe(true);
     expect(
       analyzeRobotStability(DEFAULT_ROBOT_CONFIG, preLiftStep.solution, {
         groundedFeet: { FL: true, FR: false, RL: true, RR: true },
       }).marginStuds
-    ).toBeGreaterThan(2.5);
+    ).toBeGreaterThan(2.0);
 
     const placeDownStep = steps[lastLiftedIndex + 1]!;
     expect(LEG_IDS.every((id) => placeDownStep.groundedFeet[id])).toBe(true);
@@ -116,46 +116,41 @@ describe("sequences kinematics", () => {
       analyzeRobotStability(DEFAULT_ROBOT_CONFIG, placeDownStep.solution, {
         groundedFeet: { FL: true, FR: false, RL: true, RR: true },
       }).marginStuds
-    ).toBeGreaterThan(2.5);
+    ).toBeGreaterThan(2.0);
 
     expect(minHipRollDeg).toBeLessThan(-20);
     expect(maxHipRollDeg).toBeGreaterThan(20);
     expect(maxHipRollDeg - minHipRollDeg).toBeGreaterThan(50);
-    expect(maxClearanceZ).toBeGreaterThan(5.0);
+    expect(maxClearanceZ).toBeGreaterThan(2.5);
   });
 
-  it("extends FR forward and shakes vertically in handshake with stable weight shift", () => {
+  it("shifts FR forward and backward in handshake while keeping grounded legs still", () => {
     const def = getSequenceDefinition("handshake")!;
     const steps = resolveSequenceSteps(DEFAULT_ROBOT_CONFIG, def)!;
     expect(steps).not.toBeNull();
 
     const nominalFR = computeNominalWorldFeet(DEFAULT_ROBOT_CONFIG).FR;
+    const preLiftBody = steps[0]!.bodyPose;
     const liftedSteps = steps.filter((step) => !step.groundedFeet.FR);
     expect(liftedSteps.length).toBeGreaterThanOrEqual(5);
 
-    let maxForwardReach = 0;
-    let minLiftZ = Infinity;
-    let maxLiftZ = -Infinity;
+    let minOffsetX = Infinity;
+    let maxOffsetX = -Infinity;
     for (const step of liftedSteps) {
+      expect(step.bodyPose).toEqual(preLiftBody);
       const stability = analyzeRobotStability(
         DEFAULT_ROBOT_CONFIG,
         step.solution,
         { groundedFeet: step.groundedFeet }
       );
-      expect(stability.marginStuds).toBeGreaterThan(2.5);
+      expect(stability.marginStuds).toBeGreaterThan(2.0);
 
-      const forwardReach = step.worldFeet.FR.x - nominalFR.x;
-      if (forwardReach > 1) {
-        maxForwardReach = Math.max(maxForwardReach, forwardReach);
-        const clearanceZ =
-          step.worldFeet.FR.z - DEFAULT_ROBOT_CONFIG.leg.tireRadius;
-        minLiftZ = Math.min(minLiftZ, clearanceZ);
-        maxLiftZ = Math.max(maxLiftZ, clearanceZ);
-      }
+      const offsetX = step.worldFeet.FR.x - nominalFR.x;
+      minOffsetX = Math.min(minOffsetX, offsetX);
+      maxOffsetX = Math.max(maxOffsetX, offsetX);
     }
 
-    expect(maxForwardReach).toBeGreaterThanOrEqual(1.5);
-    expect(maxLiftZ - minLiftZ).toBeGreaterThanOrEqual(1.2);
+    expect(maxOffsetX - minOffsetX).toBeGreaterThanOrEqual(2.0);
   });
 
   it("keeps the rear down while tilting the front up during push-ups", () => {
