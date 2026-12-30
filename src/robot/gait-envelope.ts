@@ -154,21 +154,29 @@ export function buildLiftCandidates(
 
 /**
  * Derives the optimal walking height and step envelope directly from `RobotConfig`
- * by sweeping candidate standing heights and maximizing combined lift clearance
- * and stride under a realistic lateral weight shift.
+ * by sweeping candidate standing heights and balancing lift clearance and stride.
+ *
+ * Crawl (and single-leg square-up recovery) prioritizes higher lift clearance to
+ * absorb mechanical slack and static 3-leg sag, while Trot keeps a lower stance
+ * with longer stride.
  */
-export function computeWalkEnvelope(config: RobotConfig): WalkEnvelope {
+export function computeWalkEnvelope(
+  config: RobotConfig,
+  gaitType: GaitType = "crawl"
+): WalkEnvelope {
   const range = computeStandingHeightRange(config);
   const shiftRefY = 0.8;
+  const isCrawl = gaitType === "crawl";
   const minHeight = range.min + 0.5;
-  const maxHeight = range.max - 0.35;
+  const maxHeight = range.max - (isCrawl ? 0.4 : 0.35);
+  const heightStep = isCrawl ? 0.05 : 0.1;
 
   let bestHeight = clamp(config.body.nominalHeight + 0.3, minHeight, maxHeight);
   let bestScore = -Infinity;
   let bestLift = 1.0;
   let bestStrideX = 2.0;
 
-  for (let z = minHeight; z <= maxHeight + 1e-6; z += 0.1) {
+  for (let z = minHeight; z <= maxHeight + 1e-6; z += heightStep) {
     let maxLift = 0;
     for (let dz = 0.1; dz <= 3.5; dz += 0.1) {
       const ok = solveLegIk(
@@ -180,7 +188,10 @@ export function computeWalkEnvelope(config: RobotConfig): WalkEnvelope {
       else break;
     }
 
-    const probeLift = Math.min(1.0, maxLift * 0.65);
+    const probeLift = isCrawl
+      ? Math.min(1.5, maxLift * 0.7)
+      : Math.min(1.0, maxLift * 0.65);
+    const swingProbeFactor = isCrawl ? 0.75 : 0.5;
     let maxX = 0;
     for (let dx = 0.1; dx <= 5.0; dx += 0.1) {
       const okStance = solveLegIk(
@@ -189,7 +200,11 @@ export function computeWalkEnvelope(config: RobotConfig): WalkEnvelope {
         config.drive
       ).reachable;
       const okSwing = solveLegIk(
-        { x: dx * 0.5, y: shiftRefY, z: config.leg.tireRadius + probeLift - z },
+        {
+          x: dx * swingProbeFactor,
+          y: shiftRefY,
+          z: config.leg.tireRadius + probeLift - z,
+        },
         config.leg,
         config.drive
       ).reachable;
@@ -197,9 +212,8 @@ export function computeWalkEnvelope(config: RobotConfig): WalkEnvelope {
       else break;
     }
 
-    // Balance clean lift clearance with strong fore-aft stride at minimal lateral sway
-    const liftTerm = Math.min(maxLift, 1.6);
-    const score = liftTerm * 1.4 + maxX;
+    const liftTerm = isCrawl ? Math.min(maxLift, 2.2) : Math.min(maxLift, 1.6);
+    const score = isCrawl ? liftTerm * 2.2 + maxX : liftTerm * 1.4 + maxX;
     if (score > bestScore) {
       bestScore = score;
       bestHeight = Number(z.toFixed(2));
@@ -208,9 +222,16 @@ export function computeWalkEnvelope(config: RobotConfig): WalkEnvelope {
     }
   }
 
-  const stepHeight = Number(clamp(bestLift * 0.55, 0.75, 1.1).toFixed(2));
+  const stepHeight = Number(
+    (isCrawl
+      ? clamp(bestLift * 0.68, 0.9, 1.5)
+      : clamp(bestLift * 0.55, 0.75, 1.1)
+    ).toFixed(2)
+  );
   // Keep comfortable margin inside the raw IK boundary across multi-step cycles
-  const stepLengthX = Number(clamp(bestStrideX * 0.85, 1.4, 2.2).toFixed(2));
+  const stepLengthX = Number(
+    clamp(bestStrideX * 0.85, isCrawl ? 1.5 : 1.4, 2.2).toFixed(2)
+  );
   const stepLengthY = Number(clamp(stepLengthX * 0.75, 1.0, 1.8).toFixed(2));
   const stepYawDeg = 10;
 

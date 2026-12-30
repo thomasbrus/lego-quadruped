@@ -72,11 +72,17 @@ describe("crawl gait math and workspace", () => {
 
   it("derives an optimal walking envelope within the robot standing range", () => {
     const range = computeStandingHeightRange(config);
-    const envelope = computeWalkEnvelope(config);
-    expect(envelope.walkHeight).toBeGreaterThan(range.min + 0.5);
-    expect(envelope.walkHeight).toBeLessThan(range.max - 0.3);
-    expect(envelope.stepHeight).toBeGreaterThanOrEqual(0.8);
-    expect(envelope.stepLengthX).toBeGreaterThanOrEqual(1.4);
+    const crawlEnvelope = computeWalkEnvelope(config, "crawl");
+    expect(crawlEnvelope.walkHeight).toBeGreaterThan(range.min + 0.5);
+    expect(crawlEnvelope.walkHeight).toBeLessThan(range.max - 0.35);
+    expect(crawlEnvelope.stepHeight).toBeGreaterThanOrEqual(1.3);
+    expect(crawlEnvelope.stepLengthX).toBeGreaterThanOrEqual(1.4);
+
+    const trotEnvelope = computeWalkEnvelope(config, "trot");
+    expect(trotEnvelope.walkHeight).toBeGreaterThan(range.min + 0.5);
+    expect(trotEnvelope.walkHeight).toBeLessThan(range.max - 0.3);
+    expect(trotEnvelope.stepHeight).toBeGreaterThanOrEqual(0.8);
+    expect(trotEnvelope.stepLengthX).toBeGreaterThanOrEqual(1.8);
   });
 
   it("finds a minimal feasible weight-shift pose just inside the 3-foot triangle for every leg", () => {
@@ -135,13 +141,13 @@ describe("crawl gait math and workspace", () => {
       );
       expect(foothold).not.toBeNull();
       expect(foothold!.liftedStartFoot.z).toBeGreaterThanOrEqual(
-        config.leg.tireRadius + 0.6
+        config.leg.tireRadius + 1.2
       );
     }
   });
 
   it("plans feasible symmetric diagonal pair footholds for trot gait and computes bounded IMU leveling trim", () => {
-    const envelope = computeWalkEnvelope(config);
+    const envelope = computeWalkEnvelope(config, "trot");
     const neutral = estimateStanceCenterPose(nominalFeet, envelope.walkHeight);
 
     for (const pair of TROT_DIAGONAL_PAIRS) {
@@ -259,7 +265,7 @@ describe("crawl gait math and workspace", () => {
     );
     expect(step).not.toBeNull();
     expect(step!.liftedStartFoot.z).toBeGreaterThanOrEqual(
-      config.leg.tireRadius + 0.6
+      config.leg.tireRadius + 1.2
     );
     expect(step!.landingFoot.z).toBeCloseTo(config.leg.tireRadius, 5);
   });

@@ -131,7 +131,7 @@ function matrixKey(pixels: readonly number[]): string {
 export class GaitController {
   private readonly hubController: DualHubController;
   private readonly config: RobotConfig;
-  private readonly envelope: WalkEnvelope;
+  private readonly envelopes: Record<GaitType, WalkEnvelope>;
   private readonly listeners = new Set<GaitListener>();
   private unsubscribeHub: (() => void) | null = null;
 
@@ -193,7 +193,10 @@ export class GaitController {
   ) {
     this.hubController = hubController;
     this.config = config;
-    this.envelope = computeWalkEnvelope(config);
+    this.envelopes = {
+      crawl: computeWalkEnvelope(config, "crawl"),
+      trot: computeWalkEnvelope(config, "trot"),
+    };
     this.worldFootAnchors = computeNominalWorldFeet(config);
     this.snapshot = this.buildSnapshot();
     this.attach();
@@ -229,8 +232,8 @@ export class GaitController {
     return this.hubController.getSpeedScale();
   }
 
-  public getWalkEnvelope(): WalkEnvelope {
-    return this.envelope;
+  public getWalkEnvelope(gaitType: GaitType = this.gaitType): WalkEnvelope {
+    return this.envelopes[gaitType];
   }
 
   public setEffectsEnabled(enabled: boolean): void {
@@ -775,7 +778,7 @@ export class GaitController {
 
       const startCenter = estimateStanceCenterPose(
         this.worldFootAnchors,
-        this.envelope.walkHeight
+        this.envelopes[this.gaitType].walkHeight
       );
       this.clearRecoveryState();
       this.legSequence = selectCrawlLegSequence(this.command);
@@ -845,13 +848,14 @@ export class GaitController {
       { groundedFeet: ALL_GROUNDED_FEET }
     ).bodyPose;
 
+    const recoveryEnvelope = this.envelopes.crawl;
     const shift = computeWeightShiftPose(
       this.config,
       currentPose,
       this.worldFootAnchors,
       legId,
-      this.envelope.walkHeight,
-      this.envelope.stepHeight
+      recoveryEnvelope.walkHeight,
+      recoveryEnvelope.stepHeight
     );
     if (!shift) return false;
 
@@ -861,7 +865,7 @@ export class GaitController {
       this.worldFootAnchors,
       legId,
       this.recoveryTargetFeet[legId],
-      this.envelope
+      recoveryEnvelope
     );
     if (!foothold) return false;
 
@@ -1012,7 +1016,7 @@ export class GaitController {
       this.worldFootAnchors,
       this.trotPairIndex,
       this.command,
-      this.envelope,
+      this.envelopes.trot,
       (pose) => this.applyImuLeveling(pose)
     );
 
@@ -1094,13 +1098,14 @@ export class GaitController {
       { groundedFeet: ALL_GROUNDED_FEET }
     ).bodyPose;
 
+    const crawlEnvelope = this.envelopes.crawl;
     const shift = computeWeightShiftPose(
       this.config,
       currentPose,
       this.worldFootAnchors,
       legId,
-      this.envelope.walkHeight,
-      this.envelope.stepHeight
+      crawlEnvelope.walkHeight,
+      crawlEnvelope.stepHeight
     );
     if (!shift) {
       this.abort("unreachable");
@@ -1128,7 +1133,7 @@ export class GaitController {
       this.worldFootAnchors,
       legId,
       this.command,
-      this.envelope,
+      crawlEnvelope,
       0.35,
       { nextLegId }
     );
