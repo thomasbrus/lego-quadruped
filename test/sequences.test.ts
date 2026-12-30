@@ -67,7 +67,8 @@ describe("sequences kinematics", () => {
     const steps = resolveSequenceSteps(DEFAULT_ROBOT_CONFIG, def)!;
     expect(steps).not.toBeNull();
 
-    let sawLiftedStep = false;
+    let firstLiftedIndex = -1;
+    let lastLiftedIndex = -1;
     let minHipRollDeg = Infinity;
     let maxHipRollDeg = -Infinity;
     let maxClearanceZ = 0;
@@ -75,7 +76,8 @@ describe("sequences kinematics", () => {
       const step = steps[i]!;
       const liftedLegs = LEG_IDS.filter((leg) => !step.groundedFeet[leg]);
       if (liftedLegs.length > 0) {
-        sawLiftedStep = true;
+        if (firstLiftedIndex === -1) firstLiftedIndex = i;
+        lastLiftedIndex = i;
         expect(liftedLegs).toHaveLength(1);
         expect(i).toBeGreaterThan(0);
 
@@ -92,14 +94,67 @@ describe("sequences kinematics", () => {
           step.solution,
           { groundedFeet: step.groundedFeet }
         );
-        expect(stability.marginStuds).toBeGreaterThan(0);
+        expect(stability.marginStuds).toBeGreaterThan(2.5);
       }
     }
-    expect(sawLiftedStep).toBe(true);
+    expect(firstLiftedIndex).toBeGreaterThan(0);
+
+    // Pre-lift grounded step and post-wave place-down step both hold a deep
+    // 3-foot stability margin so the robot never tips during lift or touchdown.
+    const preLiftStep = steps[firstLiftedIndex - 1]!;
+    expect(LEG_IDS.every((id) => preLiftStep.groundedFeet[id])).toBe(true);
+    expect(
+      analyzeRobotStability(DEFAULT_ROBOT_CONFIG, preLiftStep.solution, {
+        groundedFeet: { FL: true, FR: false, RL: true, RR: true },
+      }).marginStuds
+    ).toBeGreaterThan(2.5);
+
+    const placeDownStep = steps[lastLiftedIndex + 1]!;
+    expect(LEG_IDS.every((id) => placeDownStep.groundedFeet[id])).toBe(true);
+    expect(
+      analyzeRobotStability(DEFAULT_ROBOT_CONFIG, placeDownStep.solution, {
+        groundedFeet: { FL: true, FR: false, RL: true, RR: true },
+      }).marginStuds
+    ).toBeGreaterThan(2.5);
+
     expect(minHipRollDeg).toBeLessThan(-20);
     expect(maxHipRollDeg).toBeGreaterThan(20);
     expect(maxHipRollDeg - minHipRollDeg).toBeGreaterThan(50);
     expect(maxClearanceZ).toBeGreaterThan(5.0);
+  });
+
+  it("extends FR forward and shakes vertically in handshake with stable weight shift", () => {
+    const def = getSequenceDefinition("handshake")!;
+    const steps = resolveSequenceSteps(DEFAULT_ROBOT_CONFIG, def)!;
+    expect(steps).not.toBeNull();
+
+    const nominalFR = computeNominalWorldFeet(DEFAULT_ROBOT_CONFIG).FR;
+    const liftedSteps = steps.filter((step) => !step.groundedFeet.FR);
+    expect(liftedSteps.length).toBeGreaterThanOrEqual(5);
+
+    let maxForwardReach = 0;
+    let minLiftZ = Infinity;
+    let maxLiftZ = -Infinity;
+    for (const step of liftedSteps) {
+      const stability = analyzeRobotStability(
+        DEFAULT_ROBOT_CONFIG,
+        step.solution,
+        { groundedFeet: step.groundedFeet }
+      );
+      expect(stability.marginStuds).toBeGreaterThan(2.5);
+
+      const forwardReach = step.worldFeet.FR.x - nominalFR.x;
+      if (forwardReach > 1) {
+        maxForwardReach = Math.max(maxForwardReach, forwardReach);
+        const clearanceZ =
+          step.worldFeet.FR.z - DEFAULT_ROBOT_CONFIG.leg.tireRadius;
+        minLiftZ = Math.min(minLiftZ, clearanceZ);
+        maxLiftZ = Math.max(maxLiftZ, clearanceZ);
+      }
+    }
+
+    expect(maxForwardReach).toBeGreaterThanOrEqual(1.5);
+    expect(maxLiftZ - minLiftZ).toBeGreaterThanOrEqual(1.2);
   });
 
   it("keeps the rear down while tilting the front up during push-ups", () => {
@@ -231,10 +286,10 @@ describe("hub effects (matrix expressions & sound cues)", () => {
 
     try {
       const playSpy = vi.spyOn(controller, "playHubSound");
-      const started = seq.start("play-bow");
+      const started = seq.start("wiggle");
       expect(started).toBe(true);
 
-      // Play-bow step 0 has light: LIGHT_AMBER, matrix: "playful", sound: "bark"
+      // Wiggle step 0 has light: LIGHT_MAGENTA, matrix: "playful", sound: "wiggle-left"
       const snap = controller.getSnapshot();
       expect(snap.hubs.front.light.on).toBe(true);
       expect(snap.hubs.rear.light.on).toBe(true);
@@ -244,7 +299,10 @@ describe("hub effects (matrix expressions & sound cues)", () => {
       expect(snap.hubs.rear.display.pixels).toEqual(
         getMatrixExpressionPixels("playful", getHubDisplayYawDeg("rear"))
       );
-      expect(playSpy).toHaveBeenCalledWith("front", getSoundCueTones("bark"));
+      expect(playSpy).toHaveBeenCalledWith(
+        "front",
+        getSoundCueTones("wiggle-left")
+      );
 
       seq.abort();
       const afterAbort = controller.getSnapshot();

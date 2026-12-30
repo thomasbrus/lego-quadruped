@@ -5,7 +5,7 @@ export type SequenceGroupId = "greetings" | "moves" | "idle";
 
 export type SequenceId =
   | "wave"
-  | "play-bow"
+  | "handshake"
   | "nod-yes"
   | "shake-no"
   | "stretch"
@@ -28,9 +28,9 @@ export type SoundCue =
   | "wave-lift"
   | "wave-a"
   | "wave-b"
-  | "bark"
-  | "wag-left"
-  | "wag-right"
+  | "handshake-offer"
+  | "handshake-down"
+  | "handshake-up"
   | "nod-down"
   | "nod-up"
   | "nod-confirm"
@@ -106,12 +106,30 @@ const NEUTRAL_OFFSET: BodyPoseOffset = {
   yaw: 0,
 };
 
+const WAVE_PREP_OFFSET: BodyPoseOffset = {
+  x: -1.0,
+  y: 3.6,
+  z: 0.25,
+  roll: 0,
+  pitch: 0,
+  yaw: 0,
+};
+
 const WAVE_BODY_OFFSET: BodyPoseOffset = {
   x: -1.0,
-  y: 1.0,
-  z: 1.15,
-  roll: -6.5,
-  pitch: -5.0,
+  y: 3.6,
+  z: 0.5,
+  roll: -5.5,
+  pitch: -4.2,
+  yaw: 0,
+};
+
+const HANDSHAKE_BODY_OFFSET: BodyPoseOffset = {
+  x: -0.5,
+  y: 3.6,
+  z: 0.5,
+  roll: -5.5,
+  pitch: -4.2,
   yaw: 0,
 };
 
@@ -133,16 +151,24 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
         loop: false,
         steps: [
           {
-            kind: "paw-lift",
-            legId: "FR",
-            liftZ: "max",
-            offsetX: -0.4,
-            offsetY: 0,
-            bodyOffset: WAVE_BODY_OFFSET,
-            holdMs: 120,
+            kind: "body-pose",
+            offset: WAVE_PREP_OFFSET,
+            holdMs: 140,
+            speedScale: 0.75,
             effects: {
               light: LIGHT_GREEN,
               matrix: "happy",
+            },
+          },
+          {
+            kind: "paw-lift",
+            legId: "FR",
+            liftZ: "max",
+            offsetX: -0.5,
+            offsetY: 2.8,
+            bodyOffset: WAVE_BODY_OFFSET,
+            holdMs: 120,
+            effects: {
               sound: "wave-lift",
             },
           },
@@ -150,8 +176,8 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
             kind: "paw-lift",
             legId: "FR",
             liftZ: "max",
-            offsetX: -0.4,
-            offsetY: -4.5,
+            offsetX: -0.5,
+            offsetY: -1.6,
             bodyOffset: WAVE_BODY_OFFSET,
             holdMs: 140,
             effects: { sound: "wave-a" },
@@ -160,8 +186,8 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
             kind: "paw-lift",
             legId: "FR",
             liftZ: "max",
-            offsetX: -0.4,
-            offsetY: 4.5,
+            offsetX: -0.5,
+            offsetY: 6.8,
             bodyOffset: WAVE_BODY_OFFSET,
             holdMs: 140,
             effects: { sound: "wave-b" },
@@ -170,8 +196,8 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
             kind: "paw-lift",
             legId: "FR",
             liftZ: "max",
-            offsetX: -0.4,
-            offsetY: -4.5,
+            offsetX: -0.5,
+            offsetY: -1.6,
             bodyOffset: WAVE_BODY_OFFSET,
             holdMs: 140,
             effects: { sound: "wave-a" },
@@ -179,7 +205,7 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
           {
             kind: "paw-lift",
             legId: "FR",
-            liftZ: 1.0,
+            liftZ: 0.8,
             offsetX: 0,
             offsetY: 0,
             holdMs: 80,
@@ -191,54 +217,77 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
         ],
       },
       {
-        id: "play-bow",
+        id: "handshake",
         group: "greetings",
         loop: false,
         steps: [
           {
             kind: "body-pose",
-            offset: { x: 0.9, y: 0, z: -0.05, roll: 0, pitch: 5.0, yaw: 0 },
-            holdMs: 220,
-            effects: { light: LIGHT_AMBER, matrix: "playful", sound: "bark" },
+            offset: WAVE_PREP_OFFSET,
+            holdMs: 140,
+            speedScale: 0.75,
+            effects: {
+              light: LIGHT_AMBER,
+              matrix: "happy",
+            },
           },
           {
-            kind: "body-pose",
-            offset: {
-              x: 0.6,
-              y: 0.6,
-              z: 0,
-              roll: 0,
-              pitch: 2.5,
-              yaw: 4,
-            },
-            holdMs: 140,
-            effects: { sound: "wag-left" },
+            kind: "paw-lift",
+            legId: "FR",
+            liftZ: 3.0,
+            offsetX: 1.5,
+            offsetY: 2.8,
+            bodyOffset: HANDSHAKE_BODY_OFFSET,
+            holdMs: 200,
+            effects: { sound: "handshake-offer" },
           },
           {
-            kind: "body-pose",
-            offset: {
-              x: 0.6,
-              y: -0.6,
-              z: 0,
-              roll: 0,
-              pitch: 2.5,
-              yaw: -4,
-            },
-            holdMs: 140,
-            effects: { sound: "wag-right" },
+            kind: "paw-lift",
+            legId: "FR",
+            liftZ: 1.75,
+            offsetX: 1.5,
+            offsetY: 2.8,
+            bodyOffset: HANDSHAKE_BODY_OFFSET,
+            holdMs: 130,
+            effects: { sound: "handshake-down" },
           },
           {
-            kind: "body-pose",
-            offset: {
-              x: 0.6,
-              y: 0.6,
-              z: 0,
-              roll: 0,
-              pitch: 2.5,
-              yaw: 4,
-            },
-            holdMs: 140,
-            effects: { sound: "wag-left" },
+            kind: "paw-lift",
+            legId: "FR",
+            liftZ: 3.0,
+            offsetX: 1.5,
+            offsetY: 2.8,
+            bodyOffset: HANDSHAKE_BODY_OFFSET,
+            holdMs: 130,
+            effects: { sound: "handshake-up" },
+          },
+          {
+            kind: "paw-lift",
+            legId: "FR",
+            liftZ: 1.75,
+            offsetX: 1.5,
+            offsetY: 2.8,
+            bodyOffset: HANDSHAKE_BODY_OFFSET,
+            holdMs: 130,
+            effects: { sound: "handshake-down" },
+          },
+          {
+            kind: "paw-lift",
+            legId: "FR",
+            liftZ: 3.0,
+            offsetX: 1.5,
+            offsetY: 2.8,
+            bodyOffset: HANDSHAKE_BODY_OFFSET,
+            holdMs: 160,
+            effects: { sound: "handshake-up" },
+          },
+          {
+            kind: "paw-lift",
+            legId: "FR",
+            liftZ: 0.8,
+            offsetX: 0,
+            offsetY: 0,
+            holdMs: 80,
           },
           {
             kind: "body-pose",

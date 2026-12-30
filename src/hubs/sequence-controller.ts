@@ -367,33 +367,52 @@ export class SequenceController {
     }
 
     if (this.stopping) {
-      // If a paw is lifted, place it back down at the current shifted body pose first.
+      // If a paw is lifted, place it back down at the current shifted body pose
+      // (or the most recent grounded pre-shift pose when the lifted pose tilts too
+      // high to reach the ground) before returning to neutral.
       if (!areAllFeetGrounded(this.groundedFeet)) {
         const currentStep = this.steps[this.stepIndex];
-        if (currentStep) {
-          const placeSol = solveRobotBodyPose(
-            this.config,
-            currentStep.bodyPose,
-            this.nominalFeet
-          );
-          if (placeSol.feasible) {
-            this.stepCommandDispatched = false;
-            this.groundedFeet = { ...ALL_GROUNDED_FEET };
-            const motors = extractMotorsByLeg(placeSol);
-            this.hubController.moveToTargets(motors, {
-              maxSpeedDegPerSec: Math.round(
-                MAX_MOTOR_SPEED_AT_FULL_SCALE * this.speedScale
-              ),
-              minDurationSec: 0.18,
-            });
-
-            this.stepCommandDispatched = true;
-            this.emit();
-            if (!this.hubController.getSnapshot().isMoving) {
-              this.returnToNeutralAndFinish();
+        let placeSol = currentStep
+          ? solveRobotBodyPose(
+              this.config,
+              currentStep.bodyPose,
+              this.nominalFeet
+            )
+          : null;
+        if (!placeSol?.feasible) {
+          for (let i = this.stepIndex - 1; i >= 0; i--) {
+            const candidate = this.steps[i];
+            if (!candidate || !areAllFeetGrounded(candidate.groundedFeet)) {
+              continue;
             }
-            return;
+            const sol = solveRobotBodyPose(
+              this.config,
+              candidate.bodyPose,
+              this.nominalFeet
+            );
+            if (sol.feasible) {
+              placeSol = sol;
+              break;
+            }
           }
+        }
+        if (placeSol?.feasible) {
+          this.stepCommandDispatched = false;
+          this.groundedFeet = { ...ALL_GROUNDED_FEET };
+          const motors = extractMotorsByLeg(placeSol);
+          this.hubController.moveToTargets(motors, {
+            maxSpeedDegPerSec: Math.round(
+              MAX_MOTOR_SPEED_AT_FULL_SCALE * this.speedScale
+            ),
+            minDurationSec: 0.18,
+          });
+
+          this.stepCommandDispatched = true;
+          this.emit();
+          if (!this.hubController.getSnapshot().isMoving) {
+            this.returnToNeutralAndFinish();
+          }
+          return;
         }
       }
       this.returnToNeutralAndFinish();

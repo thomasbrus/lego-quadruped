@@ -30,8 +30,8 @@ export function getSequenceLabel(id: SequenceId): string {
   switch (id) {
     case "wave":
       return m.sequence_item_wave();
-    case "play-bow":
-      return m.sequence_item_play_bow();
+    case "handshake":
+      return m.sequence_item_handshake();
     case "nod-yes":
       return m.sequence_item_nod_yes();
     case "shake-no":

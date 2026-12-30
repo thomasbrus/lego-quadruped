@@ -15,6 +15,7 @@ import type {
   SequenceDefinition,
   SequenceHubEffects,
 } from "./sequence-catalog";
+import { analyzeRobotStability } from "./stability";
 import type {
   BodyPose,
   LegId,
@@ -190,31 +191,60 @@ export function resolveSequenceSteps(
     if (activeLiftLeg !== step.legId) {
       if (!appendPlaceDown(stepSpeed)) return null;
 
-      const shiftLiftZ =
-        typeof step.liftZ === "number" && !step.bodyOffset
-          ? step.liftZ
-          : walkEnvelope.stepHeight;
-      const shifted = computeWeightShiftPose(
-        config,
-        currentBodyPose,
-        nominalFeet,
-        step.legId,
-        walkEnvelope.walkHeight,
-        shiftLiftZ
-      );
-      if (!shifted) return null;
+      const prevDraft = drafts[drafts.length - 1];
+      let reusedPreShift = false;
+      if (prevDraft && Object.values(prevDraft.groundedFeet).every(Boolean)) {
+        const liftCheckZ =
+          typeof step.liftZ === "number" && !step.bodyOffset
+            ? step.liftZ
+            : Math.min(walkEnvelope.stepHeight, 0.8);
+        const preShiftStability = analyzeRobotStability(
+          config,
+          prevDraft.solution,
+          { groundedFeet: createGroundedFeetExcept([step.legId]) }
+        );
+        const canLiftFromCurrent = solveRobotBodyPose(config, currentBodyPose, {
+          ...nominalFeet,
+          [step.legId]: {
+            ...nominalFeet[step.legId],
+            z: config.leg.tireRadius + liftCheckZ,
+          },
+        }).feasible;
 
-      drafts.push({
-        bodyPose: shifted.bodyPose,
-        worldFeet: cloneWorldFeet(nominalFeet),
-        groundedFeet: { ...ALL_GROUNDED_FEET },
-        solution: shifted.solution,
-        holdMs: 0,
-        speedScale: stepSpeed,
-      });
-      currentBodyPose = shifted.bodyPose;
-      activeLiftLeg = step.legId;
-      activeShiftPose = shifted.bodyPose;
+        if (preShiftStability.marginStuds >= 0.5 && canLiftFromCurrent) {
+          activeLiftLeg = step.legId;
+          activeShiftPose = currentBodyPose;
+          reusedPreShift = true;
+        }
+      }
+
+      if (!reusedPreShift) {
+        const shiftLiftZ =
+          typeof step.liftZ === "number" && !step.bodyOffset
+            ? step.liftZ
+            : walkEnvelope.stepHeight;
+        const shifted = computeWeightShiftPose(
+          config,
+          currentBodyPose,
+          nominalFeet,
+          step.legId,
+          walkEnvelope.walkHeight,
+          shiftLiftZ
+        );
+        if (!shifted) return null;
+
+        drafts.push({
+          bodyPose: shifted.bodyPose,
+          worldFeet: cloneWorldFeet(nominalFeet),
+          groundedFeet: { ...ALL_GROUNDED_FEET },
+          solution: shifted.solution,
+          holdMs: 0,
+          speedScale: stepSpeed,
+        });
+        currentBodyPose = shifted.bodyPose;
+        activeLiftLeg = step.legId;
+        activeShiftPose = shifted.bodyPose;
+      }
     }
 
     const stepBodyPose = step.bodyOffset
