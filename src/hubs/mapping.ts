@@ -14,6 +14,7 @@ export type HardwareHighlightGroup = "hips" | "sliders";
 
 export type HardwareHighlight =
   | { readonly kind: "hub"; readonly hubId: HubId }
+  | { readonly kind: "hubs" }
   | {
       readonly kind: "port";
       readonly hubId: HubId;
@@ -115,6 +116,8 @@ export function isSameHardwareHighlight(
   switch (a.kind) {
     case "hub":
       return b.kind === "hub" && a.hubId === b.hubId;
+    case "hubs":
+      return b.kind === "hubs";
     case "port":
       return b.kind === "port" && a.hubId === b.hubId && a.port === b.port;
     case "motors":

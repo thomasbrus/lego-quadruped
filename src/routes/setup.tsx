@@ -14,6 +14,7 @@ import {
   groupPortsByLeg,
 } from "@/components/hubs/hub-labels";
 import { HubSetupWizard } from "@/components/hubs/hub-setup-wizard";
+import { useTransientHighlight } from "@/components/hubs/use-transient-highlight";
 import {
   HubConnectionProgress,
   LegPortGroup,
@@ -65,6 +66,7 @@ interface MotorTestRowProps {
   selectedHighlight: HardwareHighlight | null;
   onToggleHighlight: (highlight: HardwareHighlight) => void;
   onHoverHighlight: (highlight: HardwareHighlight | null) => void;
+  onPressHighlight: (highlight: HardwareHighlight | null) => void;
   onJog: (port: PortName, deltaDeg: number) => void;
 }
 
@@ -75,6 +77,7 @@ function MotorTestRow({
   selectedHighlight,
   onToggleHighlight,
   onHoverHighlight,
+  onPressHighlight,
   onJog,
 }: MotorTestRowProps) {
   const motorSize = getActuatorMotorSize(port.role);
@@ -105,6 +108,7 @@ function MotorTestRow({
     <div
       onMouseEnter={() => onHoverHighlight(target)}
       onMouseLeave={() => onHoverHighlight(null)}
+      onPointerDown={() => onPressHighlight(target)}
       className={cn(
         "flex flex-wrap items-center justify-between gap-2 px-3 py-2 transition-colors",
         isSelected && "bg-primary/15 ring-1 ring-primary/60 ring-inset"
@@ -170,6 +174,7 @@ interface HubSetupCardProps {
   selectedHighlight: HardwareHighlight | null;
   onToggleHighlight: (highlight: HardwareHighlight) => void;
   onHoverHighlight: (highlight: HardwareHighlight | null) => void;
+  onPressHighlight: (highlight: HardwareHighlight | null) => void;
   onConnect: (hubId: HubId) => void;
   onDisconnect: (hubId: HubId) => void;
   onShutdown: (hubId: HubId) => void;
@@ -181,6 +186,7 @@ function HubSetupCard({
   selectedHighlight,
   onToggleHighlight,
   onHoverHighlight,
+  onPressHighlight,
   onConnect,
   onDisconnect,
   onShutdown,
@@ -199,6 +205,9 @@ function HubSetupCard({
         <button
           type="button"
           aria-pressed={isHubSelected}
+          onMouseEnter={() => onHoverHighlight(hubTarget)}
+          onMouseLeave={() => onHoverHighlight(null)}
+          onPointerDown={() => onPressHighlight(hubTarget)}
           onClick={() => onToggleHighlight(hubTarget)}
           className={cn(
             "-mx-1.5 flex items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring",
@@ -227,6 +236,11 @@ function HubSetupCard({
             variant="default"
             size="sm"
             disabled={isBusy}
+            onMouseEnter={() => onHoverHighlight(hubTarget)}
+            onMouseLeave={() => onHoverHighlight(null)}
+            onFocus={() => onHoverHighlight(hubTarget)}
+            onBlur={() => onHoverHighlight(null)}
+            onPointerDown={() => onPressHighlight(hubTarget)}
             onClick={() => onConnect(hub.id)}
           >
             {isBusy ? (
@@ -280,6 +294,7 @@ function HubSetupCard({
                 selectedHighlight={selectedHighlight}
                 onToggleHighlight={onToggleHighlight}
                 onHoverHighlight={onHoverHighlight}
+                onPressHighlight={onPressHighlight}
                 onJog={(portName, deltaDeg) =>
                   onJogMotor(hub.id, portName, deltaDeg)
                 }
@@ -296,10 +311,7 @@ function SetupPage() {
   const { controller, snapshot } = useDualHub();
   const [selectedHighlight, setSelectedHighlight] =
     useState<HardwareHighlight | null>(null);
-  const [hoveredHighlight, setHoveredHighlight] =
-    useState<HardwareHighlight | null>(null);
-
-  const activeHighlight = hoveredHighlight ?? selectedHighlight;
+  const externalTransientHighlight = useTransientHighlight();
 
   const handleToggleHighlight = (target: HardwareHighlight) => {
     setSelectedHighlight((prev) =>
@@ -316,10 +328,11 @@ function SetupPage() {
       <HubSetupWizard
         controller={controller}
         snapshot={snapshot}
-        externalHighlight={activeHighlight}
+        externalHoverHighlight={externalTransientHighlight.highlight}
+        externalSelectedHighlight={selectedHighlight}
         onClearExternalHighlight={() => {
           setSelectedHighlight(null);
-          setHoveredHighlight(null);
+          externalTransientHighlight.clear();
         }}
       />
 
@@ -330,7 +343,8 @@ function SetupPage() {
             hub={snapshot.hubs[hubId]}
             selectedHighlight={selectedHighlight}
             onToggleHighlight={handleToggleHighlight}
-            onHoverHighlight={setHoveredHighlight}
+            onHoverHighlight={externalTransientHighlight.setHovered}
+            onPressHighlight={externalTransientHighlight.setPressed}
             onConnect={(id) => {
               void controller.connectHub(id);
             }}

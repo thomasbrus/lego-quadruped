@@ -24,16 +24,19 @@ import {
 } from "@/robot";
 
 import { ConnectStep, HipsStep, HomeSlidersStep, ImuStep } from "./setup-steps";
+import { useTransientHighlight } from "./use-transient-highlight";
 
 type CalibrationStepId = "connect" | "hips" | "home" | "imu";
 
 const SETUP_CAMERA_TARGET: Vec3Tuple = [0, 11, 0];
 const SETUP_CAMERA_POS: Vec3Tuple = [28, 28, -58];
+const SETUP_CAMERA_MIN_ASPECT = 1.72;
 
 interface HubSetupWizardProps {
   controller: DualHubController;
   snapshot: DualHubSnapshot;
-  externalHighlight: HardwareHighlight | null;
+  externalHoverHighlight: HardwareHighlight | null;
+  externalSelectedHighlight: HardwareHighlight | null;
   onClearExternalHighlight: () => void;
 }
 
@@ -91,27 +94,32 @@ function StepButton({
 export function HubSetupWizard({
   controller,
   snapshot,
-  externalHighlight,
+  externalHoverHighlight,
+  externalSelectedHighlight,
   onClearExternalHighlight,
 }: HubSetupWizardProps) {
   const config = DEFAULT_ROBOT_CONFIG;
   const nominalFeet = computeNominalWorldFeet(config);
 
   const [manualStep, setManualStep] = useState<CalibrationStepId | null>(null);
-  const [hoveredConnectTarget, setHoveredConnectTarget] =
-    useState<HardwareHighlight | null>(null);
-  const [isHoveringAlignButton, setIsHoveringAlignButton] = useState(false);
-  const [isHoveringHomeButton, setIsHoveringHomeButton] = useState(false);
+  const stepTransientHighlight = useTransientHighlight();
+  const [activeHipsActionCount, setActiveHipsActionCount] = useState(0);
   const [imuZeroError, setImuZeroError] = useState<
     "no-imu" | "tilt-too-large" | null
   >(null);
 
   const selectStep = (step: CalibrationStepId) => {
     setImuZeroError(null);
-    setHoveredConnectTarget(null);
-    setIsHoveringAlignButton(false);
-    setIsHoveringHomeButton(false);
+    stepTransientHighlight.clear();
     setManualStep(step);
+  };
+
+  const runHipsAction = (action: () => Promise<void>) => {
+    setManualStep("hips");
+    setActiveHipsActionCount((count) => count + 1);
+    void action().finally(() => {
+      setActiveHipsActionCount((count) => Math.max(0, count - 1));
+    });
   };
 
   const isRobotReady = snapshot.connected && snapshot.allSlidersHomed;
@@ -120,30 +128,7 @@ export function HubSetupWizard({
       snapshot.hubs[hubId].connectionState === "connected" &&
       snapshot.hubs[hubId].rawImu !== null
   );
-
-  const activeStep: CalibrationStepId =
-    manualStep ?? (!snapshot.connected ? "connect" : "home");
-
-  const isInvertedView = activeStep === "hips" || activeStep === "home";
   const hasConnectedHub = snapshot.connectedHubCount > 0;
-
-  const actualSolution = solveRobotFromMotorAngles(
-    config,
-    resolveDisplayMotorsByLeg(config, snapshot),
-    nominalFeet
-  );
-  const sampleLiveSolution = snapshot.isMoving
-    ? () =>
-        solveRobotFromMotorAngles(
-          config,
-          resolveDisplayMotorsByLeg(
-            config,
-            snapshot,
-            controller.getInterpolatedMotors()
-          ),
-          nominalFeet
-        )
-    : undefined;
 
   const hipConnectedByLeg = new Map<LegId, boolean>();
   const slidersByLeg = new Map<LegId, SliderHomingStatus[]>();
@@ -166,18 +151,56 @@ export function HubSetupWizard({
     }
   }
 
+  const isLegHipCentered = (legId: LegId) => {
+    const joints = motorAnglesToJoints(
+      snapshot.motorsByLeg[legId],
+      config.drive,
+      config.mounts[legId]
+    );
+    return Math.abs(joints.hipRollDeg) <= 1;
+  };
+
   const hasConnectedHip = Array.from(hipConnectedByLeg.values()).some(Boolean);
   const allConnectedHipsCentered =
     hasConnectedHip &&
-    LEG_IDS.every((legId) => {
-      if (!hipConnectedByLeg.get(legId)) return true;
-      const joints = motorAnglesToJoints(
-        snapshot.motorsByLeg[legId],
-        config.drive,
-        config.mounts[legId]
-      );
-      return Math.abs(joints.hipRollDeg) <= 1;
-    });
+    LEG_IDS.every(
+      (legId) => !hipConnectedByLeg.get(legId) || isLegHipCentered(legId)
+    );
+  const allHipsCentered = LEG_IDS.every(
+    (legId) => Boolean(hipConnectedByLeg.get(legId)) && isLegHipCentered(legId)
+  );
+
+  const [hadConnectedHub, setHadConnectedHub] = useState(hasConnectedHub);
+  if (hasConnectedHub !== hadConnectedHub) {
+    setHadConnectedHub(hasConnectedHub);
+    if (!hasConnectedHub) {
+      setManualStep(null);
+    }
+  }
+
+  const activeStep: CalibrationStepId =
+    manualStep ??
+    (!snapshot.connected ? "connect" : !allHipsCentered ? "hips" : "home");
+
+  const isInvertedView = activeStep === "hips" || activeStep === "home";
+
+  const actualSolution = solveRobotFromMotorAngles(
+    config,
+    resolveDisplayMotorsByLeg(config, snapshot),
+    nominalFeet
+  );
+  const sampleLiveSolution = snapshot.isMoving
+    ? () =>
+        solveRobotFromMotorAngles(
+          config,
+          resolveDisplayMotorsByLeg(
+            config,
+            snapshot,
+            controller.getInterpolatedMotors()
+          ),
+          nominalFeet
+        )
+    : undefined;
 
   const connectedHubs = HUB_IDS.map((hubId) => snapshot.hubs[hubId]).filter(
     (hub) => hub.connectionState === "connected"
@@ -200,20 +223,31 @@ export function HubSetupWizard({
         ? "error"
         : "unhomed";
 
-  let stepHighlight: HardwareHighlight | null = null;
-  if (activeStep === "connect") {
-    stepHighlight = hoveredConnectTarget;
-  } else if (activeStep === "hips" && isHoveringAlignButton) {
-    stepHighlight = { kind: "motors", group: "hips" };
-  } else if (
-    activeStep === "home" &&
-    (isHoveringHomeButton || snapshot.isHoming)
-  ) {
-    stepHighlight = { kind: "motors", group: "sliders" };
+  const connectingHubId =
+    HUB_IDS.find(
+      (hubId) => snapshot.hubs[hubId].connectionState === "connecting"
+    ) ??
+    HUB_IDS.find(
+      (hubId) => snapshot.hubs[hubId].connectionState === "flashing"
+    ) ??
+    null;
+
+  let activeOperationHighlight: HardwareHighlight | null = null;
+  if (connectingHubId) {
+    activeOperationHighlight = { kind: "hub", hubId: connectingHubId };
+  } else if (activeStep === "hips" && activeHipsActionCount > 0) {
+    activeOperationHighlight = { kind: "motors", group: "hips" };
+  } else if (activeStep === "home" && snapshot.isHoming) {
+    activeOperationHighlight = { kind: "motors", group: "sliders" };
+  } else if (activeStep === "imu" && snapshot.isZeroingImu) {
+    activeOperationHighlight = { kind: "hubs" };
   }
 
+  const stepHighlight: HardwareHighlight | null =
+    stepTransientHighlight.highlight ?? activeOperationHighlight;
+
   const previewHighlight: HardwareHighlight | null =
-    externalHighlight ?? stepHighlight;
+    externalHoverHighlight ?? stepHighlight ?? externalSelectedHighlight;
 
   return (
     <section
@@ -247,7 +281,7 @@ export function HubSetupWizard({
           index={1}
           label={m.setup_step_hips()}
           active={activeStep === "hips"}
-          done={allConnectedHipsCentered}
+          done={allHipsCentered}
           onClick={() => selectStep("hips")}
         />
         <StepButton
@@ -276,15 +310,14 @@ export function HubSetupWizard({
             hubIndicators={snapshot.hubs}
             highlight={previewHighlight}
             onClearHighlight={() => {
-              setHoveredConnectTarget(null);
-              setIsHoveringAlignButton(false);
-              setIsHoveringHomeButton(false);
+              stepTransientHighlight.clear();
               onClearExternalHighlight();
             }}
             showAxes={false}
             inverted={isInvertedView}
             defaultTarget={SETUP_CAMERA_TARGET}
             defaultCameraPos={SETUP_CAMERA_POS}
+            minAspect={SETUP_CAMERA_MIN_ASPECT}
             showToolbar={false}
           />
         </div>
@@ -296,20 +329,25 @@ export function HubSetupWizard({
               controller={controller}
               snapshot={snapshot}
               hasConnectedHub={hasConnectedHub}
-              hoveredConnectTarget={hoveredConnectTarget}
-              onHoverTarget={setHoveredConnectTarget}
+              activeHighlight={previewHighlight}
+              onHoverHighlight={stepTransientHighlight.setHovered}
+              onPressHighlight={stepTransientHighlight.setPressed}
               onNext={() => selectStep("hips")}
             />
           )}
           {activeStep === "hips" && (
             <HipsStep
               config={config}
-              controller={controller}
               snapshot={snapshot}
               hasConnectedHip={hasConnectedHip}
               allConnectedHipsCentered={allConnectedHipsCentered}
               hipConnectedByLeg={hipConnectedByLeg}
-              onHoverAlignButton={setIsHoveringAlignButton}
+              onHoverHighlight={stepTransientHighlight.setHovered}
+              onPressHighlight={stepTransientHighlight.setPressed}
+              onAlignHips={() => runHipsAction(() => controller.zeroHips())}
+              onReleaseHips={() =>
+                runHipsAction(() => controller.releaseHips())
+              }
               onNext={() => selectStep("home")}
             />
           )}
@@ -323,7 +361,8 @@ export function HubSetupWizard({
               overallSliderStatus={overallSliderStatus}
               slidersByLeg={slidersByLeg}
               sliderConnectedByLeg={sliderConnectedByLeg}
-              onHoverHomeButton={setIsHoveringHomeButton}
+              onHoverHighlight={stepTransientHighlight.setHovered}
+              onPressHighlight={stepTransientHighlight.setPressed}
               onNext={() => selectStep("imu")}
             />
           )}
@@ -334,7 +373,10 @@ export function HubSetupWizard({
               hasConnectedHub={hasConnectedHub}
               hasAnyImuTelemetry={hasAnyImuTelemetry}
               isRobotReady={isRobotReady}
+              activeHighlight={previewHighlight}
               imuZeroError={imuZeroError}
+              onHoverHighlight={stepTransientHighlight.setHovered}
+              onPressHighlight={stepTransientHighlight.setPressed}
               onSetImuZeroError={setImuZeroError}
             />
           )}

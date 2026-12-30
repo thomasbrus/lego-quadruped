@@ -1,6 +1,12 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { HubConnectionProgress } from "@/components/hubs/hub-telemetry";
 
@@ -286,5 +292,193 @@ describe("SetupPage", () => {
       screen.getByRole("progressbar", { name: "Uploading runtime…" })
     ).toHaveAttribute("aria-valuenow", "68");
     expect(screen.getByText("68%")).toBeInTheDocument();
+  });
+
+  it("advances to Align Hips after connecting when hips are not centered and stays there after aligning", async () => {
+    const user = userEvent.setup();
+    renderApp("/setup");
+
+    const header = await screen.findByRole("banner");
+    await waitFor(() => {
+      expect(within(header).getByText("2/2")).toBeInTheDocument();
+    });
+    expect(
+      await screen.findByRole("heading", { name: "Leg Homing" })
+    ).toBeInTheDocument();
+
+    // Jog one hip away from neutral so Align Hips is incomplete
+    const tiltOutBtn = screen.getAllByRole("button", { name: "Tilt out" })[0]!;
+    await user.click(tiltOutBtn);
+    expect(
+      await screen.findByRole("heading", { name: "Hip Assembly" })
+    ).toBeInTheDocument();
+
+    // Disconnect both hubs so the wizard returns to Connect
+    await user.click(within(header).getByRole("button", { name: "Shut down" }));
+    await waitFor(() => {
+      expect(within(header).getByText("0/2")).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("heading", { name: "Connect" })
+    ).toBeInTheDocument();
+
+    // Reconnect both hubs from the Connect step
+    const calibrationSection = screen.getByRole("region", {
+      name: "Calibration",
+    });
+    const connectButtons = within(calibrationSection).getAllByRole("button", {
+      name: "Connect",
+    });
+    await user.click(connectButtons[0]!);
+    await user.click(connectButtons[1]!);
+
+    await waitFor(() => {
+      expect(within(header).getByText("2/2")).toBeInTheDocument();
+    });
+
+    // Because a hip is off neutral, the wizard should land on Align Hips, not Home Legs
+    expect(
+      await screen.findByRole("heading", { name: "Hip Assembly" })
+    ).toBeInTheDocument();
+
+    // Aligning the hips should keep the user on Align Hips until they click Next
+    await user.click(screen.getByRole("button", { name: "Align & Lock" }));
+    await waitFor(() => {
+      expect(within(calibrationSection).getByText("Ready")).toBeInTheDocument();
+    });
+    expect(
+      screen.getByRole("heading", { name: "Hip Assembly" })
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(
+      screen.getByRole("heading", { name: "Leg Homing" })
+    ).toBeInTheDocument();
+  });
+
+  it("keeps hardware highlighted while holding calibration buttons or while Connect / IMU calibration is active", async () => {
+    const user = userEvent.setup();
+    renderApp("/setup");
+
+    const stepper = await screen.findByRole("navigation", {
+      name: "Calibration",
+    });
+    const calibrationSection = screen.getByRole("region", {
+      name: "Calibration",
+    });
+    const header = screen.getByRole("banner");
+    await waitFor(() => {
+      expect(within(header).getByText("2/2")).toBeInTheDocument();
+    });
+
+    // Align Hips: holding down Release keeps Hip motors highlighted even after pointer leaves
+    await user.click(
+      within(stepper).getByRole("button", { name: /Align Hips/ })
+    );
+    const releaseBtn = within(calibrationSection).getByRole("button", {
+      name: "Release",
+    });
+    fireEvent.mouseEnter(releaseBtn);
+    expect(
+      within(calibrationSection).getByText("Hip motors")
+    ).toBeInTheDocument();
+    fireEvent.pointerDown(releaseBtn);
+    fireEvent.mouseLeave(releaseBtn);
+    expect(
+      within(calibrationSection).getByText("Hip motors")
+    ).toBeInTheDocument();
+    fireEvent.pointerUp(window);
+    expect(
+      within(calibrationSection).queryByText("Hip motors")
+    ).not.toBeInTheDocument();
+
+    // Zero IMU: hovering or running Zero IMU highlights both Hubs even after pointer leaves
+    await user.click(within(stepper).getByRole("button", { name: /Zero IMU/ }));
+    const zeroImuBtn = within(calibrationSection).getByRole("button", {
+      name: "Zero IMU",
+    });
+    fireEvent.mouseEnter(zeroImuBtn);
+    expect(within(calibrationSection).getByText("Hubs")).toBeInTheDocument();
+    fireEvent.mouseLeave(zeroImuBtn);
+    expect(
+      within(calibrationSection).queryByText("Hubs")
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(zeroImuBtn);
+    expect(
+      await within(calibrationSection).findByText("Hubs")
+    ).toBeInTheDocument();
+    await waitFor(
+      () => {
+        expect(screen.getByText("Zeroed")).toBeInTheDocument();
+      },
+      { timeout: 3000 }
+    );
+    expect(
+      within(calibrationSection).queryByText("Hubs")
+    ).not.toBeInTheDocument();
+
+    // Hardware Connect: while the Web Bluetooth picker is open, the target hub stays highlighted
+    let rejectPicker!: (reason?: unknown) => void;
+    const requestDevice = vi.fn(
+      () =>
+        new Promise<never>((_resolve, reject) => {
+          rejectPicker = reject;
+        })
+    );
+    const originalBluetooth = Object.getOwnPropertyDescriptor(
+      navigator,
+      "bluetooth"
+    );
+    Object.defineProperty(navigator, "bluetooth", {
+      configurable: true,
+      value: { requestDevice },
+    });
+
+    try {
+      const modeGroup = within(header).getByRole("group", { name: "Hub mode" });
+      await user.click(
+        within(modeGroup).getByRole("button", { name: "Hardware" })
+      );
+      await waitFor(() => {
+        expect(within(header).getByText("0/2")).toBeInTheDocument();
+      });
+
+      const connectButtons = within(calibrationSection).getAllByRole("button", {
+        name: "Connect",
+      });
+      const frontConnectBtn = connectButtons[0]!;
+      fireEvent.click(frontConnectBtn);
+
+      await waitFor(() => {
+        expect(requestDevice).toHaveBeenCalledTimes(1);
+      });
+      // Pointer leaves the button when the native Bluetooth picker opens
+      fireEvent.mouseLeave(frontConnectBtn);
+      expect(
+        within(calibrationSection).getByRole("button", {
+          name: "Clear highlight",
+        })
+      ).toBeInTheDocument();
+      expect(
+        within(calibrationSection).getAllByText("Front Hub").length
+      ).toBeGreaterThanOrEqual(2);
+
+      // Cancelling the Bluetooth picker clears the active connecting highlight
+      rejectPicker(new DOMException("User cancelled", "NotFoundError"));
+      await waitFor(() => {
+        expect(
+          within(calibrationSection).queryByRole("button", {
+            name: "Clear highlight",
+          })
+        ).not.toBeInTheDocument();
+      });
+    } finally {
+      if (originalBluetooth) {
+        Object.defineProperty(navigator, "bluetooth", originalBluetooth);
+      } else {
+        Reflect.deleteProperty(navigator, "bluetooth");
+      }
+    }
   });
 });

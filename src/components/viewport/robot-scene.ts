@@ -49,6 +49,7 @@ export interface RobotSceneOptions {
   followRobot?: boolean;
   defaultTarget?: Vec3Tuple;
   defaultCameraPos?: Vec3Tuple;
+  minAspect?: number;
 }
 
 interface GhostRig {
@@ -138,6 +139,7 @@ export class RobotScene {
       near: -500,
       far: 500,
       aspect: width / height,
+      minAspect: options.minAspect,
       defaultTarget,
       defaultCameraPos,
       minZoom: 0.4,

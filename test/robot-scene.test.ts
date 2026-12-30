@@ -213,6 +213,14 @@ describe("HardwareHighlighter", () => {
       bodyGroup.getObjectByName("hardware-highlight-wires")
     ).toBeUndefined();
 
+    const bothHubsTargets = highlighter.apply(bodyGroup, {
+      kind: "hubs",
+    });
+    expect(bothHubsTargets).toHaveLength(2);
+    expect(
+      bodyGroup.getObjectByName("hardware-highlight-wires")
+    ).toBeUndefined();
+
     const portTargets = highlighter.apply(bodyGroup, {
       kind: "port",
       hubId: "front",

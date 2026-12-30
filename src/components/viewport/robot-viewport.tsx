@@ -39,14 +39,16 @@ function ViewportHighlightPill({
   return (
     <div className="pointer-events-none absolute inset-x-2.5 bottom-3 flex justify-center">
       <div className="pointer-events-auto inline-flex max-w-full items-center gap-2 rounded-lg border border-border bg-card/90 py-1 pr-1 pl-2.5 shadow-sm">
-        {highlight.kind === "hub" ? (
+        {highlight.kind === "hub" || highlight.kind === "hubs" ? (
           <>
             <CpuIcon
               className="size-3.5 shrink-0 text-primary"
               aria-hidden="true"
             />
             <Text variant="label" className="truncate">
-              {getHubTitle(highlight.hubId)}
+              {highlight.kind === "hub"
+                ? getHubTitle(highlight.hubId)
+                : m.viewport_highlight_hubs()}
             </Text>
           </>
         ) : highlight.kind === "motors" ? (
@@ -113,6 +115,7 @@ interface RobotViewportProps {
   onChangeOrientationMode?: (mode: ViewportOrientationMode) => void;
   defaultTarget?: Vec3Tuple;
   defaultCameraPos?: Vec3Tuple;
+  minAspect?: number;
   showToolbar?: boolean;
   endControls?: ReactNode;
 }
@@ -135,6 +138,7 @@ export function RobotViewport({
   onChangeOrientationMode,
   defaultTarget,
   defaultCameraPos,
+  minAspect,
   showToolbar = true,
   endControls,
 }: RobotViewportProps) {
@@ -162,6 +166,7 @@ export function RobotViewport({
         followRobot,
         defaultTarget,
         defaultCameraPos,
+        minAspect,
       });
       sceneRef.current = scene;
       scene.setGroundedFeet(groundedFeet);

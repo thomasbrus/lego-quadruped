@@ -12,6 +12,7 @@ export interface CameraRigOptions {
   near: number;
   far: number;
   aspect: number;
+  minAspect?: number;
   defaultTarget: THREE.Vector3;
   defaultCameraPos: THREE.Vector3;
   minZoom?: number;
@@ -33,6 +34,7 @@ export class CameraRig {
   private readonly defaultOffset: THREE.Vector3;
   private readonly defaultDistance: number;
   private readonly frustumHalfHeight: number;
+  private readonly minAspect: number;
   private readonly minZoom: number;
   private readonly maxZoom: number;
   private readonly zoomFactor: number;
@@ -50,6 +52,7 @@ export class CameraRig {
     this.frustumHalfHeight =
       this.defaultDistance *
       Math.tan(THREE.MathUtils.degToRad(options.fovDeg / 2));
+    this.minAspect = options.minAspect ?? 0;
     this.minZoom = options.minZoom ?? 0.4;
     this.maxZoom = options.maxZoom ?? 4;
     this.zoomFactor = options.zoomFactor ?? 1.25;
@@ -94,11 +97,16 @@ export class CameraRig {
   }
 
   public setAspect(aspect: number): void {
-    const halfWidth = this.frustumHalfHeight * aspect;
+    const safeAspect = Math.max(aspect, 1e-6);
+    const halfHeight =
+      this.minAspect > 0 && safeAspect < this.minAspect
+        ? this.frustumHalfHeight * (this.minAspect / safeAspect)
+        : this.frustumHalfHeight;
+    const halfWidth = halfHeight * safeAspect;
     this.camera.left = -halfWidth;
     this.camera.right = halfWidth;
-    this.camera.top = this.frustumHalfHeight;
-    this.camera.bottom = -this.frustumHalfHeight;
+    this.camera.top = halfHeight;
+    this.camera.bottom = -halfHeight;
     this.camera.updateProjectionMatrix();
   }
 

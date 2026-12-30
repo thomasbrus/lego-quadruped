@@ -64,21 +64,13 @@ export function MotorAngleReadout({
     Math.abs(port.targetAngleDeg - port.angleDeg) > 1;
 
   return (
-    <>
-      {!port.stalled && Math.abs(port.speedDegPerSec) >= 1 && (
-        <Text variant="mono" tone="primary">
-          {Math.round(port.speedDegPerSec)}
-          {m.common_deg_per_sec()}
-        </Text>
-      )}
-      <Text variant="mono">
-        {connected
-          ? `${Math.round(port.angleDeg)}${m.common_deg()}${
-              showTarget ? ` → ${port.targetAngleDeg}${m.common_deg()}` : ""
-            }`
-          : m.hubs_not_available()}
-      </Text>
-    </>
+    <Text variant="mono">
+      {connected
+        ? `${Math.round(port.angleDeg)}${m.common_deg()}${
+            showTarget ? ` → ${port.targetAngleDeg}${m.common_deg()}` : ""
+          }`
+        : m.hubs_not_available()}
+    </Text>
   );
 }
 

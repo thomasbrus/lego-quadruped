@@ -6,6 +6,7 @@ import {
   resolveChassisPartObject,
 } from "@/assembly";
 import {
+  HUB_IDS,
   isSameHardwareHighlight,
   type ActuatorRole,
   type HardwareHighlight,
@@ -187,7 +188,15 @@ export class HardwareHighlighter {
     let wireConnection: WireConnection | null = null;
 
     if (highlight) {
-      if (highlight.kind === "motors") {
+      if (highlight.kind === "hubs") {
+        for (const hubId of HUB_IDS) {
+          const hubObject = resolveChassisPartObject(
+            bodyGroup,
+            getHubChassisPartTarget(hubId)
+          );
+          if (hubObject) outlineTargets.push(hubObject);
+        }
+      } else if (highlight.kind === "motors") {
         const roles: readonly ActuatorRole[] =
           highlight.group === "hips" ? ["hip"] : ["rearSlider", "frontSlider"];
         for (const legId of LEG_IDS) {
@@ -227,7 +236,7 @@ export class HardwareHighlighter {
       const targetMaterials = new Set<THREE.MeshStandardMaterial>();
       collectStandardMaterials(outlineTargets, targetMaterials);
       const intensity =
-        highlight.kind === "hub"
+        highlight.kind === "hub" || highlight.kind === "hubs"
           ? HIGHLIGHT_HUB_EMISSIVE_INTENSITY
           : HIGHLIGHT_PORT_EMISSIVE_INTENSITY;
 

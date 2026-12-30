@@ -66,19 +66,42 @@ function summarizeLegSliderStatus(
   return "unhomed";
 }
 
+const HIPS_HIGHLIGHT: HardwareHighlight = { kind: "motors", group: "hips" };
+const SLIDERS_HIGHLIGHT: HardwareHighlight = {
+  kind: "motors",
+  group: "sliders",
+};
+const HUBS_HIGHLIGHT: HardwareHighlight = { kind: "hubs" };
+
+function createButtonHighlightProps(
+  target: HardwareHighlight,
+  onHoverHighlight: (target: HardwareHighlight | null) => void,
+  onPressHighlight: (target: HardwareHighlight | null) => void
+) {
+  return {
+    onMouseEnter: () => onHoverHighlight(target),
+    onMouseLeave: () => onHoverHighlight(null),
+    onFocus: () => onHoverHighlight(target),
+    onBlur: () => onHoverHighlight(null),
+    onPointerDown: () => onPressHighlight(target),
+  };
+}
+
 export function ConnectStep({
   controller,
   snapshot,
   hasConnectedHub,
-  hoveredConnectTarget,
-  onHoverTarget,
+  activeHighlight,
+  onHoverHighlight,
+  onPressHighlight,
   onNext,
 }: {
   controller: DualHubController;
   snapshot: DualHubSnapshot;
   hasConnectedHub: boolean;
-  hoveredConnectTarget: HardwareHighlight | null;
-  onHoverTarget: (target: HardwareHighlight | null) => void;
+  activeHighlight: HardwareHighlight | null;
+  onHoverHighlight: (target: HardwareHighlight | null) => void;
+  onPressHighlight: (target: HardwareHighlight | null) => void;
   onNext: () => void;
 }) {
   return (
@@ -108,19 +131,22 @@ export function ConnectStep({
               hub.connectionState === "connecting" ||
               hub.connectionState === "flashing";
             const hubTarget: HardwareHighlight = { kind: "hub", hubId };
-            const isHubHovered =
-              hoveredConnectTarget !== null &&
-              hoveredConnectTarget.kind !== "motors" &&
-              hoveredConnectTarget.hubId === hubId;
+            const isHubHighlighted =
+              activeHighlight !== null &&
+              (activeHighlight.kind === "hubs" ||
+                ((activeHighlight.kind === "hub" ||
+                  activeHighlight.kind === "port") &&
+                  activeHighlight.hubId === hubId));
 
             return (
               <div
                 key={hubId}
-                onMouseEnter={() => onHoverTarget(hubTarget)}
-                onMouseLeave={() => onHoverTarget(null)}
+                onMouseEnter={() => onHoverHighlight(hubTarget)}
+                onMouseLeave={() => onHoverHighlight(null)}
+                onPointerDown={() => onPressHighlight(hubTarget)}
                 className={cn(
                   "flex flex-col gap-2.5 rounded-lg border border-border/70 bg-background/60 p-3 transition-colors",
-                  isHubHovered && "border-primary/60 bg-primary/5"
+                  isHubHighlighted && "border-primary/60 bg-primary/5"
                 )}
               >
                 <div className="flex items-center justify-between gap-3">
@@ -166,6 +192,12 @@ export function ConnectStep({
                         variant="default"
                         size="sm"
                         disabled={isBusy}
+                        onFocus={() => onHoverHighlight(hubTarget)}
+                        onBlur={() => onHoverHighlight(null)}
+                        onPointerDown={(event) => {
+                          event.stopPropagation();
+                          onPressHighlight(hubTarget);
+                        }}
                         onClick={() => {
                           void controller.connectHub(hubId);
                         }}
@@ -198,8 +230,8 @@ export function ConnectStep({
                       legId: port.legId,
                       role: port.role,
                     };
-                    const isPortHovered = isSameHardwareHighlight(
-                      hoveredConnectTarget,
+                    const isPortHighlighted = isSameHardwareHighlight(
+                      activeHighlight,
                       portTarget
                     );
                     const hasIssue =
@@ -209,14 +241,18 @@ export function ConnectStep({
                     return (
                       <div
                         key={port.port}
-                        onMouseEnter={() => onHoverTarget(portTarget)}
-                        onMouseLeave={() => onHoverTarget(hubTarget)}
+                        onMouseEnter={() => onHoverHighlight(portTarget)}
+                        onMouseLeave={() => onHoverHighlight(hubTarget)}
+                        onPointerDown={(event) => {
+                          event.stopPropagation();
+                          onPressHighlight(portTarget);
+                        }}
                         className={cn(
                           "flex items-center justify-between gap-1.5 rounded-md border px-2 py-1.5 transition-colors",
                           hasIssue
                             ? "border-destructive/40 bg-destructive/5"
                             : "border-border/60 bg-card/60",
-                          isPortHovered && "border-primary/60 bg-primary/10"
+                          isPortHighlighted && "border-primary/60 bg-primary/10"
                         )}
                       >
                         <div className="flex min-w-0 items-center gap-1.5">
@@ -262,23 +298,32 @@ export function ConnectStep({
 
 export function HipsStep({
   config,
-  controller,
   snapshot,
   hasConnectedHip,
   allConnectedHipsCentered,
   hipConnectedByLeg,
-  onHoverAlignButton,
+  onHoverHighlight,
+  onPressHighlight,
+  onAlignHips,
+  onReleaseHips,
   onNext,
 }: {
   config: RobotConfig;
-  controller: DualHubController;
   snapshot: DualHubSnapshot;
   hasConnectedHip: boolean;
   allConnectedHipsCentered: boolean;
   hipConnectedByLeg: ReadonlyMap<LegId, boolean>;
-  onHoverAlignButton: (hovering: boolean) => void;
+  onHoverHighlight: (target: HardwareHighlight | null) => void;
+  onPressHighlight: (target: HardwareHighlight | null) => void;
+  onAlignHips: () => void;
+  onReleaseHips: () => void;
   onNext: () => void;
 }) {
+  const hipsButtonHighlightProps = createButtonHighlightProps(
+    HIPS_HIGHLIGHT,
+    onHoverHighlight,
+    onPressHighlight
+  );
   return (
     <>
       <div className="flex flex-col gap-4">
@@ -331,13 +376,8 @@ export function HipsStep({
             size="lg"
             className="flex-1"
             disabled={!hasConnectedHip || snapshot.isHoming}
-            onMouseEnter={() => onHoverAlignButton(true)}
-            onMouseLeave={() => onHoverAlignButton(false)}
-            onFocus={() => onHoverAlignButton(true)}
-            onBlur={() => onHoverAlignButton(false)}
-            onClick={() => {
-              void controller.zeroHips();
-            }}
+            {...hipsButtonHighlightProps}
+            onClick={onAlignHips}
           >
             <CrosshairIcon className="size-4" aria-hidden="true" />
             {m.calibration_hips_zero_button()}
@@ -346,9 +386,8 @@ export function HipsStep({
             variant="outline"
             size="lg"
             disabled={!hasConnectedHip || snapshot.isHoming}
-            onClick={() => {
-              void controller.releaseHips();
-            }}
+            {...hipsButtonHighlightProps}
+            onClick={onReleaseHips}
           >
             <UnlockIcon className="size-4" aria-hidden="true" />
             {m.calibration_hips_release_button()}
@@ -378,7 +417,8 @@ export function HomeSlidersStep({
   overallSliderStatus,
   slidersByLeg,
   sliderConnectedByLeg,
-  onHoverHomeButton,
+  onHoverHighlight,
+  onPressHighlight,
   onNext,
 }: {
   config: RobotConfig;
@@ -389,13 +429,19 @@ export function HomeSlidersStep({
   overallSliderStatus: SliderHomingStatus;
   slidersByLeg: ReadonlyMap<LegId, readonly SliderHomingStatus[]>;
   sliderConnectedByLeg: ReadonlyMap<LegId, boolean>;
-  onHoverHomeButton: (hovering: boolean) => void;
+  onHoverHighlight: (target: HardwareHighlight | null) => void;
+  onPressHighlight: (target: HardwareHighlight | null) => void;
   onNext: () => void;
 }) {
   const [rearMin, rearMax] = config.leg.rearSliderRange;
   const [frontMin, frontMax] = config.leg.frontSliderRange;
   const rearSpan = Math.max(1e-6, rearMax - rearMin);
   const frontSpan = Math.max(1e-6, frontMax - frontMin);
+  const slidersButtonHighlightProps = createButtonHighlightProps(
+    SLIDERS_HIGHLIGHT,
+    onHoverHighlight,
+    onPressHighlight
+  );
 
   return (
     <>
@@ -455,10 +501,7 @@ export function HomeSlidersStep({
             size="lg"
             className="grow-3"
             disabled={!canHomeSliders || snapshot.isHoming}
-            onMouseEnter={() => onHoverHomeButton(true)}
-            onMouseLeave={() => onHoverHomeButton(false)}
-            onFocus={() => onHoverHomeButton(true)}
-            onBlur={() => onHoverHomeButton(false)}
+            {...slidersButtonHighlightProps}
             onClick={() => {
               void controller.homeSliders();
             }}
@@ -473,6 +516,7 @@ export function HomeSlidersStep({
             size="lg"
             className="grow"
             disabled={!snapshot.anySliderHomed || snapshot.isHoming}
+            {...slidersButtonHighlightProps}
             onClick={() => {
               void controller.forgetHoming();
             }}
@@ -502,7 +546,10 @@ export function ImuStep({
   hasConnectedHub,
   hasAnyImuTelemetry,
   isRobotReady,
+  activeHighlight,
   imuZeroError,
+  onHoverHighlight,
+  onPressHighlight,
   onSetImuZeroError,
 }: {
   controller: DualHubController;
@@ -510,9 +557,17 @@ export function ImuStep({
   hasConnectedHub: boolean;
   hasAnyImuTelemetry: boolean;
   isRobotReady: boolean;
+  activeHighlight: HardwareHighlight | null;
   imuZeroError: "no-imu" | "tilt-too-large" | null;
+  onHoverHighlight: (target: HardwareHighlight | null) => void;
+  onPressHighlight: (target: HardwareHighlight | null) => void;
   onSetImuZeroError: (error: "no-imu" | "tilt-too-large" | null) => void;
 }) {
+  const hubsButtonHighlightProps = createButtonHighlightProps(
+    HUBS_HIGHLIGHT,
+    onHoverHighlight,
+    onPressHighlight
+  );
   return (
     <>
       <div className="flex flex-col gap-4">
@@ -547,6 +602,12 @@ export function ImuStep({
         <div className="grid grid-cols-2 gap-2.5">
           {HUB_IDS.map((hubId) => {
             const hub = snapshot.hubs[hubId];
+            const hubTarget: HardwareHighlight = { kind: "hub", hubId };
+            const isHubHighlighted =
+              activeHighlight !== null &&
+              (activeHighlight.kind === "hubs" ||
+                (activeHighlight.kind === "hub" &&
+                  activeHighlight.hubId === hubId));
             return (
               <ImuLevelGauge
                 key={hubId}
@@ -554,6 +615,10 @@ export function ImuStep({
                 connected={hub.connectionState === "connected"}
                 imu={hub.imu}
                 imuTare={hub.imuTare}
+                highlighted={isHubHighlighted}
+                onMouseEnter={() => onHoverHighlight(hubTarget)}
+                onMouseLeave={() => onHoverHighlight(null)}
+                onPointerDown={() => onPressHighlight(hubTarget)}
               />
             );
           })}
@@ -577,6 +642,7 @@ export function ImuStep({
             disabled={
               !hasConnectedHub || !hasAnyImuTelemetry || snapshot.isZeroingImu
             }
+            {...hubsButtonHighlightProps}
             onClick={() => {
               onSetImuZeroError(null);
               void controller.zeroImu().then((result) => {
@@ -602,6 +668,7 @@ export function ImuStep({
               size="lg"
               className="grow"
               disabled={snapshot.isZeroingImu}
+              {...hubsButtonHighlightProps}
               onClick={() => {
                 controller.clearImuZero();
                 onSetImuZeroError(null);

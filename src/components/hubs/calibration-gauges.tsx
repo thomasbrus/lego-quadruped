@@ -244,6 +244,10 @@ interface ImuLevelGaugeProps {
   imu: HubImuSnapshot | null;
   imuTare: ImuTareOffset | null;
   levelToleranceDeg?: number;
+  highlighted?: boolean;
+  onMouseEnter?: () => void;
+  onMouseLeave?: () => void;
+  onPointerDown?: () => void;
 }
 
 export function ImuLevelGauge({
@@ -252,6 +256,10 @@ export function ImuLevelGauge({
   imu,
   imuTare,
   levelToleranceDeg = 1.5,
+  highlighted = false,
+  onMouseEnter,
+  onMouseLeave,
+  onPointerDown,
 }: ImuLevelGaugeProps) {
   const hasReading = connected && imu !== null;
   const isLevel =
@@ -272,7 +280,15 @@ export function ImuLevelGauge({
     : 32;
 
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-border/70 bg-background/60 px-3 py-2.5">
+    <div
+      onMouseEnter={onMouseEnter}
+      onMouseLeave={onMouseLeave}
+      onPointerDown={onPointerDown}
+      className={cn(
+        "flex flex-col items-center gap-2 rounded-lg border border-border/70 bg-background/60 px-3 py-2.5 transition-colors",
+        highlighted && "border-primary/60 bg-primary/5"
+      )}
+    >
       <div className="flex w-full items-center justify-between gap-1.5">
         <Text variant="caption" weight="medium" className="truncate">
           {getHubTitle(hubId)}

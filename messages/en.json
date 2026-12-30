@@ -127,6 +127,7 @@
   "viewport_stability_stable": "Stable",
   "viewport_stability_unstable": "Unstable",
   "viewport_highlight_port": "{hub} · {leg} {role}",
+  "viewport_highlight_hubs": "Hubs",
   "viewport_highlight_hips": "Hip motors",
   "viewport_highlight_sliders": "Slider motors",
   "viewport_highlight_clear": "Clear highlight",
