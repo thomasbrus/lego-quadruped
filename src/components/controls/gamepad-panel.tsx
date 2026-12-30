@@ -17,15 +17,7 @@ import {
   type GamepadLayout,
 } from "@/lib/gamepad";
 import { m } from "@/paraglide/messages";
-import {
-  BODY_POSE_PRESETS,
-  createNeutralBodyPose,
-  isBodyPoseMatchingPreset,
-  type BodyPose,
-  type RobotConfig,
-  type SequenceId,
-  type StabilityAnalysis,
-} from "@/robot";
+import type { BodyPosePresetId, SequenceId, StabilityAnalysis } from "@/robot";
 
 import { getPosePresetLabel } from "./body-pose-panel";
 import { GaitStatusCard } from "./gait-status-card";
@@ -95,12 +87,8 @@ function getBindingLegend(
   if (mode === "sequence") {
     return [
       {
-        inputs: [btn(GAMEPAD_BUTTON.SEQUENCE_PLAY)],
-        action: m.gamepad_legend_sequence_play(),
-      },
-      {
-        inputs: [btn(GAMEPAD_BUTTON.SEQUENCE_STOP)],
-        action: m.gamepad_legend_sequence_stop(),
+        inputs: [btn(GAMEPAD_BUTTON.SEQUENCE_TOGGLE)],
+        action: m.gamepad_legend_sequence_toggle(),
       },
       {
         inputs: [m.gamepad_input_dpad_left(), m.gamepad_input_dpad_right()],
@@ -140,8 +128,12 @@ function getBindingLegend(
       action: m.gamepad_legend_roll_right(),
     },
     {
+      inputs: [btn(GAMEPAD_BUTTON.POSE_APPLY)],
+      action: m.gamepad_legend_pose_preset_apply(),
+    },
+    {
       inputs: [m.gamepad_input_dpad_left(), m.gamepad_input_dpad_right()],
-      action: m.gamepad_legend_pose_preset(),
+      action: m.gamepad_legend_pose_preset_select(),
     },
     {
       inputs: [m.gamepad_input_dpad_up()],
@@ -159,38 +151,24 @@ function getBindingLegend(
   ];
 }
 
-function isNeutralPose(config: RobotConfig, pose: BodyPose): boolean {
-  const neutral = createNeutralBodyPose(config);
-  return (
-    Math.abs(pose.position.x - neutral.position.x) < 1e-4 &&
-    Math.abs(pose.position.y - neutral.position.y) < 1e-4 &&
-    Math.abs(pose.position.z - neutral.position.z) < 1e-4 &&
-    Math.abs(pose.orientation.roll - neutral.orientation.roll) < 1e-4 &&
-    Math.abs(pose.orientation.pitch - neutral.orientation.pitch) < 1e-4 &&
-    Math.abs(pose.orientation.yaw - neutral.orientation.yaw) < 1e-4
-  );
-}
-
 export interface GamepadPanelProps {
   mode: ControlMode;
-  config: RobotConfig;
-  pose: BodyPose;
   gamepadState: RobotGamepadState;
   hubSnapshot: DualHubSnapshot;
   gaitSnapshot: GaitSnapshot;
   sequenceSnapshot: SequenceSnapshot;
+  selectedPresetId: BodyPosePresetId;
   selectedSequenceId: SequenceId;
   stability: StabilityAnalysis;
 }
 
 export function GamepadPanel({
   mode,
-  config,
-  pose,
   gamepadState,
   hubSnapshot,
   gaitSnapshot,
   sequenceSnapshot,
+  selectedPresetId,
   selectedSequenceId,
   stability,
 }: GamepadPanelProps) {
@@ -200,14 +178,7 @@ export function GamepadPanel({
   const connected = activeGamepad !== null;
   const layout = detectGamepadLayout(activeGamepad?.id);
   const legend = getBindingLegend(mode, layout);
-  const activePreset = BODY_POSE_PRESETS.find((preset) =>
-    isBodyPoseMatchingPreset(config, pose, preset)
-  );
-  const posePresetLabel = activePreset
-    ? getPosePresetLabel(activePreset.id)
-    : isNeutralPose(config, pose)
-      ? m.controls_status_preset_neutral()
-      : m.controls_status_preset_custom();
+  const posePresetLabel = getPosePresetLabel(selectedPresetId);
   const speedPercent = Math.round(hubSnapshot.speedScale * 100);
 
   return (

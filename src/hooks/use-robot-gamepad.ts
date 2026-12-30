@@ -18,10 +18,10 @@ import {
   SEQUENCES,
   clamp,
   createNeutralBodyPose,
-  isBodyPoseMatchingPreset,
   resolveBodyPosePreset,
   type BodyPose,
   type BodyPosePreset,
+  type BodyPosePresetId,
   type LegId,
   type RobotConfig,
   type SequenceId,
@@ -51,8 +51,10 @@ export interface UseRobotGamepadOptions {
   basePose: BodyPose;
   gaitController: GaitController;
   sequenceController: SequenceController;
+  selectedPresetId: BodyPosePresetId;
   selectedSequenceId: SequenceId;
-  onSelectPreset: (preset: BodyPosePreset) => void;
+  onSelectPreset: (id: BodyPosePresetId) => void;
+  onApplyPreset: (preset: BodyPosePreset) => void;
   onSelectSequence: (id: SequenceId) => void;
   onStartSequence: (id: SequenceId) => void;
   onStopSequence: () => void;
@@ -82,8 +84,10 @@ export function useRobotGamepad({
   basePose,
   gaitController,
   sequenceController,
+  selectedPresetId,
   selectedSequenceId,
   onSelectPreset,
+  onApplyPreset,
   onSelectSequence,
   onStartSequence,
   onStopSequence,
@@ -116,10 +120,14 @@ export function useRobotGamepad({
   gaitControllerRef.current = gaitController;
   const sequenceControllerRef = useRef(sequenceController);
   sequenceControllerRef.current = sequenceController;
+  const selectedPresetIdRef = useRef(selectedPresetId);
+  selectedPresetIdRef.current = selectedPresetId;
   const selectedSequenceIdRef = useRef(selectedSequenceId);
   selectedSequenceIdRef.current = selectedSequenceId;
   const onSelectPresetRef = useRef(onSelectPreset);
   onSelectPresetRef.current = onSelectPreset;
+  const onApplyPresetRef = useRef(onApplyPreset);
+  onApplyPresetRef.current = onApplyPreset;
   const onSelectSequenceRef = useRef(onSelectSequence);
   onSelectSequenceRef.current = onSelectSequence;
   const onStartSequenceRef = useRef(onStartSequence);
@@ -283,8 +291,7 @@ export function useRobotGamepad({
         const modePrevPressed = justPressed(chosen, GAMEPAD_BUTTON.MODE_PREV);
         const modeNextPressed = justPressed(chosen, GAMEPAD_BUTTON.MODE_NEXT);
         const resetPosePressed = justPressed(chosen, GAMEPAD_BUTTON.RESET_POSE);
-        const ltPressed = justPressed(chosen, GAMEPAD_BUTTON.SEQUENCE_STOP);
-        const rtPressed = justPressed(chosen, GAMEPAD_BUTTON.SEQUENCE_PLAY);
+        const actionPressed = justPressed(chosen, GAMEPAD_BUTTON.POSE_APPLY);
         const dpadUpPressed = justPressed(chosen, GAMEPAD_BUTTON.DPAD_UP);
         const dpadDownPressed = justPressed(chosen, GAMEPAD_BUTTON.DPAD_DOWN);
         const dpadLeftPressed = justPressed(chosen, GAMEPAD_BUTTON.DPAD_LEFT);
@@ -386,13 +393,17 @@ export function useRobotGamepad({
               gaitCtrl.notifySequenceSelected();
             }
 
-            if (ltPressed && seqSnap.active && !seqSnap.stopping) {
-              gamepadSequenceRef.current = false;
-              gaitCtrl.notifySequenceStop();
-              onStopSequenceRef.current();
-            } else if (rtPressed && !gaitSnap.active && !seqSnap.active) {
-              gamepadSequenceRef.current = true;
-              onStartSequenceRef.current(selectedSequenceIdRef.current);
+            if (actionPressed) {
+              if (seqSnap.active) {
+                if (!seqSnap.stopping) {
+                  gamepadSequenceRef.current = false;
+                  gaitCtrl.notifySequenceStop();
+                  onStopSequenceRef.current();
+                }
+              } else if (!gaitSnap.active) {
+                gamepadSequenceRef.current = true;
+                onStartSequenceRef.current(selectedSequenceIdRef.current);
+              }
             } else if (
               resetPosePressed &&
               !gaitSnap.active &&
@@ -416,32 +427,31 @@ export function useRobotGamepad({
                 gaitCtrl.notifyResetPose();
                 onResetPoseRef.current();
               } else if (dpadLeftPressed || dpadRightPressed) {
-                const currentIdx = BODY_POSE_PRESETS.findIndex((preset) =>
-                  isBodyPoseMatchingPreset(
-                    configRef.current,
-                    basePoseRef.current,
-                    preset
-                  )
+                const currentIdx = BODY_POSE_PRESETS.findIndex(
+                  (preset) => preset.id === selectedPresetIdRef.current
                 );
+                const safeIdx = currentIdx >= 0 ? currentIdx : 0;
+                const delta = dpadRightPressed ? 1 : -1;
                 const nextIdx =
-                  currentIdx < 0
-                    ? dpadRightPressed
-                      ? 0
-                      : BODY_POSE_PRESETS.length - 1
-                    : (currentIdx +
-                        (dpadRightPressed ? 1 : -1) +
-                        BODY_POSE_PRESETS.length) %
-                      BODY_POSE_PRESETS.length;
-                const nextPreset = BODY_POSE_PRESETS[nextIdx]!;
+                  (safeIdx + delta + BODY_POSE_PRESETS.length) %
+                  BODY_POSE_PRESETS.length;
+                const nextId = BODY_POSE_PRESETS[nextIdx]!.id;
+                selectedPresetIdRef.current = nextId;
+                onSelectPresetRef.current(nextId);
+                gaitCtrl.notifyPosePresetSelected();
+              } else if (actionPressed) {
+                const preset =
+                  BODY_POSE_PRESETS.find(
+                    (item) => item.id === selectedPresetIdRef.current
+                  ) ?? BODY_POSE_PRESETS[0]!;
                 const targetPose = resolveBodyPosePreset(
                   configRef.current,
-                  nextPreset
+                  preset
                 );
                 basePoseRef.current = targetPose;
                 lastPoseSentRef.current = targetPose;
                 lastPoseSentAtRef.current = now;
-                gaitCtrl.notifyPosePresetSelected();
-                onSelectPresetRef.current(nextPreset);
+                onApplyPresetRef.current(preset);
               } else {
                 const pose = evaluateGamepadPose(
                   chosen,

@@ -154,7 +154,7 @@ describe("evaluateGamepadPose", () => {
     );
   });
 
-  it("maps mode switching to LB/RB across all modes and LT/RT to stop/play in sequence mode", () => {
+  it("maps mode switching to LB/RB across all modes and Y/Triangle to sequence toggle and pose apply", () => {
     for (const mode of CONTROL_MODES) {
       const inputs = GAMEPAD_MAPPED_INPUTS[mode];
       expect(inputs).toContainEqual({
@@ -169,11 +169,23 @@ describe("evaluateGamepadPose", () => {
 
     expect(GAMEPAD_MAPPED_INPUTS.sequence).toContainEqual({
       kind: "button",
-      index: GAMEPAD_BUTTON.SEQUENCE_PLAY,
+      index: GAMEPAD_BUTTON.SEQUENCE_TOGGLE,
     });
-    expect(GAMEPAD_MAPPED_INPUTS.sequence).toContainEqual({
+    expect(GAMEPAD_MAPPED_INPUTS.sequence).not.toContainEqual({
       kind: "button",
-      index: GAMEPAD_BUTTON.SEQUENCE_STOP,
+      index: GAMEPAD_BUTTON.ROLL_LEFT,
+    });
+    expect(GAMEPAD_MAPPED_INPUTS.sequence).not.toContainEqual({
+      kind: "button",
+      index: GAMEPAD_BUTTON.ROLL_RIGHT,
+    });
+    expect(GAMEPAD_MAPPED_INPUTS.pose).toContainEqual({
+      kind: "button",
+      index: GAMEPAD_BUTTON.POSE_APPLY,
+    });
+    expect(GAMEPAD_MAPPED_INPUTS.gait).not.toContainEqual({
+      kind: "button",
+      index: GAMEPAD_BUTTON.POSE_APPLY,
     });
 
     // LB/RB do not alter pose output

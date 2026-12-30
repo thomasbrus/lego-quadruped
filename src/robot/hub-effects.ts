@@ -386,6 +386,7 @@ export type GaitSoundCue =
   | "mode-pose"
   | "mode-sequence"
   | "mode-gait"
+  | "pose-apply"
   | "reset-pose"
   | "sequence-select"
   | "sequence-stop"
@@ -408,6 +409,7 @@ export const GAIT_SOUND_CUE_SPECS: Readonly<
   "mode-pose": { notes: ["C5/32"], tempo: 195 },
   "mode-sequence": { notes: ["E5/32"], tempo: 195 },
   "mode-gait": { notes: ["G5/32"], tempo: 195 },
+  "pose-apply": { notes: ["C5/32", "E5/32"], tempo: 195 },
   "reset-pose": { notes: ["G5/32", "E5/32", "C5/32"], tempo: 195 },
   "sequence-select": { notes: ["F5/32"], tempo: 195 },
   "sequence-stop": { notes: ["G4/32"], tempo: 195 },

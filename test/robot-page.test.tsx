@@ -77,10 +77,11 @@ describe("RobotPage", () => {
         name: "Controller preview waiting for connection",
       })
     ).toBeInTheDocument();
-    expect(within(drawer).getByText("Neutral")).toBeInTheDocument();
+    expect(within(drawer).getByText("Up")).toBeInTheDocument();
     expect(within(drawer).getByText("100%")).toBeInTheDocument();
     expect(within(drawer).getByText("Shift (X / Y)")).toBeInTheDocument();
-    expect(within(drawer).getByText("Cycle preset")).toBeInTheDocument();
+    expect(within(drawer).getByText("Select preset")).toBeInTheDocument();
+    expect(within(drawer).getByText("Apply preset")).toBeInTheDocument();
     expect(within(drawer).getByText("Speed (Increase)")).toBeInTheDocument();
     expect(within(drawer).getByText("Speed (Decrease)")).toBeInTheDocument();
     expect(
@@ -219,15 +220,14 @@ describe("RobotPage", () => {
       within(drawer).queryByRole("button", { name: "Start" })
     ).not.toBeInTheDocument();
 
-    // Switching to Sequence mode keeps Gamepad active and shows sequence status & LT/RT bindings
+    // Switching to Sequence mode keeps Gamepad active and shows sequence status & Y toggle binding
     const sequenceModeTab = within(controlModeTabs).getByRole("tab", {
       name: "Sequence",
     });
     await user.click(sequenceModeTab);
     expect(within(drawer).getByText("Wave")).toBeInTheDocument();
     expect(within(drawer).getByText("100%")).toBeInTheDocument();
-    expect(within(drawer).getByText("Play")).toBeInTheDocument();
-    expect(within(drawer).getByText("Stop")).toBeInTheDocument();
+    expect(within(drawer).getByText("Play / Stop")).toBeInTheDocument();
     expect(within(drawer).getByText("Select sequence")).toBeInTheDocument();
     expect(
       within(drawer).getByRole("button", { name: "Take Control" })

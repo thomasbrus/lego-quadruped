@@ -33,6 +33,7 @@ import { m } from "@/paraglide/messages";
 import type {
   BodyPose,
   BodyPosePreset,
+  BodyPosePresetId,
   GaitCommand,
   GaitType,
   RobotConfig,
@@ -357,6 +358,7 @@ export interface RobotControlsDrawerProps {
   stagedSolution: RobotPoseSolution;
   hasStagedChanges: boolean;
   selectedGaitCommand: GaitCommand;
+  selectedPresetId: BodyPosePresetId;
   selectedSequenceId: SequenceId;
   onStagePose: (pose: BodyPose) => void;
   onSelectPreset: (preset: BodyPosePreset) => void;
@@ -392,6 +394,7 @@ export function RobotControlsDrawer({
   stagedSolution,
   hasStagedChanges,
   selectedGaitCommand,
+  selectedPresetId,
   selectedSequenceId,
   onStagePose,
   onSelectPreset,
@@ -523,12 +526,11 @@ export function RobotControlsDrawer({
           ) : inputSource === "gamepad" ? (
             <GamepadPanel
               mode={controlMode}
-              config={config}
-              pose={stagedPose}
               gamepadState={gamepadState}
               hubSnapshot={hubSnapshot}
               gaitSnapshot={gaitSnapshot}
               sequenceSnapshot={sequenceSnapshot}
+              selectedPresetId={selectedPresetId}
               selectedSequenceId={selectedSequenceId}
               stability={stabilityAnalysis}
             />

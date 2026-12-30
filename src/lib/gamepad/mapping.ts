@@ -15,12 +15,12 @@ export const GAMEPAD_BUTTON = {
   TAKE_CONTROL: 0, // A / Cross
   RELEASE_CONTROL: 1, // B / Circle
   RESET_POSE: 2, // X / Square
+  POSE_APPLY: 3, // Y / Triangle
+  SEQUENCE_TOGGLE: 3, // Y / Triangle
   MODE_PREV: 4, // LB / L1
   MODE_NEXT: 5, // RB / R1
   ROLL_LEFT: 6, // LT / L2
   ROLL_RIGHT: 7, // RT / R2
-  SEQUENCE_STOP: 6, // LT / L2
-  SEQUENCE_PLAY: 7, // RT / R2
   EMERGENCY_STOP: 9, // Menu / Options
   DPAD_UP: 12,
   DPAD_DOWN: 13,
@@ -36,10 +36,9 @@ export const GAMEPAD_MAPPED_INPUTS: Record<
     { kind: "button", index: GAMEPAD_BUTTON.TAKE_CONTROL },
     { kind: "button", index: GAMEPAD_BUTTON.RELEASE_CONTROL },
     { kind: "button", index: GAMEPAD_BUTTON.RESET_POSE },
+    { kind: "button", index: GAMEPAD_BUTTON.SEQUENCE_TOGGLE },
     { kind: "button", index: GAMEPAD_BUTTON.MODE_PREV },
     { kind: "button", index: GAMEPAD_BUTTON.MODE_NEXT },
-    { kind: "button", index: GAMEPAD_BUTTON.SEQUENCE_STOP },
-    { kind: "button", index: GAMEPAD_BUTTON.SEQUENCE_PLAY },
     { kind: "button", index: GAMEPAD_BUTTON.EMERGENCY_STOP },
     { kind: "button", index: GAMEPAD_BUTTON.DPAD_UP },
     { kind: "button", index: GAMEPAD_BUTTON.DPAD_DOWN },
@@ -69,6 +68,7 @@ export const GAMEPAD_MAPPED_INPUTS: Record<
     { kind: "button", index: GAMEPAD_BUTTON.TAKE_CONTROL },
     { kind: "button", index: GAMEPAD_BUTTON.RELEASE_CONTROL },
     { kind: "button", index: GAMEPAD_BUTTON.RESET_POSE },
+    { kind: "button", index: GAMEPAD_BUTTON.POSE_APPLY },
     { kind: "button", index: GAMEPAD_BUTTON.MODE_PREV },
     { kind: "button", index: GAMEPAD_BUTTON.MODE_NEXT },
     { kind: "button", index: GAMEPAD_BUTTON.ROLL_LEFT },

@@ -22,6 +22,7 @@ import {
 import type { ControlMode, InputSource } from "@/lib/gamepad";
 import { m } from "@/paraglide/messages";
 import {
+  BODY_POSE_PRESETS,
   SEQUENCES,
   analyzeRobotStability,
   computeNominalWorldFeet,
@@ -32,6 +33,7 @@ import {
   solveRobotFromMotorAngles,
   type BodyPose,
   type BodyPosePreset,
+  type BodyPosePresetId,
   type GaitCommand,
   type GaitType,
   type SequenceId,
@@ -97,6 +99,9 @@ function RobotPage() {
   const [stagedPose, setStagedPose] = useState<BodyPose>(getInitialPose);
   const [selectedGaitCommand, setSelectedGaitCommand] =
     useState<GaitCommand>(DEFAULT_GAIT_COMMAND);
+  const [selectedPresetId, setSelectedPresetId] = useState<BodyPosePresetId>(
+    BODY_POSE_PRESETS[0]!.id
+  );
   const [selectedSequenceId, setSelectedSequenceId] = useState<SequenceId>(
     SEQUENCES[0]!.id
   );
@@ -205,7 +210,7 @@ function RobotPage() {
   const executePose = (
     nextPose: BodyPose,
     resetOrigin = false,
-    options?: { viaNeutralIfNeeded?: boolean }
+    options?: { viaNeutralIfNeeded?: boolean; playSound?: boolean }
   ) => {
     const liveHub = controller.getSnapshot();
     const liveGait = gaitController.getSnapshot();
@@ -217,6 +222,9 @@ function RobotPage() {
       liveSequence.active
     ) {
       return;
+    }
+    if (options?.playSound) {
+      gaitController.notifyPoseApplied();
     }
     if (resetOrigin) {
       gaitController.resetWorldOrigin();
@@ -323,6 +331,8 @@ function RobotPage() {
     ) {
       return;
     }
+    setSelectedPresetId(preset.id);
+    gaitController.notifyPoseApplied();
     const targetPose = resolveBodyPosePreset(config, preset);
     if (!gaitController.getSnapshot().stanceSquare) {
       gaitController.recoverStance({
@@ -338,7 +348,10 @@ function RobotPage() {
 
   const handleApplyPose = () => {
     if (!stagedSolution.feasible) return;
-    executePose(stagedPose, false, { viaNeutralIfNeeded: true });
+    executePose(stagedPose, false, {
+      viaNeutralIfNeeded: true,
+      playSound: true,
+    });
   };
 
   const handleCancelStagedPose = () => {
@@ -401,8 +414,10 @@ function RobotPage() {
     basePose: commandedPose,
     gaitController,
     sequenceController,
+    selectedPresetId,
     selectedSequenceId,
-    onSelectPreset: handleSelectPreset,
+    onSelectPreset: setSelectedPresetId,
+    onApplyPreset: handleSelectPreset,
     onSelectSequence: setSelectedSequenceId,
     onStartSequence: handleStartSequence,
     onStopSequence: () => sequenceController.requestStop(),
@@ -524,6 +539,7 @@ function RobotPage() {
           stagedSolution={stagedSolution}
           hasStagedChanges={hasStagedChanges}
           selectedGaitCommand={selectedGaitCommand}
+          selectedPresetId={selectedPresetId}
           selectedSequenceId={selectedSequenceId}
           onStagePose={setStagedPose}
           onSelectPreset={handleSelectPreset}
@@ -536,7 +552,9 @@ function RobotPage() {
           onSetGaitEffectsEnabled={(enabled) =>
             gaitController.setEffectsEnabled(enabled)
           }
-          onSetSpeedScale={(scale) => gaitController.setSpeedScale(scale)}
+          onSetSpeedScale={(scale) =>
+            gaitController.setSpeedScale(scale, { playSound: false })
+          }
           onStartGait={handleStartGait}
           onStopGait={() => gaitController.requestStop()}
           onStartSequence={handleStartSequence}

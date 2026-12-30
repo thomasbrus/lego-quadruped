@@ -671,6 +671,18 @@ describe("GaitController with simulated hubs", () => {
         getSpeedStepTones(0.6)
       );
 
+      // On-screen speed adjustments can suppress audio feedback
+      soundSpy.mockClear();
+      gaitController.setSpeedScale(0.8, { playSound: false });
+      expect(soundSpy).not.toHaveBeenCalled();
+
+      // Applying a pose plays the pose-apply confirmation cue
+      gaitController.notifyPoseApplied();
+      expect(soundSpy).toHaveBeenLastCalledWith(
+        "front",
+        getGaitSoundCueTones("pose-apply")
+      );
+
       // Toggling IMU leveling shows IMU overlay and plays on/off chime
       gaitController.setImuLeveling(true);
       expect(displaysSpy).toHaveBeenLastCalledWith(

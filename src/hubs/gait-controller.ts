@@ -298,6 +298,10 @@ export class GaitController {
     this.playCue("sequence-select");
   }
 
+  public notifyPoseApplied(): void {
+    this.playCue("pose-apply");
+  }
+
   public notifySequenceStop(): void {
     this.playCue("sequence-stop");
   }
@@ -328,12 +332,15 @@ export class GaitController {
     this.playCue(enabled ? "gait-imu-on" : "gait-imu-off");
   }
 
-  public setSpeedScale(speedScale: number): void {
+  public setSpeedScale(
+    speedScale: number,
+    options?: { playSound?: boolean }
+  ): void {
     if (!this.hubController.setSpeedScale(speedScale)) return;
     const next = this.speedScale;
     this.emit();
     this.showTransientOverlay(getSpeedLevelMatrix(next));
-    if (this.effectsEnabled) {
+    if (this.effectsEnabled && options?.playSound !== false) {
       this.hubController.playHubSound("front", getSpeedStepTones(next));
     }
   }
