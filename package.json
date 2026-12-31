@@ -15,7 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "video:audio": "bun run video/audio/compose.ts",
-    "video:studio": "remotion studio video/index.ts",
+    "video:studio": "echo 'Studio: http://lego-quadruped-video.localhost:3001/' && remotion studio video/index.ts",
     "video:render": "remotion render video/index.ts QuadrupedShowcase out/quadruped-showcase.mp4",
     "ci": "bun install --frozen-lockfile && bun run typecheck && bun run format:check && bun run test && bun run lint",
     "ship": "bun run ci && git push"

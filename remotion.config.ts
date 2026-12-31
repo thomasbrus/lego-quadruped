@@ -5,6 +5,8 @@ Config.setVideoImageFormat("jpeg");
 Config.setOverwriteOutput(true);
 Config.setPublicDir("public");
 Config.setChromiumOpenGlRenderer("angle");
+Config.setShouldOpenBrowser(false);
+Config.setStudioPort(3001);
 Config.overrideWebpackConfig((currentConfiguration) => {
   return {
     ...currentConfiguration,

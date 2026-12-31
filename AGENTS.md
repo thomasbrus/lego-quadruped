@@ -1,8 +1,9 @@
 # Agent Guidelines
 
-## Local Development URL
+## Local Development URLs
 
 - Always use `http://lego-quadruped.localhost:3000/` when opening, previewing, or verifying the web app in the browser (never `http://localhost:3000/`).
+- Always use `http://lego-quadruped-video.localhost:3001/` when opening, previewing, or verifying Remotion Studio (`bun run video:studio`) in the browser (never `http://localhost:3001/`).
 
 ## 3D Model Orientation Conventions
 
