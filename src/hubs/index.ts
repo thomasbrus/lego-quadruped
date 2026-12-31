@@ -1,4 +1,9 @@
 export {
+  BalanceController,
+  type BalanceFaultReason,
+  type BalanceSnapshot,
+} from "./balance-controller";
+export {
   MAX_IMU_TARE_RAW_TILT_DEG,
   checkMotorDeviceMatch,
   clampMotorsToSoftLimits,

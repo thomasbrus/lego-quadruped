@@ -1,4 +1,15 @@
 export {
+  DEFAULT_BALANCE_CONFIG,
+  computeBalancePoseStep,
+  computeFootCentroidXY,
+  estimateSurfaceTiltDeg,
+} from "./balance";
+export type {
+  BalanceConfig,
+  BalancePoseStepResult,
+  ImuTiltDeg,
+} from "./balance";
+export {
   computeNominalWorldFeet,
   computeStandingHeightRange,
   createNeutralBodyPose,

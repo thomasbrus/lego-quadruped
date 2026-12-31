@@ -283,13 +283,17 @@ export class GaitController {
     this.playCue("control-release");
   }
 
-  public notifyModeSwitch(mode: "pose" | "sequence" | "gait"): void {
+  public notifyModeSwitch(
+    mode: "pose" | "balance" | "sequence" | "gait"
+  ): void {
     this.playCue(
       mode === "pose"
         ? "mode-pose"
-        : mode === "sequence"
-          ? "mode-sequence"
-          : "mode-gait"
+        : mode === "balance"
+          ? "mode-balance"
+          : mode === "sequence"
+            ? "mode-sequence"
+            : "mode-gait"
     );
   }
 

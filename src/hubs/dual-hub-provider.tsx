@@ -15,6 +15,7 @@ import {
   type LegMotorAngles,
 } from "@/robot";
 
+import { BalanceController } from "./balance-controller";
 import { DualHubContext } from "./dual-hub-context";
 import { DualHubController } from "./dual-hub-controller";
 import { GaitController } from "./gait-controller";
@@ -35,27 +36,36 @@ function createInitialNeutralMotors(): Record<LegId, LegMotorAngles> {
 export function DualHubProvider({ children }: { children: ReactNode }) {
   const [initialMotors] = useState(createInitialNeutralMotors);
   const [controller] = useState(() => new DualHubController(initialMotors));
+  const [balanceController] = useState(() => new BalanceController(controller));
   const [gaitController] = useState(() => new GaitController(controller));
   const [sequenceController] = useState(
     () => new SequenceController(controller)
   );
 
   useEffect(() => {
+    balanceController.attach();
     gaitController.attach();
     sequenceController.attach();
     void controller.connectSimulation(initialMotors);
     return () => {
+      balanceController.detach();
       gaitController.detach();
       sequenceController.detach();
       void controller.disconnectAll();
     };
     // Connect simulated hubs once per provider mount; mode and motor changes flow through controller methods.
-  }, [controller, gaitController, sequenceController]);
+  }, [balanceController, controller, gaitController, sequenceController]);
 
   const snapshot = useSyncExternalStore(
     controller.subscribe,
     controller.getSnapshot,
     controller.getSnapshot
+  );
+
+  const balanceSnapshot = useSyncExternalStore(
+    balanceController.subscribe,
+    balanceController.getSnapshot,
+    balanceController.getSnapshot
   );
 
   const gaitSnapshot = useSyncExternalStore(
@@ -75,6 +85,8 @@ export function DualHubProvider({ children }: { children: ReactNode }) {
       value={{
         controller,
         snapshot,
+        balanceController,
+        balanceSnapshot,
         gaitController,
         gaitSnapshot,
         sequenceController,

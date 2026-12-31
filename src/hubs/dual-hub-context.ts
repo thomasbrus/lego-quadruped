@@ -1,5 +1,6 @@
 import { createContext, type Context } from "react";
 
+import type { BalanceController, BalanceSnapshot } from "./balance-controller";
 import type { DualHubController, DualHubSnapshot } from "./dual-hub-controller";
 import type { GaitController, GaitSnapshot } from "./gait-controller";
 import type {
@@ -10,6 +11,8 @@ import type {
 export interface DualHubContextValue {
   readonly controller: DualHubController;
   readonly snapshot: DualHubSnapshot;
+  readonly balanceController: BalanceController;
+  readonly balanceSnapshot: BalanceSnapshot;
   readonly gaitController: GaitController;
   readonly gaitSnapshot: GaitSnapshot;
   readonly sequenceController: SequenceController;
