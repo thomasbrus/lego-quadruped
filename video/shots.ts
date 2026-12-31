@@ -58,7 +58,7 @@ export const SHOTS = {
     label: "Web Dashboard & 3D Twin",
     cameraAngle: "dashboard",
     framingNotes:
-      "Dashboard screen capture or live Three.js digital twin rotating to show full assembly.",
+      "Dashboard screen capture or live Three.js digital twin turning in place from a fixed camera to show the full assembly.",
   },
   setupCalibration: {
     id: "03b-setup-calibration",

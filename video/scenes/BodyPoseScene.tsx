@@ -240,7 +240,7 @@ function CompoundBeat() {
           groundedFeet={telemetry?.frame.groundedFeet}
           hubIndicators={telemetry?.frame.hubs}
           poseOffset={{ x, y, z, roll, pitch, yaw }}
-          orbitAngleRad={-Math.PI * 0.25 + Math.sin(phase * 0.5) * 0.2}
+          orbitAngleRad={-Math.PI * 0.25}
           cameraRadius={96}
           cameraHeight={44}
           zoom={1.15}

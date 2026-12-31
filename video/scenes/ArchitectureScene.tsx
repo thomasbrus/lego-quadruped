@@ -4,6 +4,7 @@ import {
   Sequence,
   interpolate,
   useCurrentFrame,
+  useVideoConfig,
 } from "remotion";
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import type { HardwareHighlight } from "@/hubs";
@@ -33,6 +34,7 @@ import {
   SplitFrame,
   StoryCaption,
 } from "../components/MotionPrimitives";
+import { sampleTurnInPlaceSimulation } from "../components/turnInPlaceSimulation";
 import { SCENE_DURATIONS, SHOTS, seconds } from "../shots";
 import { THEME } from "../theme";
 
@@ -74,6 +76,7 @@ const HIPS_ZERO_TONES = getCalibrationSoundCueTones("calibration-hips-zero");
 const HOME_START_TONES = getCalibrationSoundCueTones("calibration-start");
 const HOME_DONE_TONES = getCalibrationSoundCueTones("calibration-done");
 const SETUP_CAMERA_TARGET = [0, 11, 0] as const;
+const INITIAL_CAMERA_ORBIT_RAD = -Math.PI * 0.25;
 
 // Beat 4 (180 frames = 6.0s): mirrors the app's /setup wizard on the robot's back:
 // 1. Zero hips from off-center angles to 0°
@@ -249,7 +252,7 @@ function evaluateSetupHomingState(localFrame: number): {
   };
 }
 
-function SetupCalibrationBeat({ orbitAngleRad }: { orbitAngleRad: number }) {
+function SetupCalibrationBeat() {
   const localFrame = useCurrentFrame();
   const setupState = evaluateSetupHomingState(localFrame);
 
@@ -270,7 +273,7 @@ function SetupCalibrationBeat({ orbitAngleRad }: { orbitAngleRad: number }) {
           <DigitalTwinView
             solution={setupState.solution}
             inverted
-            orbitAngleRad={orbitAngleRad}
+            orbitAngleRad={INITIAL_CAMERA_ORBIT_RAD}
             cameraRadius={92}
             cameraHeight={40}
             cameraTarget={SETUP_CAMERA_TARGET}
@@ -306,12 +309,9 @@ function getBeatOneHighlight(localFrame: number): HardwareHighlight {
 
 export function ArchitectureScene() {
   const frame = useCurrentFrame();
-  const orbitAngleRad = interpolate(
-    frame,
-    [0, SCENE_DURATIONS.architecture],
-    [-Math.PI * 0.3, Math.PI * 0.5]
-  );
-  const breatheZ = Math.sin((frame / 30) * Math.PI * 0.6) * 0.55;
+  const { fps } = useVideoConfig();
+  const turnSample =
+    frame < BEAT_FOUR_START ? sampleTurnInPlaceSimulation(frame / fps) : null;
 
   const isBeatThree = frame >= BEAT_THREE_START && frame < BEAT_FOUR_START;
 
@@ -328,8 +328,9 @@ export function ArchitectureScene() {
           left={<FootageSlot shot={SHOTS.hardwareOverview} />}
           right={
             <DigitalTwinView
-              poseOffset={{ z: breatheZ }}
-              orbitAngleRad={orbitAngleRad}
+              solution={turnSample?.solution}
+              groundedFeet={turnSample?.groundedFeet}
+              orbitAngleRad={INITIAL_CAMERA_ORBIT_RAD}
               cameraRadius={96}
               cameraHeight={44}
               zoom={1.15}
@@ -355,11 +356,9 @@ export function ArchitectureScene() {
           left={<FootageSlot shot={SHOTS.dashboardOverview} />}
           right={
             <DigitalTwinView
-              poseOffset={{
-                z: breatheZ,
-                yaw: Math.sin((frame / 30) * Math.PI * 0.5) * 4,
-              }}
-              orbitAngleRad={orbitAngleRad}
+              solution={turnSample?.solution}
+              groundedFeet={turnSample?.groundedFeet}
+              orbitAngleRad={INITIAL_CAMERA_ORBIT_RAD}
               cameraRadius={96}
               cameraHeight={44}
               zoom={1.15}
@@ -387,12 +386,9 @@ export function ArchitectureScene() {
           left={<FootageSlot shot={SHOTS.dashboardOverview} />}
           right={
             <DigitalTwinView
-              poseOffset={{
-                z: breatheZ * 0.85,
-                pitch: Math.sin((frame / 30) * Math.PI * 0.7) * 2.5,
-                roll: Math.cos((frame / 30) * Math.PI * 0.55) * 2.5,
-              }}
-              orbitAngleRad={orbitAngleRad}
+              solution={turnSample?.solution}
+              groundedFeet={turnSample?.groundedFeet}
+              orbitAngleRad={INITIAL_CAMERA_ORBIT_RAD}
               cameraRadius={94}
               cameraHeight={44}
               zoom={1.15}
@@ -411,7 +407,7 @@ export function ArchitectureScene() {
 
       {/* Beat 4: Guided Setup & Calibration */}
       <Sequence from={BEAT_FOUR_START} durationInFrames={BEAT_FOUR_FRAMES}>
-        <SetupCalibrationBeat orbitAngleRad={orbitAngleRad} />
+        <SetupCalibrationBeat />
       </Sequence>
 
       <div style={{ position: "absolute", top: 68, left: 68 }}>
