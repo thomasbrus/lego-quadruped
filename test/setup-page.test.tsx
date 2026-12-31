@@ -337,14 +337,17 @@ describe("SetupPage", () => {
     });
 
     // Because a hip is off neutral, the wizard should land on Align Hips, not Home Legs
-    expect(
-      await screen.findByRole("heading", { name: "Hip Assembly" })
-    ).toBeInTheDocument();
+    const hipsHeading = await screen.findByRole("heading", {
+      name: "Hip Assembly",
+    });
+    const hipsHeader = hipsHeading.parentElement?.parentElement;
+    expect(hipsHeader).not.toBeNull();
+    expect(within(hipsHeader!).queryByText("Ready")).not.toBeInTheDocument();
 
     // Aligning the hips should keep the user on Align Hips until they click Next
     await user.click(screen.getByRole("button", { name: "Align & Lock" }));
     await waitFor(() => {
-      expect(within(calibrationSection).getByText("Ready")).toBeInTheDocument();
+      expect(within(hipsHeader!).getByText("Ready")).toBeInTheDocument();
     });
     expect(
       screen.getByRole("heading", { name: "Hip Assembly" })
