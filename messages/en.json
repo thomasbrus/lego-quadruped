@@ -398,5 +398,11 @@
   "gamepad_button_nintendo_zr": "ZR",
   "gamepad_button_nintendo_minus": "Minus",
   "gamepad_button_nintendo_plus": "Plus",
-  "gamepad_button_fallback": "B{index}"
+  "gamepad_button_fallback": "B{index}",
+  "recorder_start": "Record take",
+  "recorder_sync": "Sync",
+  "recorder_sync_count": "Sync ({count})",
+  "recorder_sync_tooltip": "Flash hubs and beep",
+  "recorder_save": "Save take",
+  "recorder_discard": "Discard take"
 }

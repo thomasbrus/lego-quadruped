@@ -68,4 +68,22 @@ export {
 } from "./motion";
 export { type DualHubContextValue } from "./dual-hub-context";
 export { DualHubProvider } from "./dual-hub-provider";
+export {
+  DEFAULT_TELEMETRY_SAMPLE_RATE_HZ,
+  SYNC_PULSE_DISPLAY_MATRIX,
+  SYNC_PULSE_DURATION_MS,
+  SYNC_PULSE_LIGHT_COLOR,
+  SYNC_PULSE_TONES,
+  TELEMETRY_RECORDING_VERSION,
+  formatTakeFilename,
+  isTelemetryRecording,
+  resolveTelemetryTimeMs,
+  sampleTelemetryRecording,
+  toGamepadSnapshot,
+  type RecordedGamepadState,
+  type RecordedHubState,
+  type TelemetryFrame,
+  type TelemetryRecording,
+  type TelemetryTimeOptions,
+} from "./telemetry-recording";
 export { useDualHub, type UseDualHubResult } from "./use-dual-hub";

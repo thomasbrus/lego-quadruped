@@ -1,9 +1,31 @@
-# Video Footage
+# Video Footage & Telemetry
 
-Place your recorded camera clips here (e.g. `01-opening-hero.mp4`). Video and audio files in this folder are gitignored so the repository stays lightweight.
+Place your recorded camera clips and telemetry JSON takes here (e.g. `04-pose-translate-a.mp4` and `04-pose-translate-a.json`). Media and telemetry files in this folder are gitignored so the repository stays lightweight.
 
-To wire a clip into the Remotion storyboard:
+## Wiring Camera Clips
 
-1. Record at **30fps** (4K or 1080p landscape) so frames align cleanly with the 30fps YouTube timeline.
+1. Record at **30fps** (4K or 1080p landscape, fixed frame rate) so frames align cleanly with the 30fps Remotion timeline.
 2. Drop the clip into `public/footage/`.
-3. Open `video/shots.ts` and set `file: "footage/<filename>.mp4"` (plus optional `startFromSeconds` to trim after your sync clap).
+3. Open `video/shots.ts` and set `file: "footage/<filename>.mp4"` (plus optional `startFromSeconds` to trim to your sync point).
+
+## Syncing the 3D Digital Twin with Real Footage
+
+For scenes that pair real footage with `DigitalTwinView` (Body Pose, Gamepad, and Crawl Gait):
+
+1. Start your camera(s) recording at **30fps**.
+2. In the web dashboard (Hardware mode), click the **Record take** button (red dot in the top-right viewport toolbar).
+3. Click **Sync** — both hubs flash bright white and play a short beep while logging an exact `syncMarksMs` timestamp in the recording.
+4. Perform the robot move (body pose, gamepad teleop, or crawl gait).
+5. Click **Save take** to download `quadruped-take-<timestamp>.json`, and drop it into `public/footage/`.
+6. In `video/shots.ts`, configure both the camera clip and the telemetry file on the shot:
+   ```ts
+   poseTranslatePrimary: {
+     id: "04-pose-translate-a",
+     // ...
+     file: "footage/04-pose-translate-a.mp4",
+     startFromSeconds: 3.4, // frame where the hub LEDs flash + desired lead-in
+     telemetryFile: "footage/04-pose-translate-a.json",
+     telemetryOffsetSeconds: 0, // relative to the sync flash (add lead-in if you trimmed past the flash)
+   },
+   ```
+   By default, telemetry playback anchors `t = 0` to `syncMarksMs[0]` (the hub flash). If you trim the video `N` seconds *after* the flash, set `telemetryOffsetSeconds: N` so the 3D twin and HUD overlays stay locked frame-for-frame to the physical robot.

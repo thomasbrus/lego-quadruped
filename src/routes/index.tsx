@@ -7,12 +7,14 @@ import { RobotControlsDrawer } from "@/components/controls/robot-controls-drawer
 import { AppHeader } from "@/components/layout/app-header";
 import { IconButton } from "@/components/ui/icon-button";
 import { RobotViewport } from "@/components/viewport/robot-viewport";
+import { TelemetryRecorderControls } from "@/components/viewport/telemetry-recorder-controls";
 import {
   validateViewportDisplaySearch,
   type ViewportDisplaySearch,
   type ViewportOrientationMode,
 } from "@/components/viewport/viewport-search";
 import { useRobotGamepad } from "@/hooks/use-robot-gamepad";
+import { useTelemetryRecorder } from "@/hooks/use-telemetry-recorder";
 import {
   getAverageHubImu,
   resolveDisplayMotorsByLeg,
@@ -428,6 +430,15 @@ function RobotPage() {
     onEmergencyStop: handleEmergencyStop,
   });
 
+  const telemetryRecorder = useTelemetryRecorder({
+    config,
+    controller,
+    gaitController,
+    sequenceController,
+    controlMode,
+    activeGamepad: gamepadState.activeGamepad,
+  });
+
   const gaitFeedbackActive =
     controlMode === "gait" &&
     !sequenceSnapshot.active &&
@@ -498,18 +509,21 @@ function RobotPage() {
               });
             }}
             endControls={
-              <IconButton
-                variant="secondary"
-                side="bottom"
-                align="end"
-                className="ml-1 md:hidden"
-                label={m.controls_drawer_toggle()}
-                aria-expanded={drawerOpen}
-                aria-controls="body-pose-drawer"
-                onClick={() => setDrawerOpen((open) => !open)}
-              >
-                <MenuIcon className="size-4" />
-              </IconButton>
+              <>
+                <TelemetryRecorderControls recorder={telemetryRecorder} />
+                <IconButton
+                  variant="secondary"
+                  side="bottom"
+                  align="end"
+                  className="ml-1 md:hidden"
+                  label={m.controls_drawer_toggle()}
+                  aria-expanded={drawerOpen}
+                  aria-controls="body-pose-drawer"
+                  onClick={() => setDrawerOpen((open) => !open)}
+                >
+                  <MenuIcon className="size-4" />
+                </IconButton>
+              </>
             }
           />
         </main>
