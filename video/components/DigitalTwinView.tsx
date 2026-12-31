@@ -4,6 +4,7 @@ import {
   QUADRUPED_ASSEMBLY,
   type Vec3Tuple,
 } from "@/assembly";
+import type { HubIndicatorsById } from "@/components/viewport/hub-visuals";
 import { RobotScene } from "@/components/viewport/robot-scene";
 import type { HardwareHighlight } from "@/hubs";
 import {
@@ -13,6 +14,7 @@ import {
   solveRobotBodyPose,
   type BodyPose,
   type LegId,
+  type RobotPoseSolution,
 } from "@/robot";
 import { THEME } from "../theme";
 
@@ -33,6 +35,10 @@ export interface DigitalTwinFootLift {
 }
 
 export interface DigitalTwinViewProps {
+  /** Direct pre-solved RobotPoseSolution (e.g. from recorded hardware telemetry). */
+  readonly solution?: RobotPoseSolution;
+  /** Explicit grounded feet override (used with `solution` for stability polygon). */
+  readonly groundedFeet?: Record<LegId, boolean> | null;
   /** Direct BodyPose override (e.g. from evaluateGamepadPose). */
   readonly bodyPose?: BodyPose;
   /** Offset relative to neutral standing pose. Ignored when bodyPose is provided. */
@@ -48,6 +54,7 @@ export interface DigitalTwinViewProps {
   readonly showAxes?: boolean;
   readonly showStability?: boolean;
   readonly hardwareHighlight?: HardwareHighlight | null;
+  readonly hubIndicators?: HubIndicatorsById | null;
   readonly badge?: string;
   readonly style?: CSSProperties;
 }
@@ -56,6 +63,8 @@ const NOMINAL_FEET = computeNominalWorldFeet(DEFAULT_ROBOT_CONFIG);
 const NEUTRAL_POSE = createNeutralBodyPose(DEFAULT_ROBOT_CONFIG);
 
 export function DigitalTwinView({
+  solution: externalSolution,
+  groundedFeet: externalGroundedFeet,
   bodyPose,
   poseOffset,
   footLift,
@@ -67,6 +76,7 @@ export function DigitalTwinView({
   showAxes = false,
   showStability = false,
   hardwareHighlight = null,
+  hubIndicators = null,
   badge,
   style,
 }: DigitalTwinViewProps) {
@@ -99,6 +109,7 @@ export function DigitalTwinView({
     scene.setAxesVisible(showAxes);
     scene.setStabilityVisible(showStability);
     scene.setHardwareHighlight(hardwareHighlight);
+    scene.setHubIndicators(hubIndicators);
 
     const resolvedPose: BodyPose = bodyPose ?? {
       position: {
@@ -125,17 +136,17 @@ export function DigitalTwinView({
       : NOMINAL_FEET;
 
     const groundedFeet =
-      footLift && footLift.liftZ >= 0.2
-        ? createGroundedFeetExcept([footLift.legId])
-        : null;
+      externalGroundedFeet !== undefined
+        ? externalGroundedFeet
+        : footLift && footLift.liftZ >= 0.2
+          ? createGroundedFeetExcept([footLift.legId])
+          : null;
 
     scene.setGroundedFeet(groundedFeet);
 
-    const solution = solveRobotBodyPose(
-      DEFAULT_ROBOT_CONFIG,
-      resolvedPose,
-      feet
-    );
+    const solution =
+      externalSolution ??
+      solveRobotBodyPose(DEFAULT_ROBOT_CONFIG, resolvedPose, feet);
     scene.update(solution);
 
     const camX = cameraTarget[0] + Math.cos(orbitAngleRad) * cameraRadius;
@@ -143,6 +154,8 @@ export function DigitalTwinView({
     scene.setCameraPose([camX, cameraHeight, camZ], cameraTarget, zoom);
     scene.renderNow();
   }, [
+    externalSolution,
+    externalGroundedFeet,
     bodyPose,
     poseOffset?.x,
     poseOffset?.y,
@@ -164,6 +177,7 @@ export function DigitalTwinView({
     showAxes,
     showStability,
     hardwareHighlight,
+    hubIndicators,
   ]);
 
   return (
@@ -189,17 +203,16 @@ export function DigitalTwinView({
         <div
           style={{
             position: "absolute",
-            top: 20,
-            right: 20,
+            top: 18,
+            right: 18,
             fontFamily: THEME.monoFamily,
-            fontSize: 13,
-            fontWeight: 600,
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
-            color: THEME.colors.primary,
-            backgroundColor: THEME.colors.scrim,
-            border: `1px solid ${THEME.colors.primaryBorder}`,
-            padding: "6px 12px",
+            fontSize: 12,
+            fontWeight: 500,
+            letterSpacing: "0.06em",
+            color: THEME.colors.mutedForeground,
+            backgroundColor: "rgba(10, 10, 10, 0.72)",
+            border: `1px solid ${THEME.colors.border}`,
+            padding: "5px 11px",
             borderRadius: THEME.radius.pill,
             pointerEvents: "none",
           }}

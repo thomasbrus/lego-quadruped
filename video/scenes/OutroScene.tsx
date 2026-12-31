@@ -1,18 +1,11 @@
 import { AbsoluteFill, Sequence, interpolate, useCurrentFrame } from "remotion";
 import { FootageSlot } from "../components/FootageSlot";
-import { FadeSlide } from "../components/MotionPrimitives";
+import { FadeSlide, StoryCaption } from "../components/MotionPrimitives";
 import { SCENE_DURATIONS, SHOTS, seconds } from "../shots";
 import { THEME } from "../theme";
 
-const HERO_FRAMES = seconds(6);
+const HERO_FRAMES = seconds(7);
 const SUMMARY_FRAMES = SCENE_DURATIONS.outro - HERO_FRAMES;
-
-const HIGHLIGHTS = [
-  "12 LEGO Motors · 2 Hubs · 100% LEGO-Native",
-  "Full 6-DOF Body Pose Control & Inverse Kinematics",
-  "Crawl, Trot & Omnidirectional Locomotion",
-  "Custom TanStack + Three.js Dashboard & Gamepad Control",
-] as const;
 
 function SummaryCard() {
   const frame = useCurrentFrame();
@@ -39,31 +32,16 @@ function SummaryCard() {
     >
       <div
         style={{
-          maxWidth: 960,
+          maxWidth: 880,
           width: "100%",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
           textAlign: "center",
-          gap: 28,
+          gap: 20,
         }}
       >
         <FadeSlide delayFrames={6}>
-          <div
-            style={{
-              fontFamily: THEME.monoFamily,
-              fontSize: 15,
-              fontWeight: 600,
-              letterSpacing: "0.18em",
-              textTransform: "uppercase",
-              color: THEME.colors.primary,
-            }}
-          >
-            Engineering Showcase
-          </div>
-        </FadeSlide>
-
-        <FadeSlide delayFrames={14}>
           <div
             style={{
               fontSize: 64,
@@ -73,38 +51,35 @@ function SummaryCard() {
               color: THEME.colors.foreground,
             }}
           >
-            12-DOF LEGO Quadruped
+            LEGO Quadruped
           </div>
         </FadeSlide>
 
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(2, 1fr)",
-            gap: 16,
-            width: "100%",
-            marginTop: 12,
-          }}
-        >
-          {HIGHLIGHTS.map((item, idx) => (
-            <FadeSlide key={item} delayFrames={24 + idx * 7} distance={14}>
-              <div
-                style={{
-                  backgroundColor: THEME.colors.surface,
-                  border: `1px solid ${THEME.colors.border}`,
-                  borderRadius: THEME.radius.md,
-                  padding: "18px 22px",
-                  fontSize: 18,
-                  fontWeight: 500,
-                  color: THEME.colors.foreground,
-                  textAlign: "left",
-                }}
-              >
-                {item}
-              </div>
-            </FadeSlide>
-          ))}
-        </div>
+        <FadeSlide delayFrames={14}>
+          <div
+            style={{
+              fontSize: 22,
+              lineHeight: 1.5,
+              color: THEME.colors.mutedForeground,
+            }}
+          >
+            12 LEGO motors · 2 hubs · Web Bluetooth · Live 3D Twin
+          </div>
+        </FadeSlide>
+
+        <FadeSlide delayFrames={24}>
+          <div
+            style={{
+              marginTop: 12,
+              fontFamily: THEME.monoFamily,
+              fontSize: 14,
+              letterSpacing: "0.06em",
+              color: THEME.colors.subtleForeground,
+            }}
+          >
+            Built with LEGO Technic, Pybricks, TanStack Start & Three.js
+          </div>
+        </FadeSlide>
       </div>
     </AbsoluteFill>
   );
@@ -114,7 +89,15 @@ export function OutroScene() {
   return (
     <AbsoluteFill style={{ backgroundColor: THEME.colors.background }}>
       <Sequence from={0} durationInFrames={HERO_FRAMES}>
-        <FootageSlot shot={SHOTS.outroHero} />
+        <AbsoluteFill>
+          <FootageSlot shot={SHOTS.outroHero} />
+          <StoryCaption
+            scrim
+            topic="Where It Stands"
+            text="Every bug — from coupled worm sliders to two-foot trot recovery — shaped how the robot moves today. Twelve LEGO motors, two hubs, and one browser tab."
+            durationInFrames={HERO_FRAMES}
+          />
+        </AbsoluteFill>
       </Sequence>
       <Sequence from={HERO_FRAMES} durationInFrames={SUMMARY_FRAMES}>
         <SummaryCard />

@@ -1,6 +1,7 @@
-import { AbsoluteFill, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Sequence, useCurrentFrame } from "remotion";
 import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import { GamepadVisualizer } from "@/components/controls/gamepad-visualizer";
+import { toGamepadSnapshot } from "@/hubs";
 import {
   GAMEPAD_MAPPED_INPUTS,
   evaluateGamepadPose,
@@ -10,9 +11,17 @@ import {
 import { computeNominalWorldFeet } from "@/robot";
 import { DigitalTwinView } from "../components/DigitalTwinView";
 import { FootageSlot } from "../components/FootageSlot";
-import { FadeSlide, SectionHeader } from "../components/MotionPrimitives";
-import { SCENE_DURATIONS, SHOTS } from "../shots";
+import {
+  ChapterTag,
+  FadeSlide,
+  StoryCaption,
+} from "../components/MotionPrimitives";
+import { useTelemetryFrame } from "../components/useTelemetryFrame";
+import { SCENE_DURATIONS, SHOTS, seconds } from "../shots";
 import { THEME } from "../theme";
+
+const BEAT_ONE_FRAMES = seconds(7);
+const BEAT_TWO_FRAMES = SCENE_DURATIONS.gamepad - BEAT_ONE_FRAMES;
 
 function createSyntheticGamepad(frame: number): GamepadSnapshot {
   const phase = (frame / SCENE_DURATIONS.gamepad) * Math.PI * 4;
@@ -46,8 +55,13 @@ const NOMINAL_FEET = computeNominalWorldFeet(DEFAULT_ROBOT_CONFIG);
 
 export function GamepadScene() {
   const frame = useCurrentFrame();
-  const isWalkMode = frame > SCENE_DURATIONS.gamepad * 0.55;
-  const gamepad = createSyntheticGamepad(frame);
+  const telemetry = useTelemetryFrame(SHOTS.gamepadLive);
+  const isWalkMode = telemetry
+    ? telemetry.frame.controlMode === "gait"
+    : frame >= BEAT_ONE_FRAMES;
+  const gamepad =
+    toGamepadSnapshot(telemetry?.frame.gamepad ?? null) ??
+    createSyntheticGamepad(frame);
   const liveBodyPose = evaluateGamepadPose(
     gamepad,
     DEFAULT_ROBOT_CONFIG,
@@ -59,22 +73,16 @@ export function GamepadScene() {
       <FootageSlot shot={SHOTS.gamepadLive} />
 
       <div style={{ position: "absolute", top: 68, left: 68 }}>
-        <SectionHeader
-          index="03"
-          eyebrow="Direct Teleoperation"
-          title="Live Gamepad Control"
-          subtitle="Analog stick mapping for body pose, omnidirectional velocity, and yaw steering."
-        />
+        <ChapterTag index="03" label="Gamepad Control" />
       </div>
 
-      {/* Live 3D quadruped reacting to the exact animated gamepad state */}
       <div
         style={{
           position: "absolute",
           top: 68,
           right: 68,
           width: 440,
-          height: 280,
+          height: 270,
           borderRadius: THEME.radius.lg,
           overflow: "hidden",
           border: `1px solid ${THEME.colors.borderStrong}`,
@@ -82,17 +90,19 @@ export function GamepadScene() {
         }}
       >
         <DigitalTwinView
+          solution={telemetry?.solution}
+          groundedFeet={telemetry?.frame.groundedFeet}
+          hubIndicators={telemetry?.frame.hubs}
           bodyPose={liveBodyPose}
           orbitAngleRad={-Math.PI * 0.25}
           cameraRadius={96}
           cameraHeight={44}
           zoom={1.15}
-          badge="LIVE RESPONSE"
+          badge="3D Twin"
         />
       </div>
 
-      {/* Real GamepadVisualizer from src/components/controls/gamepad-visualizer.tsx */}
-      <div style={{ position: "absolute", right: 68, bottom: 56, width: 460 }}>
+      <div style={{ position: "absolute", right: 68, bottom: 162, width: 440 }}>
         <FadeSlide delayFrames={10}>
           <div
             className="remotion-gamepad-wrap"
@@ -155,6 +165,24 @@ export function GamepadScene() {
           </div>
         </FadeSlide>
       </div>
+
+      <Sequence from={0} durationInFrames={BEAT_ONE_FRAMES}>
+        <StoryCaption
+          scrim
+          topic="Live Teleop"
+          text="Driving a 12-motor robot from on-screen sliders works for debugging, not for steering. Web Gamepad support maps both sticks straight to 6-DOF body lean or omnidirectional walking."
+          durationInFrames={BEAT_ONE_FRAMES}
+        />
+      </Sequence>
+
+      <Sequence from={BEAT_ONE_FRAMES} durationInFrames={BEAT_TWO_FRAMES}>
+        <StoryCaption
+          scrim
+          topic="Modes & Failsafe"
+          text="Bumpers cycle Pose, Sequence, and Gait modes, D-pad picks presets, and a built-in failsafe zeros all commands automatically if the controller disconnects."
+          durationInFrames={BEAT_TWO_FRAMES}
+        />
+      </Sequence>
     </AbsoluteFill>
   );
 }

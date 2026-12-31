@@ -40,77 +40,191 @@ export function FadeSlide({
   );
 }
 
-export interface SectionHeaderProps {
+export interface ChapterTagProps {
   readonly index: string;
-  readonly eyebrow: string;
-  readonly title: string;
-  readonly subtitle?: string;
+  readonly label: string;
+  readonly detail?: string;
   readonly delayFrames?: number;
 }
 
-export function SectionHeader({
+export function ChapterTag({
   index,
-  eyebrow,
-  title,
-  subtitle,
-  delayFrames = 6,
-}: SectionHeaderProps) {
+  label,
+  detail,
+  delayFrames = 4,
+}: ChapterTagProps) {
   return (
-    <FadeSlide delayFrames={delayFrames}>
+    <FadeSlide delayFrames={delayFrames} distance={10}>
       <div
         style={{
           display: "inline-flex",
-          flexDirection: "column",
+          alignItems: "center",
           gap: 10,
-          backgroundColor: THEME.colors.scrim,
+          backgroundColor: "rgba(10, 10, 10, 0.78)",
           border: `1px solid ${THEME.colors.border}`,
-          borderRadius: THEME.radius.lg,
-          padding: "20px 26px",
+          borderRadius: THEME.radius.pill,
+          padding: "8px 16px",
           fontFamily: THEME.fontFamily,
         }}
       >
-        <div
+        <span
           style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
             fontFamily: THEME.monoFamily,
-            fontSize: 14,
+            fontSize: 13,
             fontWeight: 600,
-            letterSpacing: "0.12em",
-            textTransform: "uppercase",
+            letterSpacing: "0.08em",
             color: THEME.colors.primary,
           }}
         >
-          <span>{index}</span>
-          <span style={{ opacity: 0.4 }}>/</span>
-          <span>{eyebrow}</span>
-        </div>
-        <div
+          {index}
+        </span>
+        <span
           style={{
-            fontSize: 34,
-            fontWeight: 650,
-            letterSpacing: "-0.025em",
-            lineHeight: 1.1,
+            width: 1,
+            height: 12,
+            backgroundColor: THEME.colors.borderStrong,
+          }}
+        />
+        <span
+          style={{
+            fontSize: 15,
+            fontWeight: 600,
+            letterSpacing: "-0.01em",
             color: THEME.colors.foreground,
           }}
         >
-          {title}
-        </div>
-        {subtitle ? (
-          <div
-            style={{
-              fontSize: 18,
-              lineHeight: 1.4,
-              color: THEME.colors.mutedForeground,
-              maxWidth: 560,
-            }}
-          >
-            {subtitle}
-          </div>
+          {label}
+        </span>
+        {detail ? (
+          <>
+            <span
+              style={{
+                color: THEME.colors.subtleForeground,
+                fontSize: 14,
+              }}
+            >
+              ·
+            </span>
+            <span
+              style={{
+                fontSize: 14,
+                fontWeight: 500,
+                color: THEME.colors.mutedForeground,
+              }}
+            >
+              {detail}
+            </span>
+          </>
         ) : null}
       </div>
     </FadeSlide>
+  );
+}
+
+export interface StoryCaptionProps {
+  readonly topic?: string;
+  readonly text: string;
+  /** Duration of the enclosing Sequence so the caption gently fades out before the cut. */
+  readonly durationInFrames?: number;
+  /** Set true on full-bleed footage scenes to add a soft bottom vignette behind the text. */
+  readonly scrim?: boolean;
+  readonly delayFrames?: number;
+}
+
+export function StoryCaption({
+  topic,
+  text,
+  durationInFrames,
+  scrim = false,
+  delayFrames = 4,
+}: StoryCaptionProps) {
+  const frame = useCurrentFrame();
+
+  const fadeIn = interpolate(frame, [delayFrames, delayFrames + 12], [0, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+
+  const fadeOut = durationInFrames
+    ? interpolate(
+        frame,
+        [durationInFrames - 12, durationInFrames - 2],
+        [1, 0],
+        {
+          extrapolateLeft: "clamp",
+          extrapolateRight: "clamp",
+        }
+      )
+    : 1;
+
+  const opacity = Math.min(fadeIn, fadeOut);
+  const translateY = interpolate(
+    frame,
+    [delayFrames, delayFrames + 14],
+    [8, 0],
+    {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+    }
+  );
+
+  return (
+    <div
+      style={{
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 0,
+        padding: scrim ? "52px 72px 32px" : "18px 72px 30px",
+        background: scrim
+          ? "linear-gradient(180deg, rgba(10,10,10,0) 0%, rgba(10,10,10,0.78) 42%, rgba(10,10,10,0.94) 100%)"
+          : "linear-gradient(180deg, rgba(10,10,10,0) 0%, rgba(10,10,10,0.96) 24%)",
+        display: "flex",
+        justifyContent: "center",
+        pointerEvents: "none",
+        boxSizing: "border-box",
+      }}
+    >
+      <div
+        style={{
+          width: "100%",
+          maxWidth: 1320,
+          opacity,
+          transform: `translateY(${translateY}px)`,
+          display: "flex",
+          flexDirection: "column",
+          gap: 6,
+          fontFamily: THEME.fontFamily,
+        }}
+      >
+        {topic ? (
+          <div
+            style={{
+              fontFamily: THEME.monoFamily,
+              fontSize: 13,
+              fontWeight: 600,
+              letterSpacing: "0.1em",
+              textTransform: "uppercase",
+              color: THEME.colors.primary,
+            }}
+          >
+            {topic}
+          </div>
+        ) : null}
+        <div
+          style={{
+            fontSize: 23,
+            fontWeight: 450,
+            lineHeight: 1.42,
+            letterSpacing: "-0.01em",
+            color: THEME.colors.foreground,
+            textShadow: scrim ? "0 2px 12px rgba(0,0,0,0.7)" : "none",
+          }}
+        >
+          {text}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -120,6 +234,7 @@ export interface SplitFrameProps {
   readonly ratio?: number;
   readonly gap?: number;
   readonly padding?: number;
+  readonly paddingBottom?: number;
 }
 
 export function SplitFrame({
@@ -128,6 +243,7 @@ export function SplitFrame({
   ratio = 0.5,
   gap = 24,
   padding = 48,
+  paddingBottom,
 }: SplitFrameProps) {
   return (
     <div
@@ -135,7 +251,10 @@ export function SplitFrame({
         width: "100%",
         height: "100%",
         backgroundColor: THEME.colors.background,
-        padding,
+        paddingTop: padding,
+        paddingLeft: padding,
+        paddingRight: padding,
+        paddingBottom: paddingBottom ?? padding,
         boxSizing: "border-box",
         display: "flex",
         gap,

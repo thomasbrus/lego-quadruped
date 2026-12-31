@@ -24,6 +24,18 @@ export interface ShotSpec {
   readonly startFromSeconds?: number;
   /** Audio volume from 0 to 1 (defaults to 0.35 so motor sounds stay subtle). */
   readonly volume?: number;
+  /**
+   * Optional recorded telemetry JSON inside `public/` (e.g. `"footage/04-pose-translate.json"`).
+   * When set, paired DigitalTwinView and HUD overlays replay real recorded motor telemetry.
+   */
+  readonly telemetryFile?: string;
+  /**
+   * Offset in seconds relative to the recording's sync mark (or start if no sync mark exists).
+   * Use this to match the clip's `startFromSeconds` offset after the hub sync flash.
+   */
+  readonly telemetryOffsetSeconds?: number;
+  /** Which sync mark in `syncMarksMs` to anchor to (defaults to 0; set null to anchor to t=0). */
+  readonly telemetrySyncMarkIndex?: number | null;
 }
 
 export const SHOTS = {
@@ -32,7 +44,7 @@ export const SHOTS = {
     label: "Opening Hero Move",
     cameraAngle: "front-3/4",
     framingNotes:
-      "Clean matte grey sweep. Robot rises from neutral into a smooth compound sway or wave.",
+      "Clean matte grey sweep. Robot wakes up into a smooth look-around or compound sway.",
   },
   hardwareOverview: {
     id: "02-hardware-overview",
@@ -80,7 +92,7 @@ export const SHOTS = {
     label: "Combined 6-DOF Motion",
     cameraAngle: "front-3/4",
     framingNotes:
-      "Simultaneous translation + rotation (e.g. circle sway / look-around) keeping all four feet locked.",
+      "Simultaneous translation + rotation keeping all four feet locked.",
   },
   gamepadLive: {
     id: "09-gamepad-live",
@@ -89,36 +101,65 @@ export const SHOTS = {
     framingNotes:
       "Real-time responsive pose & steering adjustments driven from the gamepad.",
   },
-  seqPushups: {
-    id: "10-seq-pushups",
-    label: "Sequence: Push-Ups",
+  seqPushupsSide: {
+    id: "10a-seq-pushups-side",
+    label: "Push-Ups (Side)",
     cameraAngle: "side",
     framingNotes:
-      "Side or 3/4 view highlighting full vertical travel and synchronized leg flexion.",
+      "Side profile showcasing full vertical dip to min height and -5.2° pitch-up lift.",
   },
-  seqWave: {
-    id: "11-seq-wave",
-    label: "Sequence: Wave / Handshake",
+  seqPushupsFront34: {
+    id: "10b-seq-pushups-front34",
+    label: "Push-Ups (Front 3/4)",
     cameraAngle: "front-3/4",
     framingNotes:
-      "Weight shift onto 3 legs followed by controlled front paw lift and wave.",
+      "Simultaneous 3/4 view showing full stance symmetry and amber ↔ green hub light transitions.",
   },
-  seqWiggle: {
-    id: "12-seq-wiggle",
-    label: "Sequence: Wiggle",
+  seqWaveFront34: {
+    id: "11a-seq-wave-front34",
+    label: "Wave (Front 3/4)",
+    cameraAngle: "front-3/4",
+    framingNotes:
+      "Shows weight shift onto 3 legs and full max-height paw lift.",
+  },
+  seqWaveFront: {
+    id: "11b-seq-wave-front",
+    label: "Wave (Straight Front)",
     cameraAngle: "straight-front",
     framingNotes:
-      "Playful lateral hip/body oscillation with hub light and matrix expression.",
+      "Simultaneous front view making the wide side-to-side paw wave unmistakably clear.",
   },
-  seqStretch: {
-    id: "13-seq-stretch",
-    label: "Sequence: Stretch",
+  seqCircleSwayFront34: {
+    id: "12a-seq-circle-sway-front34",
+    label: "Circle Sway (Front 3/4)",
+    cameraAngle: "front-3/4",
+    framingNotes:
+      "Continuous 4-quadrant orbital sway combining X/Y shift with roll/pitch and 4-color hub LEDs.",
+  },
+  seqCircleSwayOverhead: {
+    id: "12b-seq-circle-sway-overhead",
+    label: "Circle Sway (Overhead)",
+    cameraAngle: "overhead",
+    framingNotes:
+      "Simultaneous overhead view showing the clean circular body trajectory above planted feet.",
+  },
+  seqStretchSide: {
+    id: "13a-seq-stretch-side",
+    label: "Stretch (Side)",
     cameraAngle: "side",
-    framingNotes: "Low front pitch-down stretch into tall recovery posture.",
+    framingNotes:
+      "Side profile highlighting the dramatic +5° forward stretch into -5° backward arch.",
+  },
+  seqStretchFront34: {
+    id: "13b-seq-stretch-front34",
+    label: "Stretch (Front 3/4)",
+    cameraAngle: "front-3/4",
+    framingNotes:
+      "Simultaneous 3/4 view showing the dog-like posture and cyan → blue hub lighting.",
   },
   gaitCrawlPrimary: {
     id: "14-gait-crawl-a",
-    label: "Crawl Gait (Primary)",
+    label: "Crawl Gait (Side)",
     cameraAngle: "side",
     framingNotes:
       "Clear view of single-leg lift order and body weight shifting for static stability.",
@@ -130,48 +171,119 @@ export const SHOTS = {
     framingNotes:
       "Second camera or stability-polygon visualization synced to the crawl cycle.",
   },
-  gaitTrotHero: {
-    id: "16-gait-trot",
-    label: "Trot Gait",
+  gaitTrotPrimary: {
+    id: "16a-gait-trot-front34",
+    label: "Trot Gait (Front 3/4)",
     cameraAngle: "front-3/4",
     framingNotes:
       "Diagonal leg pairs lifting together at steady cadence across the studio sweep.",
   },
-  gaitOmniOverhead: {
-    id: "17-gait-omni-overhead",
-    label: "Omnidirectional & Turn in Place (Overhead)",
+  gaitTrotSide: {
+    id: "16b-gait-trot-side",
+    label: "Trot Gait (Side)",
+    cameraAngle: "side",
+    framingNotes:
+      "Simultaneous side view showing stride length, foot clearance, and level body posture.",
+  },
+  gaitStrafeOverhead: {
+    id: "17a-gait-strafe-overhead",
+    label: "Sideways Strafe (Overhead)",
     cameraAngle: "overhead",
     framingNotes:
-      "Top-down view over subtle floor markers: forward, strafe, diagonal, and 360° turn in place.",
+      "Top-down view over subtle floor markers showing pure lateral (vy) crab-walking.",
   },
-  gaitOmniPip: {
-    id: "18-gait-omni-pip",
-    label: "Omnidirectional (3/4 Accent)",
+  gaitStrafePip: {
+    id: "17b-gait-strafe-front34",
+    label: "Sideways Strafe (3/4 PIP)",
     cameraAngle: "front-3/4",
     framingNotes:
-      "Optional corner PIP synchronized with the overhead omnidirectional clip.",
+      "Simultaneous 3/4 view showing hip abduction/adduction during lateral strafing.",
+  },
+  gaitDiagonalOverhead: {
+    id: "18a-gait-diagonal-overhead",
+    label: "Diagonal Walking (Overhead)",
+    cameraAngle: "overhead",
+    framingNotes:
+      "Top-down view showing clean 45° diagonal translation (vx + vy) without body rotation.",
+  },
+  gaitDiagonalPip: {
+    id: "18b-gait-diagonal-front34",
+    label: "Diagonal Walking (3/4 PIP)",
+    cameraAngle: "front-3/4",
+    framingNotes:
+      "Simultaneous 3/4 view synchronized with the overhead diagonal walk.",
+  },
+  gaitTurnOverhead: {
+    id: "19a-gait-turn-overhead",
+    label: "Turn in Place (Overhead)",
+    cameraAngle: "overhead",
+    framingNotes:
+      "Top-down view showing a clean 360° pivot around the body center (pure yawRate).",
+  },
+  gaitTurnPip: {
+    id: "19b-gait-turn-front34",
+    label: "Turn in Place (3/4 PIP)",
+    cameraAngle: "front-3/4",
+    framingNotes:
+      "Simultaneous 3/4 view showing coordinated yaw stepping in place.",
+  },
+  gaitCurveOverhead: {
+    id: "20a-gait-curve-overhead",
+    label: "Walking While Turning (Overhead)",
+    cameraAngle: "overhead",
+    framingNotes:
+      "Top-down view showing simultaneous translation and yaw rotation (vx + vy + yawRate) along a smooth arc.",
+  },
+  gaitCurvePip: {
+    id: "20b-gait-curve-front34",
+    label: "Walking While Turning (3/4 PIP)",
+    cameraAngle: "front-3/4",
+    framingNotes:
+      "Simultaneous 3/4 view capturing full holonomic curved locomotion.",
   },
   outroHero: {
-    id: "19-outro-hero",
-    label: "Closing Hero Move",
+    id: "21-outro-hero",
+    label: "Closing Hero Move (Handshake)",
     cameraAngle: "front-3/4",
     framingNotes:
-      "Robot finishes with a crisp wave or settles smoothly into neutral stance.",
+      "Robot offers a friendly handshake (or wave) and settles smoothly into neutral stance.",
   },
 } as const satisfies Record<string, ShotSpec>;
 
-export const SCENE_DURATIONS = {
-  opening: seconds(10),
-  architecture: seconds(15),
-  bodyPose: seconds(25),
-  gamepad: seconds(15),
-  sequences: seconds(20),
-  gaits: seconds(25),
-  outro: seconds(13),
-} as const;
+export const SCENE_ORDER = [
+  "opening",
+  "architecture",
+  "bodyPose",
+  "gamepad",
+  "sequences",
+  "gaits",
+  "outro",
+] as const;
 
-const SCENE_COUNT = Object.keys(SCENE_DURATIONS).length;
+export type SceneId = (typeof SCENE_ORDER)[number];
+
+export const SCENE_DURATIONS: Readonly<Record<SceneId, number>> = {
+  opening: seconds(10),
+  architecture: seconds(16),
+  bodyPose: seconds(26),
+  gamepad: seconds(14),
+  sequences: seconds(24),
+  gaits: seconds(32),
+  outro: seconds(14),
+};
+
+function computeSceneStartFrames(): Readonly<Record<SceneId, number>> {
+  const starts = {} as Record<SceneId, number>;
+  let cursor = 0;
+  for (const id of SCENE_ORDER) {
+    starts[id] = cursor;
+    cursor += SCENE_DURATIONS[id] - VIDEO_CONFIG.transitionFrames;
+  }
+  return starts;
+}
+
+export const SCENE_START_FRAMES = computeSceneStartFrames();
 
 export const TOTAL_DURATION_FRAMES =
   Object.values(SCENE_DURATIONS).reduce((sum, frames) => sum + frames, 0) -
-  (SCENE_COUNT - 1) * VIDEO_CONFIG.transitionFrames;
+  (SCENE_ORDER.length - 1) * VIDEO_CONFIG.transitionFrames;

@@ -1,24 +1,23 @@
-import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
+import { AbsoluteFill, Sequence, interpolate, useCurrentFrame } from "remotion";
+import { CALIBRATION_SUCCESS_LIGHT_COLOR, MATRIX_EXPRESSIONS } from "@/robot";
 import { DigitalTwinView } from "../components/DigitalTwinView";
 import { FootageSlot } from "../components/FootageSlot";
+import { createHubIndicators } from "../components/HubEffectsCard";
 import {
-  FadeSlide,
-  SectionHeader,
+  ChapterTag,
   SplitFrame,
+  StoryCaption,
 } from "../components/MotionPrimitives";
-import { SCENE_DURATIONS, SHOTS } from "../shots";
+import { SCENE_DURATIONS, SHOTS, seconds } from "../shots";
 import { THEME } from "../theme";
 
-const SPECS = [
-  { label: "Actuation", value: "12 LEGO Motors", detail: "3 DOF per leg" },
-  { label: "Compute", value: "2 LEGO Hubs", detail: "Dual-hub Pybricks sync" },
-  { label: "Control", value: "Custom Web App", detail: "TanStack + Three.js" },
-  {
-    label: "Digital Twin",
-    value: "Real-Time 3D",
-    detail: "IK & stability overlay",
-  },
-] as const;
+const BEAT_ONE_FRAMES = seconds(8);
+const BEAT_TWO_FRAMES = SCENE_DURATIONS.architecture - BEAT_ONE_FRAMES;
+
+const READY_HUB_INDICATORS = createHubIndicators({
+  frontLight: CALIBRATION_SUCCESS_LIGHT_COLOR,
+  frontMatrix: MATRIX_EXPRESSIONS.happy,
+});
 
 export function ArchitectureScene() {
   const frame = useCurrentFrame();
@@ -36,99 +35,45 @@ export function ArchitectureScene() {
         fontFamily: THEME.fontFamily,
       }}
     >
-      {/* Top 2-column split: real robot + live 3D digital twin */}
-      <div style={{ position: "absolute", inset: "0 0 184px 0" }}>
-        <SplitFrame
-          left={<FootageSlot shot={SHOTS.hardwareOverview} />}
-          right={
-            <DigitalTwinView
-              poseOffset={{ z: breatheZ }}
-              orbitAngleRad={orbitAngleRad}
-              cameraRadius={96}
-              cameraHeight={44}
-              zoom={1.15}
-              showAxes
-              badge="LIVE 3D DIGITAL TWIN"
-            />
-          }
-          ratio={0.5}
-          gap={24}
-          padding={48}
-        />
-      </div>
+      <SplitFrame
+        left={<FootageSlot shot={SHOTS.hardwareOverview} />}
+        right={
+          <DigitalTwinView
+            poseOffset={{ z: breatheZ }}
+            orbitAngleRad={orbitAngleRad}
+            cameraRadius={96}
+            cameraHeight={44}
+            zoom={1.15}
+            showAxes
+            hubIndicators={READY_HUB_INDICATORS}
+            badge="3D Twin · Live Telemetry"
+          />
+        }
+        ratio={0.5}
+        gap={24}
+        padding={48}
+        paddingBottom={148}
+      />
 
-      {/* Section badge floating top-left */}
       <div style={{ position: "absolute", top: 68, left: 68 }}>
-        <SectionHeader
-          index="01"
-          eyebrow="System Architecture"
-          title="Hardware Meets Real-Time Software"
-          delayFrames={6}
-        />
+        <ChapterTag index="01" label="Hardware & Calibration" />
       </div>
 
-      {/* Bottom spec strip */}
-      <div
-        style={{
-          position: "absolute",
-          left: 48,
-          right: 48,
-          bottom: 44,
-          display: "grid",
-          gridTemplateColumns: "repeat(4, 1fr)",
-          gap: 18,
-        }}
-      >
-        {SPECS.map((spec, index) => (
-          <FadeSlide
-            key={spec.label}
-            delayFrames={16 + index * 8}
-            distance={16}
-          >
-            <div
-              style={{
-                backgroundColor: THEME.colors.surface,
-                border: `1px solid ${THEME.colors.border}`,
-                borderRadius: THEME.radius.md,
-                padding: "18px 22px",
-                display: "flex",
-                flexDirection: "column",
-                gap: 6,
-              }}
-            >
-              <div
-                style={{
-                  fontFamily: THEME.monoFamily,
-                  fontSize: 13,
-                  letterSpacing: "0.1em",
-                  textTransform: "uppercase",
-                  color: THEME.colors.primary,
-                }}
-              >
-                {spec.label}
-              </div>
-              <div
-                style={{
-                  fontSize: 24,
-                  fontWeight: 650,
-                  letterSpacing: "-0.02em",
-                  color: THEME.colors.foreground,
-                }}
-              >
-                {spec.value}
-              </div>
-              <div
-                style={{
-                  fontSize: 15,
-                  color: THEME.colors.mutedForeground,
-                }}
-              >
-                {spec.detail}
-              </div>
-            </div>
-          </FadeSlide>
-        ))}
-      </div>
+      <Sequence from={0} durationInFrames={BEAT_ONE_FRAMES}>
+        <StoryCaption
+          topic="The Build"
+          text="Each leg pairs a 60-tooth hip turntable with two 4-start worm screws. Driving the 3D twin straight from live motor telemetry made it obvious when hip tilt coupled into the leg sliders."
+          durationInFrames={BEAT_ONE_FRAMES}
+        />
+      </Sequence>
+
+      <Sequence from={BEAT_ONE_FRAMES} durationInFrames={BEAT_TWO_FRAMES}>
+        <StoryCaption
+          topic="Calibration & Feet"
+          text="LEGO rails have no limit switches — so we flip the robot over, stall-home all eight worm sliders outward, save the offsets on-hub, and zero the IMU. Swapping squishy balloon tires for solid 30.4×14 wheels finally gave predictable grip."
+          durationInFrames={BEAT_TWO_FRAMES}
+        />
+      </Sequence>
     </AbsoluteFill>
   );
 }

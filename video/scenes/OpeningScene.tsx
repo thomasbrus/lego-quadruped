@@ -15,24 +15,23 @@ export function OpeningScene() {
   const { fps } = useVideoConfig();
 
   const ruleProgress = spring({
-    frame: Math.max(0, frame - 18),
+    frame: Math.max(0, frame - 16),
     fps,
     config: { damping: 200 },
   });
 
-  const ruleWidth = interpolate(ruleProgress, [0, 1], [0, 120]);
+  const ruleWidth = interpolate(ruleProgress, [0, 1], [0, 96]);
 
   return (
     <AbsoluteFill style={{ backgroundColor: THEME.colors.background }}>
       <FootageSlot shot={SHOTS.openingHero} />
 
-      {/* Subtle bottom vignette for crisp title legibility */}
       <div
         style={{
           position: "absolute",
           inset: 0,
           background:
-            "linear-gradient(180deg, rgba(10,10,10,0.08) 0%, rgba(10,10,10,0) 45%, rgba(10,10,10,0.82) 100%)",
+            "linear-gradient(180deg, rgba(10,10,10,0.06) 0%, rgba(10,10,10,0) 42%, rgba(10,10,10,0.88) 100%)",
           pointerEvents: "none",
         }}
       />
@@ -41,40 +40,41 @@ export function OpeningScene() {
         style={{
           position: "absolute",
           left: 72,
-          bottom: 72,
+          bottom: 56,
           right: 72,
+          maxWidth: 1180,
           display: "flex",
           flexDirection: "column",
           gap: 16,
           fontFamily: THEME.fontFamily,
         }}
       >
-        <FadeSlide delayFrames={10}>
+        <FadeSlide delayFrames={8}>
           <div
             style={{
               fontFamily: THEME.monoFamily,
-              fontSize: 16,
+              fontSize: 15,
               fontWeight: 600,
-              letterSpacing: "0.18em",
+              letterSpacing: "0.14em",
               textTransform: "uppercase",
               color: THEME.colors.primary,
             }}
           >
-            100% LEGO-Native Robotics
+            Build Log · Attempt #3
           </div>
         </FadeSlide>
 
-        <FadeSlide delayFrames={18}>
+        <FadeSlide delayFrames={14}>
           <div
             style={{
-              fontSize: 72,
+              fontSize: 68,
               fontWeight: 700,
               letterSpacing: "-0.035em",
               lineHeight: 1.04,
               color: THEME.colors.foreground,
             }}
           >
-            12-DOF LEGO Quadruped
+            LEGO Quadruped
           </div>
         </FadeSlide>
 
@@ -87,16 +87,18 @@ export function OpeningScene() {
           }}
         />
 
-        <FadeSlide delayFrames={28}>
+        <FadeSlide delayFrames={24}>
           <div
             style={{
-              fontSize: 22,
-              color: THEME.colors.mutedForeground,
-              letterSpacing: "-0.01em",
+              fontSize: 23,
+              lineHeight: 1.45,
+              color: THEME.colors.foreground,
+              maxWidth: 960,
             }}
           >
-            Full six-axis body control, inverse kinematics, and omnidirectional
-            locomotion
+            After two earlier prototypes, I started over from scratch — 12 LEGO
+            motors, 2 hubs, and a browser app modeling every part, joint, and
+            gait from the ground up.
           </div>
         </FadeSlide>
       </div>

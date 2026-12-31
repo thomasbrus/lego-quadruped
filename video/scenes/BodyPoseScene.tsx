@@ -1,24 +1,37 @@
 import { AbsoluteFill, Sequence, useCurrentFrame } from "remotion";
+import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
+import { createNeutralBodyPose } from "@/robot";
 import { DigitalTwinView } from "../components/DigitalTwinView";
 import { FootageSlot } from "../components/FootageSlot";
 import {
   AxisTelemetryCard,
-  SectionHeader,
+  ChapterTag,
   SplitFrame,
+  StoryCaption,
 } from "../components/MotionPrimitives";
+import { useTelemetryFrame } from "../components/useTelemetryFrame";
 import { SHOTS, seconds } from "../shots";
 import { THEME } from "../theme";
 
-const TRANSLATE_FRAMES = seconds(8);
-const ROTATE_FRAMES = seconds(8);
+const NEUTRAL_POSE = createNeutralBodyPose(DEFAULT_ROBOT_CONFIG);
+
+const TRANSLATE_FRAMES = seconds(8.5);
+const ROTATE_FRAMES = seconds(8.5);
 const COMPOUND_FRAMES = seconds(9);
 
 function TranslationBeat() {
   const frame = useCurrentFrame();
+  const telemetry = useTelemetryFrame(SHOTS.poseTranslatePrimary);
   const phase = (frame / TRANSLATE_FRAMES) * Math.PI * 2;
-  const x = Math.sin(phase) * 1.8;
-  const y = Math.sin(phase * 1.5 - 0.8) * 1.9;
-  const z = Math.sin(phase * 0.8 + 0.5) * 1.5;
+  const x = telemetry
+    ? telemetry.solution.bodyPose.position.x - NEUTRAL_POSE.position.x
+    : Math.sin(phase) * 1.8;
+  const y = telemetry
+    ? telemetry.solution.bodyPose.position.y - NEUTRAL_POSE.position.y
+    : Math.sin(phase * 1.5 - 0.8) * 1.9;
+  const z = telemetry
+    ? telemetry.solution.bodyPose.position.z - NEUTRAL_POSE.position.z
+    : Math.sin(phase * 0.8 + 0.5) * 1.5;
 
   return (
     <AbsoluteFill>
@@ -26,28 +39,27 @@ function TranslationBeat() {
         left={<FootageSlot shot={SHOTS.poseTranslatePrimary} />}
         right={
           <DigitalTwinView
+            solution={telemetry?.solution}
+            groundedFeet={telemetry?.frame.groundedFeet}
+            hubIndicators={telemetry?.frame.hubs}
             poseOffset={{ x, y, z }}
             orbitAngleRad={-Math.PI * 0.28}
             cameraRadius={96}
             cameraHeight={46}
             zoom={1.08}
             showAxes
-            badge="3D KINEMATICS · XYZ"
+            badge="3D Twin · XYZ"
           />
         }
         ratio={0.56}
+        paddingBottom={148}
       />
 
       <div style={{ position: "absolute", top: 68, left: 68 }}>
-        <SectionHeader
-          index="02"
-          eyebrow="6-DOF Body Pose"
-          title="3-Axis Translation"
-          subtitle="Independent X, Y, and Z body shifts while all four feet remain planted."
-        />
+        <ChapterTag index="02" label="6-DOF Body Pose" detail="Translation" />
       </div>
 
-      <div style={{ position: "absolute", bottom: 72, left: 68 }}>
+      <div style={{ position: "absolute", bottom: 172, left: 68 }}>
         <AxisTelemetryCard
           title="Body Translation"
           axes={[
@@ -78,16 +90,29 @@ function TranslationBeat() {
           ]}
         />
       </div>
+
+      <StoryCaption
+        topic="Coordinated Speeds"
+        text="With all four feet planted, inverse kinematics shifts the body in X, Y, and Z. Because worm sliders and hip turntables run at very different speeds, per-motor speed scaling and a 350°/s hip cap keep all 12 motors arriving together."
+        durationInFrames={TRANSLATE_FRAMES}
+      />
     </AbsoluteFill>
   );
 }
 
 function RotationBeat() {
   const frame = useCurrentFrame();
+  const telemetry = useTelemetryFrame(SHOTS.poseRotatePrimary);
   const phase = (frame / ROTATE_FRAMES) * Math.PI * 2;
-  const roll = Math.sin(phase) * 5.0;
-  const pitch = Math.sin(phase * 1.2 - 1.1) * 3.0;
-  const yaw = Math.sin(phase * 0.9 + 0.7) * 9.5;
+  const roll = telemetry
+    ? telemetry.solution.bodyPose.orientation.roll
+    : Math.sin(phase) * 5.0;
+  const pitch = telemetry
+    ? telemetry.solution.bodyPose.orientation.pitch
+    : Math.sin(phase * 1.2 - 1.1) * 3.0;
+  const yaw = telemetry
+    ? telemetry.solution.bodyPose.orientation.yaw
+    : Math.sin(phase * 0.9 + 0.7) * 9.5;
 
   return (
     <AbsoluteFill>
@@ -95,29 +120,32 @@ function RotationBeat() {
         left={<FootageSlot shot={SHOTS.poseRotatePrimary} />}
         right={
           <DigitalTwinView
+            solution={telemetry?.solution}
+            groundedFeet={telemetry?.frame.groundedFeet}
+            hubIndicators={telemetry?.frame.hubs}
             poseOffset={{ roll, pitch, yaw }}
             orbitAngleRad={-Math.PI * 0.22}
             cameraRadius={96}
             cameraHeight={42}
             zoom={1.08}
             showAxes
-            badge="3D KINEMATICS · RPY"
+            badge="3D Twin · RPY"
           />
         }
         ratio={0.56}
+        paddingBottom={148}
       />
 
       <div style={{ position: "absolute", top: 68, left: 68 }}>
-        <SectionHeader
+        <ChapterTag
           index="02"
-          eyebrow="6-DOF Body Pose"
-          title="3-Axis Rotation"
-          subtitle="Coordinated roll, pitch, and yaw solved continuously via inverse kinematics."
+          label="6-DOF Body Pose"
+          detail="Rotation"
           delayFrames={2}
         />
       </div>
 
-      <div style={{ position: "absolute", bottom: 72, left: 68 }}>
+      <div style={{ position: "absolute", bottom: 172, left: 68 }}>
         <AxisTelemetryCard
           title="Body Orientation"
           axes={[
@@ -148,42 +176,59 @@ function RotationBeat() {
           ]}
         />
       </div>
+
+      <StoryCaption
+        topic="Safety Margins"
+        text="Roll, pitch, and yaw run through the same coupled solver. We capped hips at ±30° so absolute encoders always boot with safe margin, and switched emergency stop from coast to brake so backdrivable hips stop sagging."
+        durationInFrames={ROTATE_FRAMES}
+      />
     </AbsoluteFill>
   );
 }
 
 function CompoundBeat() {
   const frame = useCurrentFrame();
+  const telemetry = useTelemetryFrame(SHOTS.poseCompoundHero);
   const phase = (frame / COMPOUND_FRAMES) * Math.PI * 2;
-  const x = Math.sin(phase) * 1.4;
-  const y = Math.cos(phase) * 1.6;
-  const z = Math.sin(phase * 2) * 1.0;
-  const roll = Math.cos(phase) * 4.0;
-  const pitch = Math.sin(phase) * 2.6;
-  const yaw = Math.sin(phase * 1.5) * 8.0;
+  const x = telemetry
+    ? telemetry.solution.bodyPose.position.x - NEUTRAL_POSE.position.x
+    : Math.sin(phase) * 1.4;
+  const y = telemetry
+    ? telemetry.solution.bodyPose.position.y - NEUTRAL_POSE.position.y
+    : Math.cos(phase) * 1.6;
+  const z = telemetry
+    ? telemetry.solution.bodyPose.position.z - NEUTRAL_POSE.position.z
+    : Math.sin(phase * 2) * 1.0;
+  const roll = telemetry
+    ? telemetry.solution.bodyPose.orientation.roll
+    : Math.cos(phase) * 4.0;
+  const pitch = telemetry
+    ? telemetry.solution.bodyPose.orientation.pitch
+    : Math.sin(phase) * 2.6;
+  const yaw = telemetry
+    ? telemetry.solution.bodyPose.orientation.yaw
+    : Math.sin(phase * 1.5) * 8.0;
 
   return (
     <AbsoluteFill>
       <FootageSlot shot={SHOTS.poseCompoundHero} />
 
       <div style={{ position: "absolute", top: 68, left: 68 }}>
-        <SectionHeader
+        <ChapterTag
           index="02"
-          eyebrow="6-DOF Body Pose"
-          title="Combined 6-Axis Motion"
-          subtitle="Simultaneous translation and rotation across all six degrees of freedom."
+          label="6-DOF Body Pose"
+          detail="Combined 6-Axis"
           delayFrames={2}
         />
       </div>
 
-      {/* Live 3D Digital Twin PIP synced to the exact 6-DOF pose */}
       <div
         style={{
           position: "absolute",
           top: 68,
           right: 68,
-          width: 460,
-          height: 300,
+          width: 440,
+          height: 280,
           borderRadius: THEME.radius.lg,
           overflow: "hidden",
           border: `1px solid ${THEME.colors.borderStrong}`,
@@ -191,6 +236,9 @@ function CompoundBeat() {
         }}
       >
         <DigitalTwinView
+          solution={telemetry?.solution}
+          groundedFeet={telemetry?.frame.groundedFeet}
+          hubIndicators={telemetry?.frame.hubs}
           poseOffset={{ x, y, z, roll, pitch, yaw }}
           orbitAngleRad={-Math.PI * 0.25 + Math.sin(phase * 0.5) * 0.2}
           cameraRadius={96}
@@ -198,14 +246,14 @@ function CompoundBeat() {
           zoom={1.15}
           showAxes
           showStability
-          badge="6-DOF TWIN"
+          badge="3D Twin"
         />
       </div>
 
       <div
         style={{
           position: "absolute",
-          bottom: 68,
+          bottom: 164,
           right: 68,
           display: "flex",
           gap: 16,
@@ -270,6 +318,13 @@ function CompoundBeat() {
           ]}
         />
       </div>
+
+      <StoryCaption
+        scrim
+        topic="Trajectory Planning"
+        text="Jumping directly between extreme poses in motor space caused feet to lift or drag across the floor. Now the planner samples the path first and routes through neutral whenever predicted foot slip gets too high."
+        durationInFrames={COMPOUND_FRAMES}
+      />
     </AbsoluteFill>
   );
 }
