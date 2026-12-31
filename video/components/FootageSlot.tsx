@@ -3,7 +3,13 @@ import { Img, OffthreadVideo, staticFile, useCurrentFrame } from "remotion";
 import { VIDEO_CONFIG, type CameraAngle, type ShotSpec } from "../shots";
 import { THEME } from "../theme";
 
-const PLACEHOLDER_IMAGE = "footage/placeholder.jpg";
+const PLACEHOLDER_IMAGES: Record<CameraAngle, string> = {
+  "front-3/4": "footage/placeholder-front.jpg",
+  side: "footage/placeholder-front.jpg",
+  overhead: "footage/placeholder-top.jpg",
+  "straight-front": "footage/placeholder-front.jpg",
+  dashboard: "footage/placeholder-front.jpg",
+};
 
 const ANGLE_LABELS: Record<CameraAngle, string> = {
   "front-3/4": "CAM · FRONT 3/4",
@@ -72,7 +78,7 @@ export function FootageSlot({
         width: "100%",
         height: "100%",
         overflow: "hidden",
-        backgroundColor: THEME.colors.surface,
+        backgroundColor: "#000000",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -85,13 +91,13 @@ export function FootageSlot({
       }}
     >
       <Img
-        src={staticFile(PLACEHOLDER_IMAGE)}
+        src={staticFile(PLACEHOLDER_IMAGES[shot.cameraAngle])}
         style={{
           position: "absolute",
           inset: 0,
           width: "100%",
           height: "100%",
-          objectFit: "cover",
+          objectFit: "contain",
         }}
       />
 
