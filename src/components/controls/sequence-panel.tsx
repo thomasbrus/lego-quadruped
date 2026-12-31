@@ -113,6 +113,7 @@ interface SequencePanelProps {
   snapshot: SequenceSnapshot;
   stability: StabilityAnalysis;
   disabled: boolean;
+  lockedByBalance?: boolean;
   lockedByGait?: boolean;
   onStartSequence: (id: SequenceId) => void;
   onStopSequence: () => void;
@@ -123,19 +124,22 @@ export function SequencePanel({
   snapshot,
   stability,
   disabled,
+  lockedByBalance = false,
   lockedByGait = false,
   onStartSequence,
   onStopSequence,
   onSetEffectsEnabled,
 }: SequencePanelProps) {
-  const controlsDisabled = disabled || lockedByGait;
+  const controlsDisabled = disabled || lockedByBalance || lockedByGait;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
-      {lockedByGait && (
+      {(lockedByBalance || lockedByGait) && (
         <div className="rounded-lg border border-border bg-muted/40 px-3 py-2">
           <Text variant="body" tone="muted">
-            {m.sequence_locked_by_gait_notice()}
+            {lockedByBalance
+              ? m.balance_sequence_locked_notice()
+              : m.sequence_locked_by_gait_notice()}
           </Text>
         </div>
       )}

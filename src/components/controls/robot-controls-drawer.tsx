@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { AxisSlider } from "@/components/controls/axis-slider";
+import { BalancePanel } from "@/components/controls/balance-panel";
 import { BodyPosePanel } from "@/components/controls/body-pose-panel";
 import { GaitPanel } from "@/components/controls/gait-panel";
 import { GamepadPanel } from "@/components/controls/gamepad-panel";
@@ -27,7 +28,12 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Text } from "@/components/ui/text";
 import type { RobotGamepadState } from "@/hooks/use-robot-gamepad";
-import type { DualHubSnapshot, GaitSnapshot, SequenceSnapshot } from "@/hubs";
+import type {
+  BalanceSnapshot,
+  DualHubSnapshot,
+  GaitSnapshot,
+  SequenceSnapshot,
+} from "@/hubs";
 import type { ControlMode, InputSource } from "@/lib/gamepad";
 import { m } from "@/paraglide/messages";
 import type {
@@ -93,10 +99,12 @@ function HomingRequiredState() {
 
 function ControlsStatusBadge({
   hubSnapshot,
+  balanceSnapshot,
   gaitSnapshot,
   sequenceSnapshot,
 }: {
   hubSnapshot: DualHubSnapshot;
+  balanceSnapshot: BalanceSnapshot;
   gaitSnapshot: GaitSnapshot;
   sequenceSnapshot: SequenceSnapshot;
 }) {
@@ -108,6 +116,9 @@ function ControlsStatusBadge({
   }
   if (!hubSnapshot.allSlidersHomed) {
     return <Badge variant="secondary">{m.calibration_status_unhomed()}</Badge>;
+  }
+  if (balanceSnapshot.active) {
+    return <Badge variant="secondary">{m.balance_status_active()}</Badge>;
   }
   if (gaitSnapshot.active) {
     return (
@@ -136,6 +147,7 @@ function ControlsStatusBadge({
 interface ControlsFooterActionProps {
   controlMode: ControlMode;
   inputSource: InputSource;
+  balanceSnapshot: BalanceSnapshot;
   gaitSnapshot: GaitSnapshot;
   sequenceSnapshot: SequenceSnapshot;
   gamepadState: RobotGamepadState;
@@ -144,6 +156,8 @@ interface ControlsFooterActionProps {
   onApplyPose: () => void;
   onCancelStagedPose: () => void;
   onResetPose: () => void;
+  onStartBalance: () => void;
+  onStopBalance: () => void;
   onStartGait: () => void;
   onStopGait: () => void;
   onStopSequence: () => void;
@@ -152,6 +166,7 @@ interface ControlsFooterActionProps {
 function ControlsFooterAction({
   controlMode,
   inputSource,
+  balanceSnapshot,
   gaitSnapshot,
   sequenceSnapshot,
   gamepadState,
@@ -160,6 +175,8 @@ function ControlsFooterAction({
   onApplyPose,
   onCancelStagedPose,
   onResetPose,
+  onStartBalance,
+  onStopBalance,
   onStartGait,
   onStopGait,
   onStopSequence,
@@ -167,9 +184,15 @@ function ControlsFooterAction({
   if (inputSource === "gamepad") {
     const blocked =
       (controlMode === "pose" &&
+        (balanceSnapshot.active ||
+          gaitSnapshot.active ||
+          sequenceSnapshot.active)) ||
+      (controlMode === "balance" &&
         (gaitSnapshot.active || sequenceSnapshot.active)) ||
-      (controlMode === "gait" && sequenceSnapshot.active) ||
-      (controlMode === "sequence" && gaitSnapshot.active);
+      (controlMode === "gait" &&
+        (balanceSnapshot.active || sequenceSnapshot.active)) ||
+      (controlMode === "sequence" &&
+        (balanceSnapshot.active || gaitSnapshot.active));
     if (gamepadState.inControl) {
       return (
         <Button
@@ -200,6 +223,34 @@ function ControlsFooterAction({
     );
   }
 
+  if (controlMode === "balance") {
+    if (balanceSnapshot.active) {
+      return (
+        <Button
+          variant="secondary"
+          size="lg"
+          className="w-full"
+          onClick={onStopBalance}
+        >
+          <SquareIcon className="size-4" aria-hidden="true" />
+          {m.common_stop()}
+        </Button>
+      );
+    }
+    return (
+      <Button
+        variant="default"
+        size="lg"
+        className="w-full"
+        disabled={gaitSnapshot.active || sequenceSnapshot.active}
+        onClick={onStartBalance}
+      >
+        <PlayIcon className="size-4 fill-current" aria-hidden="true" />
+        {m.balance_start_button()}
+      </Button>
+    );
+  }
+
   if (controlMode === "sequence") {
     if (sequenceSnapshot.active) {
       return (
@@ -222,7 +273,7 @@ function ControlsFooterAction({
         variant="secondary"
         size="lg"
         className="w-full"
-        disabled={gaitSnapshot.active}
+        disabled={balanceSnapshot.active || gaitSnapshot.active}
         onClick={onResetPose}
       >
         <RotateCcwIcon className="size-4" />
@@ -272,7 +323,11 @@ function ControlsFooterAction({
         variant="secondary"
         size="lg"
         className="w-full"
-        disabled={gaitSnapshot.active || sequenceSnapshot.active}
+        disabled={
+          balanceSnapshot.active ||
+          gaitSnapshot.active ||
+          sequenceSnapshot.active
+        }
         onClick={onResetPose}
       >
         <RotateCcwIcon className="size-4" />
@@ -307,7 +362,7 @@ function ControlsFooterAction({
           variant="default"
           size="lg"
           className="flex-1"
-          disabled={sequenceSnapshot.active}
+          disabled={balanceSnapshot.active || sequenceSnapshot.active}
           onClick={onStartGait}
         >
           <PlayIcon className="size-4 fill-current" aria-hidden="true" />
@@ -317,7 +372,7 @@ function ControlsFooterAction({
           variant="secondary"
           size="lg"
           className="flex-1"
-          disabled={sequenceSnapshot.active}
+          disabled={balanceSnapshot.active || sequenceSnapshot.active}
           onClick={onResetPose}
         >
           <RotateCcwIcon className="size-4" aria-hidden="true" />
@@ -332,7 +387,7 @@ function ControlsFooterAction({
       variant="default"
       size="lg"
       className="w-full"
-      disabled={sequenceSnapshot.active}
+      disabled={balanceSnapshot.active || sequenceSnapshot.active}
       onClick={onStartGait}
     >
       <PlayIcon className="size-4 fill-current" aria-hidden="true" />
@@ -346,6 +401,7 @@ export interface RobotControlsDrawerProps {
   drawerOpen: boolean;
   onCloseDrawer: () => void;
   hubSnapshot: DualHubSnapshot;
+  balanceSnapshot: BalanceSnapshot;
   gaitSnapshot: GaitSnapshot;
   sequenceSnapshot: SequenceSnapshot;
   stabilityAnalysis: StabilityAnalysis;
@@ -370,6 +426,12 @@ export interface RobotControlsDrawerProps {
   onSetImuLeveling: (enabled: boolean) => void;
   onSetGaitEffectsEnabled: (enabled: boolean) => void;
   onSetSpeedScale: (scale: number) => void;
+  onSetBalanceLevelChassis: (enabled: boolean) => void;
+  onSetBalanceShiftCom: (enabled: boolean) => void;
+  onSetBalanceTargetHeight: (height: number) => void;
+  onSetBalanceEffectsEnabled: (enabled: boolean) => void;
+  onStartBalance: () => void;
+  onStopBalance: () => void;
   onStartGait: () => void;
   onStopGait: () => void;
   onStartSequence: (id: SequenceId) => void;
@@ -382,6 +444,7 @@ export function RobotControlsDrawer({
   drawerOpen,
   onCloseDrawer,
   hubSnapshot,
+  balanceSnapshot,
   gaitSnapshot,
   sequenceSnapshot,
   stabilityAnalysis,
@@ -406,6 +469,12 @@ export function RobotControlsDrawer({
   onSetImuLeveling,
   onSetGaitEffectsEnabled,
   onSetSpeedScale,
+  onSetBalanceLevelChassis,
+  onSetBalanceShiftCom,
+  onSetBalanceTargetHeight,
+  onSetBalanceEffectsEnabled,
+  onStartBalance,
+  onStopBalance,
   onStartGait,
   onStopGait,
   onStartSequence,
@@ -430,6 +499,7 @@ export function RobotControlsDrawer({
         <div className="flex items-center gap-2">
           <ControlsStatusBadge
             hubSnapshot={hubSnapshot}
+            balanceSnapshot={balanceSnapshot}
             gaitSnapshot={gaitSnapshot}
             sequenceSnapshot={sequenceSnapshot}
           />
@@ -462,6 +532,12 @@ export function RobotControlsDrawer({
                 className="h-full rounded-none group-data-horizontal/tabs:after:bottom-0"
               >
                 {m.controls_tab_pose()}
+              </TabsTrigger>
+              <TabsTrigger
+                value="balance"
+                className="h-full rounded-none group-data-horizontal/tabs:after:bottom-0"
+              >
+                {m.controls_tab_balance()}
               </TabsTrigger>
               <TabsTrigger
                 value="sequence"
@@ -528,17 +604,32 @@ export function RobotControlsDrawer({
               mode={controlMode}
               gamepadState={gamepadState}
               hubSnapshot={hubSnapshot}
+              balanceSnapshot={balanceSnapshot}
               gaitSnapshot={gaitSnapshot}
               sequenceSnapshot={sequenceSnapshot}
               selectedPresetId={selectedPresetId}
               selectedSequenceId={selectedSequenceId}
               stability={stabilityAnalysis}
             />
+          ) : controlMode === "balance" ? (
+            <BalancePanel
+              config={config}
+              snapshot={balanceSnapshot}
+              stability={stabilityAnalysis}
+              disabled={!hubSnapshot.connected}
+              lockedByGait={gaitSnapshot.active}
+              lockedBySequence={sequenceSnapshot.active}
+              onSetLevelChassis={onSetBalanceLevelChassis}
+              onSetShiftCom={onSetBalanceShiftCom}
+              onSetTargetHeight={onSetBalanceTargetHeight}
+              onSetEffectsEnabled={onSetBalanceEffectsEnabled}
+            />
           ) : controlMode === "sequence" ? (
             <SequencePanel
               snapshot={sequenceSnapshot}
               stability={stabilityAnalysis}
               disabled={!hubSnapshot.connected}
+              lockedByBalance={balanceSnapshot.active}
               lockedByGait={gaitSnapshot.active}
               onStartSequence={onStartSequence}
               onStopSequence={onStopSequence}
@@ -549,6 +640,7 @@ export function RobotControlsDrawer({
               config={config}
               pose={stagedPose}
               connected={hubSnapshot.connected}
+              lockedByBalance={balanceSnapshot.active}
               lockedByGait={gaitSnapshot.active}
               lockedBySequence={sequenceSnapshot.active}
               onStagePose={onStagePose}
@@ -560,6 +652,7 @@ export function RobotControlsDrawer({
               selectedCommand={selectedGaitCommand}
               stability={stabilityAnalysis}
               disabled={!hubSnapshot.connected}
+              lockedByBalance={balanceSnapshot.active}
               lockedBySequence={sequenceSnapshot.active}
               onSetGaitType={onSetGaitType}
               onSelectDirection={onSelectDirection}
@@ -594,6 +687,7 @@ export function RobotControlsDrawer({
               <ControlsFooterAction
                 controlMode={controlMode}
                 inputSource={inputSource}
+                balanceSnapshot={balanceSnapshot}
                 gaitSnapshot={gaitSnapshot}
                 sequenceSnapshot={sequenceSnapshot}
                 gamepadState={gamepadState}
@@ -602,6 +696,8 @@ export function RobotControlsDrawer({
                 onApplyPose={onApplyPose}
                 onCancelStagedPose={onCancelStagedPose}
                 onResetPose={onResetPose}
+                onStartBalance={onStartBalance}
+                onStopBalance={onStopBalance}
                 onStartGait={onStartGait}
                 onStopGait={onStopGait}
                 onStopSequence={onStopSequence}

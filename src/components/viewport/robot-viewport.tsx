@@ -19,7 +19,12 @@ import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import type { HardwareHighlight } from "@/hubs";
 import { m } from "@/paraglide/messages";
-import type { LegId, RobotConfig, RobotPoseSolution } from "@/robot";
+import type {
+  ImuTiltDeg,
+  LegId,
+  RobotConfig,
+  RobotPoseSolution,
+} from "@/robot";
 
 import { AxesToggleButton } from "./axes-toggle-button";
 import { CameraToolbar } from "./camera-toolbar";
@@ -103,6 +108,7 @@ interface RobotViewportProps {
   ghostSolution?: RobotPoseSolution | null;
   sampleLiveSolution?: () => RobotPoseSolution | null;
   groundedFeet?: Record<LegId, boolean> | null;
+  surfaceTilt?: ImuTiltDeg | null;
   followRobot?: boolean;
   hubIndicators?: HubIndicatorsById | null;
   highlight?: HardwareHighlight | null;
@@ -126,6 +132,7 @@ export function RobotViewport({
   ghostSolution = null,
   sampleLiveSolution,
   groundedFeet = null,
+  surfaceTilt = null,
   followRobot = false,
   hubIndicators = null,
   highlight = null,
@@ -170,6 +177,7 @@ export function RobotViewport({
       });
       sceneRef.current = scene;
       scene.setGroundedFeet(groundedFeet);
+      scene.setSurfaceTilt(surfaceTilt);
       scene.update(solution);
       scene.updateGhost(ghostSolution);
       scene.setLiveSolutionSampler(sampleLiveSolution ?? null);
@@ -210,6 +218,10 @@ export function RobotViewport({
   useEffect(() => {
     sceneRef.current?.setGroundedFeet(groundedFeet);
   }, [groundedFeet]);
+
+  useEffect(() => {
+    sceneRef.current?.setSurfaceTilt(surfaceTilt);
+  }, [surfaceTilt]);
 
   useEffect(() => {
     sceneRef.current?.setFollowRobot(followRobot);

@@ -16,6 +16,7 @@ export const GAMEPAD_BUTTON = {
   RELEASE_CONTROL: 1, // B / Circle
   RESET_POSE: 2, // X / Square
   POSE_APPLY: 3, // Y / Triangle
+  BALANCE_TOGGLE: 3, // Y / Triangle
   SEQUENCE_TOGGLE: 3, // Y / Triangle
   MODE_PREV: 4, // LB / L1
   MODE_NEXT: 5, // RB / R1
@@ -32,6 +33,17 @@ export const GAMEPAD_MAPPED_INPUTS: Record<
   ControlMode,
   readonly GamepadInputRef[]
 > = {
+  balance: [
+    { kind: "button", index: GAMEPAD_BUTTON.TAKE_CONTROL },
+    { kind: "button", index: GAMEPAD_BUTTON.RELEASE_CONTROL },
+    { kind: "button", index: GAMEPAD_BUTTON.RESET_POSE },
+    { kind: "button", index: GAMEPAD_BUTTON.BALANCE_TOGGLE },
+    { kind: "button", index: GAMEPAD_BUTTON.MODE_PREV },
+    { kind: "button", index: GAMEPAD_BUTTON.MODE_NEXT },
+    { kind: "button", index: GAMEPAD_BUTTON.EMERGENCY_STOP },
+    { kind: "button", index: GAMEPAD_BUTTON.DPAD_UP },
+    { kind: "button", index: GAMEPAD_BUTTON.DPAD_DOWN },
+  ],
   sequence: [
     { kind: "button", index: GAMEPAD_BUTTON.TAKE_CONTROL },
     { kind: "button", index: GAMEPAD_BUTTON.RELEASE_CONTROL },

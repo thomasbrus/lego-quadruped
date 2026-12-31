@@ -208,7 +208,7 @@ describe("SequenceController", () => {
 });
 
 describe("Sequence tab UI", () => {
-  it("orders control mode tabs Pose -> Sequence -> Gait and runs a sequence", async () => {
+  it("orders control mode tabs Pose -> Balance -> Sequence -> Gait and runs a sequence", async () => {
     const user = userEvent.setup();
     renderApp("/");
 
@@ -223,12 +223,13 @@ describe("Sequence tab UI", () => {
     const tabs = within(controlModeTabs).getAllByRole("tab");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pose",
+      "Balance",
       "Sequence",
       "Gait",
     ]);
 
-    await user.click(tabs[1]!);
-    expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+    await user.click(tabs[2]!);
+    expect(tabs[2]).toHaveAttribute("aria-selected", "true");
 
     // Input source switcher remains available on Sequence mode
     expect(

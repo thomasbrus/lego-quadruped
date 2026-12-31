@@ -87,6 +87,7 @@ interface GaitPanelProps {
   selectedCommand: GaitCommand;
   stability: StabilityAnalysis;
   disabled: boolean;
+  lockedByBalance?: boolean;
   lockedBySequence?: boolean;
   onSetGaitType: (gaitType: GaitType) => void;
   onSelectDirection: (command: GaitCommand) => void;
@@ -99,13 +100,14 @@ export function GaitPanel({
   selectedCommand,
   stability,
   disabled,
+  lockedByBalance = false,
   lockedBySequence = false,
   onSetGaitType,
   onSelectDirection,
   onSetImuLeveling,
   onSetEffectsEnabled,
 }: GaitPanelProps) {
-  const controlsDisabled = disabled || lockedBySequence;
+  const controlsDisabled = disabled || lockedByBalance || lockedBySequence;
   const activeCommand = snapshot.active ? snapshot.command : selectedCommand;
   const activeDirectionId =
     DIRECTION_PRESETS.find((preset) =>
@@ -121,10 +123,12 @@ export function GaitPanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
-      {lockedBySequence && (
+      {(lockedByBalance || lockedBySequence) && (
         <div className="rounded-lg border border-border bg-muted/40 px-3 py-2">
           <Text variant="body" tone="muted">
-            {m.sequence_gait_locked_notice()}
+            {lockedByBalance
+              ? m.balance_gait_locked_notice()
+              : m.sequence_gait_locked_notice()}
           </Text>
         </div>
       )}

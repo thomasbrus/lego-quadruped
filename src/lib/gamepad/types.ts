@@ -1,9 +1,10 @@
 export type GamepadLayout = "xbox" | "playstation" | "nintendo";
 
-export type ControlMode = "pose" | "sequence" | "gait";
+export type ControlMode = "pose" | "balance" | "sequence" | "gait";
 
 export const CONTROL_MODES: readonly ControlMode[] = [
   "pose",
+  "balance",
   "sequence",
   "gait",
 ] as const;

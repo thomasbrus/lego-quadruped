@@ -6,7 +6,12 @@ import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Text } from "@/components/ui/text";
 import type { RobotGamepadState } from "@/hooks/use-robot-gamepad";
-import type { DualHubSnapshot, GaitSnapshot, SequenceSnapshot } from "@/hubs";
+import type {
+  BalanceSnapshot,
+  DualHubSnapshot,
+  GaitSnapshot,
+  SequenceSnapshot,
+} from "@/hubs";
 import {
   GAMEPAD_BUTTON,
   GAMEPAD_MAPPED_INPUTS,
@@ -19,6 +24,7 @@ import {
 import { m } from "@/paraglide/messages";
 import type { BodyPosePresetId, SequenceId, StabilityAnalysis } from "@/robot";
 
+import { BalanceStatusCard } from "./balance-panel";
 import { getPosePresetLabel } from "./body-pose-panel";
 import { GaitStatusCard } from "./gait-status-card";
 import { GamepadVisualizer } from "./gamepad-visualizer";
@@ -67,6 +73,28 @@ function getBindingLegend(
       {
         inputs: [m.gamepad_input_dpad_left(), m.gamepad_input_dpad_right()],
         action: m.gamepad_legend_gait_type(),
+      },
+      {
+        inputs: [m.gamepad_input_dpad_up()],
+        action: m.gamepad_legend_speed_increase(),
+      },
+      {
+        inputs: [m.gamepad_input_dpad_down()],
+        action: m.gamepad_legend_speed_decrease(),
+      },
+      {
+        inputs: [btn(GAMEPAD_BUTTON.RESET_POSE)],
+        action: m.gamepad_legend_reset(),
+      },
+      ...shared,
+    ];
+  }
+
+  if (mode === "balance") {
+    return [
+      {
+        inputs: [btn(GAMEPAD_BUTTON.BALANCE_TOGGLE)],
+        action: m.gamepad_legend_balance_toggle(),
       },
       {
         inputs: [m.gamepad_input_dpad_up()],
@@ -155,6 +183,7 @@ export interface GamepadPanelProps {
   mode: ControlMode;
   gamepadState: RobotGamepadState;
   hubSnapshot: DualHubSnapshot;
+  balanceSnapshot: BalanceSnapshot;
   gaitSnapshot: GaitSnapshot;
   sequenceSnapshot: SequenceSnapshot;
   selectedPresetId: BodyPosePresetId;
@@ -166,6 +195,7 @@ export function GamepadPanel({
   mode,
   gamepadState,
   hubSnapshot,
+  balanceSnapshot,
   gaitSnapshot,
   sequenceSnapshot,
   selectedPresetId,
@@ -291,6 +321,22 @@ export function GamepadPanel({
                   numeric: true,
                 },
               ]}
+            />
+          </section>
+        </>
+      )}
+
+      {mode === "balance" && (
+        <>
+          <Separator />
+          <section className="flex flex-col gap-2">
+            <Text variant="eyebrow" tone="default">
+              {m.balance_status_heading()}
+            </Text>
+            <BalanceStatusCard
+              snapshot={balanceSnapshot}
+              stability={stability}
+              showSettings
             />
           </section>
         </>

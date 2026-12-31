@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { GaitController, SequenceController } from "@/hubs";
+import type {
+  BalanceController,
+  GaitController,
+  SequenceController,
+} from "@/hubs";
 import {
   CONTROL_MODES,
   GAMEPAD_BUTTON,
@@ -49,6 +53,7 @@ export interface UseRobotGamepadOptions {
   config: RobotConfig;
   nominalFeet: Record<LegId, Vec3>;
   basePose: BodyPose;
+  balanceController: BalanceController;
   gaitController: GaitController;
   sequenceController: SequenceController;
   selectedPresetId: BodyPosePresetId;
@@ -56,6 +61,8 @@ export interface UseRobotGamepadOptions {
   onSelectPreset: (id: BodyPosePresetId) => void;
   onApplyPreset: (preset: BodyPosePreset) => void;
   onSelectSequence: (id: SequenceId) => void;
+  onStartBalance: () => void;
+  onStopBalance: () => void;
   onStartSequence: (id: SequenceId) => void;
   onStopSequence: () => void;
   onModeChange: (mode: ControlMode) => void;
@@ -82,6 +89,7 @@ export function useRobotGamepad({
   config,
   nominalFeet,
   basePose,
+  balanceController,
   gaitController,
   sequenceController,
   selectedPresetId,
@@ -89,6 +97,8 @@ export function useRobotGamepad({
   onSelectPreset,
   onApplyPreset,
   onSelectSequence,
+  onStartBalance,
+  onStopBalance,
   onStartSequence,
   onStopSequence,
   onModeChange,
@@ -116,6 +126,8 @@ export function useRobotGamepad({
   configRef.current = config;
   const nominalFeetRef = useRef(nominalFeet);
   nominalFeetRef.current = nominalFeet;
+  const balanceControllerRef = useRef(balanceController);
+  balanceControllerRef.current = balanceController;
   const gaitControllerRef = useRef(gaitController);
   gaitControllerRef.current = gaitController;
   const sequenceControllerRef = useRef(sequenceController);
@@ -130,6 +142,10 @@ export function useRobotGamepad({
   onApplyPresetRef.current = onApplyPreset;
   const onSelectSequenceRef = useRef(onSelectSequence);
   onSelectSequenceRef.current = onSelectSequence;
+  const onStartBalanceRef = useRef(onStartBalance);
+  onStartBalanceRef.current = onStartBalance;
+  const onStopBalanceRef = useRef(onStopBalance);
+  onStopBalanceRef.current = onStopBalance;
   const onStartSequenceRef = useRef(onStartSequence);
   onStartSequenceRef.current = onStartSequence;
   const onStopSequenceRef = useRef(onStopSequence);
@@ -148,6 +164,7 @@ export function useRobotGamepad({
   const basePoseRef = useRef<BodyPose>(basePose);
   const prevButtonsRef = useRef<Record<number, boolean>>({});
   const gamepadWalkingRef = useRef(false);
+  const gamepadBalanceRef = useRef(false);
   const gamepadSequenceRef = useRef(false);
   const lastPoseSentRef = useRef<BodyPose | null>(null);
   const lastPoseSentAtRef = useRef(0);
@@ -164,6 +181,10 @@ export function useRobotGamepad({
     if (gamepadWalkingRef.current) {
       gamepadWalkingRef.current = false;
       gaitControllerRef.current.requestStop();
+    }
+    if (gamepadBalanceRef.current) {
+      gamepadBalanceRef.current = false;
+      balanceControllerRef.current.stop();
     }
     if (gamepadSequenceRef.current) {
       gamepadSequenceRef.current = false;
@@ -308,17 +329,22 @@ export function useRobotGamepad({
         }
 
         if (inControlRef.current) {
+          const balanceCtrl = balanceControllerRef.current;
+          const balanceSnap = balanceCtrl.getSnapshot();
           const gaitCtrl = gaitControllerRef.current;
           const gaitSnap = gaitCtrl.getSnapshot();
           const seqCtrl = sequenceControllerRef.current;
           const seqSnap = seqCtrl.getSnapshot();
 
+          if (!balanceSnap.active) {
+            gamepadBalanceRef.current = false;
+          }
           if (!seqSnap.active) {
             gamepadSequenceRef.current = false;
           }
 
           if (modePrevPressed || modeNextPressed) {
-            if (gaitSnap.active || seqSnap.active) {
+            if (balanceSnap.active || gaitSnap.active || seqSnap.active) {
               gaitCtrl.notifyBlockedGaitSwitch();
             } else {
               const currentIdx = CONTROL_MODES.indexOf(modeRef.current);
@@ -360,18 +386,46 @@ export function useRobotGamepad({
                 gaitCtrl.setGaitType(GAIT_TYPES[nextIdx]!);
               }
             }
-            if (resetPosePressed && !gaitSnap.active && !seqSnap.active) {
+            if (
+              resetPosePressed &&
+              !balanceSnap.active &&
+              !gaitSnap.active &&
+              !seqSnap.active
+            ) {
               gaitCtrl.notifyResetPose();
               onResetPoseRef.current();
             }
 
             const evalResult = evaluateGamepadGait(chosen);
-            if (evalResult.active && !seqSnap.active) {
+            if (evalResult.active && !balanceSnap.active && !seqSnap.active) {
               gamepadWalkingRef.current = true;
               gaitCtrl.start(evalResult.command);
             } else if (gamepadWalkingRef.current) {
               gamepadWalkingRef.current = false;
               gaitCtrl.requestStop();
+            }
+          } else if (modeRef.current === "balance") {
+            if (gamepadWalkingRef.current) {
+              gamepadWalkingRef.current = false;
+              gaitCtrl.requestStop();
+            }
+
+            if (actionPressed) {
+              if (balanceSnap.active) {
+                gamepadBalanceRef.current = false;
+                onStopBalanceRef.current();
+              } else if (!gaitSnap.active && !seqSnap.active) {
+                gamepadBalanceRef.current = true;
+                onStartBalanceRef.current();
+              }
+            } else if (
+              resetPosePressed &&
+              !balanceSnap.active &&
+              !gaitSnap.active &&
+              !seqSnap.active
+            ) {
+              gaitCtrl.notifyResetPose();
+              onResetPoseRef.current();
             }
           } else if (modeRef.current === "sequence") {
             if (gamepadWalkingRef.current) {
@@ -400,12 +454,13 @@ export function useRobotGamepad({
                   gaitCtrl.notifySequenceStop();
                   onStopSequenceRef.current();
                 }
-              } else if (!gaitSnap.active) {
+              } else if (!balanceSnap.active && !gaitSnap.active) {
                 gamepadSequenceRef.current = true;
                 onStartSequenceRef.current(selectedSequenceIdRef.current);
               }
             } else if (
               resetPosePressed &&
+              !balanceSnap.active &&
               !gaitSnap.active &&
               !seqSnap.active
             ) {
@@ -418,7 +473,7 @@ export function useRobotGamepad({
               gamepadWalkingRef.current = false;
               gaitCtrl.requestStop();
             }
-            if (!gaitSnap.active && !seqSnap.active) {
+            if (!balanceSnap.active && !gaitSnap.active && !seqSnap.active) {
               if (resetPosePressed) {
                 const neutral = createNeutralBodyPose(configRef.current);
                 basePoseRef.current = neutral;

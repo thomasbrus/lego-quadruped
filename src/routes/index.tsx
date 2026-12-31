@@ -74,6 +74,8 @@ function RobotPage() {
   const {
     controller,
     snapshot: hubSnapshot,
+    balanceController,
+    balanceSnapshot,
     gaitController,
     gaitSnapshot,
     sequenceController,
@@ -112,7 +114,7 @@ function RobotPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const isAutomatedMotionActive =
-    gaitSnapshot.active || sequenceSnapshot.active;
+    balanceSnapshot.active || gaitSnapshot.active || sequenceSnapshot.active;
   const wasAutomatedMotionActiveRef = useRef(isAutomatedMotionActive);
 
   useEffect(() => {
@@ -171,9 +173,18 @@ function RobotPage() {
     { groundedFeet: activeGroundedFeet }
   );
   const averageImu = getAverageHubImu(hubSnapshot);
+  const surfaceTilt =
+    !inverted && balanceSnapshot.active
+      ? balanceSnapshot.estimatedSurfaceTilt
+      : null;
+  const stabilityImu = surfaceTilt
+    ? surfaceTilt
+    : gaitSnapshot.imuLeveling
+      ? averageImu
+      : null;
   const stabilityAnalysis = analyzeRobotStability(config, actualSolution, {
     groundedFeet: activeGroundedFeet,
-    imu: gaitSnapshot.imuLeveling ? averageImu : null,
+    imu: stabilityImu,
   });
   const stagedSolution = solveRobotBodyPose(
     config,
@@ -215,11 +226,13 @@ function RobotPage() {
     options?: { viaNeutralIfNeeded?: boolean; playSound?: boolean }
   ) => {
     const liveHub = controller.getSnapshot();
+    const liveBalance = balanceController.getSnapshot();
     const liveGait = gaitController.getSnapshot();
     const liveSequence = sequenceController.getSnapshot();
     if (
       !liveHub.connected ||
       !liveHub.allSlidersHomed ||
+      liveBalance.active ||
       liveGait.active ||
       liveSequence.active
     ) {
@@ -290,10 +303,38 @@ function RobotPage() {
     }
   };
 
+  const handleStartBalance = () => {
+    if (
+      !hubSnapshot.connected ||
+      !hubSnapshot.allSlidersHomed ||
+      gaitSnapshot.active ||
+      sequenceSnapshot.active
+    ) {
+      return;
+    }
+    setStagedPose(commandedPose);
+    if (!gaitController.getSnapshot().stanceSquare) {
+      gaitController.recoverStance({
+        resetOriginOnComplete: true,
+        onComplete: () => {
+          balanceController.start();
+        },
+      });
+      return;
+    }
+    gaitController.resetWorldOrigin();
+    balanceController.start();
+  };
+
+  const handleStopBalance = () => {
+    balanceController.stop();
+  };
+
   const handleStartGait = () => {
     if (
       !hubSnapshot.connected ||
       !hubSnapshot.allSlidersHomed ||
+      balanceSnapshot.active ||
       sequenceSnapshot.active
     ) {
       return;
@@ -306,6 +347,7 @@ function RobotPage() {
     if (
       !hubSnapshot.connected ||
       !hubSnapshot.allSlidersHomed ||
+      balanceSnapshot.active ||
       gaitSnapshot.active
     ) {
       return;
@@ -382,6 +424,7 @@ function RobotPage() {
 
   useEffect(() => {
     return controller.onEmergencyStop(() => {
+      balanceController.abort();
       sequenceController.abort();
       gaitController.abort();
       const stoppedSolution = solveRobotFromMotorAngles(
@@ -392,7 +435,13 @@ function RobotPage() {
       setCommandedPose(stoppedSolution.bodyPose);
       setStagedPose(stoppedSolution.bodyPose);
     });
-  }, [config, controller, gaitController, sequenceController]);
+  }, [
+    balanceController,
+    config,
+    controller,
+    gaitController,
+    sequenceController,
+  ]);
 
   const handleEmergencyStop = () => {
     controller.emergencyStop();
@@ -414,6 +463,7 @@ function RobotPage() {
     config,
     nominalFeet,
     basePose: commandedPose,
+    balanceController,
     gaitController,
     sequenceController,
     selectedPresetId,
@@ -421,6 +471,8 @@ function RobotPage() {
     onSelectPreset: setSelectedPresetId,
     onApplyPreset: handleSelectPreset,
     onSelectSequence: setSelectedSequenceId,
+    onStartBalance: handleStartBalance,
+    onStopBalance: handleStopBalance,
     onStartSequence: handleStartSequence,
     onStopSequence: () => sequenceController.requestStop(),
     onModeChange: (nextMode) => handleControlModeChange(nextMode),
@@ -441,6 +493,7 @@ function RobotPage() {
 
   const gaitFeedbackActive =
     controlMode === "gait" &&
+    !balanceSnapshot.active &&
     !sequenceSnapshot.active &&
     (inputSource === "on-screen" || gamepadState.inControl);
 
@@ -453,7 +506,9 @@ function RobotPage() {
 
   const handleControlModeChange = (nextMode: ControlMode) => {
     if (
-      (nextMode === "pose" || nextMode === "sequence") &&
+      (nextMode === "pose" ||
+        nextMode === "balance" ||
+        nextMode === "sequence") &&
       !isAutomatedMotionActive
     ) {
       rezeroOriginIfSquare();
@@ -488,6 +543,7 @@ function RobotPage() {
             ghostSolution={ghostSolution}
             sampleLiveSolution={sampleLiveSolution}
             groundedFeet={activeGroundedFeet ?? null}
+            surfaceTilt={surfaceTilt}
             followRobot={gaitSnapshot.active}
             hubIndicators={hubSnapshot.hubs}
             showAxes={showAxes}
@@ -498,8 +554,13 @@ function RobotPage() {
             inverted={inverted}
             orientationMode={orientationMode}
             onChangeOrientationMode={(nextMode) => {
-              if (nextMode === "inverted" && gaitSnapshot.imuLeveling) {
-                gaitController.setImuLeveling(false, { playSound: false });
+              if (nextMode === "inverted") {
+                if (gaitSnapshot.imuLeveling) {
+                  gaitController.setImuLeveling(false, { playSound: false });
+                }
+                if (balanceSnapshot.active) {
+                  balanceController.stop();
+                }
               }
               if (nextMode === "upright" && !gaitSnapshot.active) {
                 gaitController.resetWorldOrigin();
@@ -541,6 +602,7 @@ function RobotPage() {
           drawerOpen={drawerOpen}
           onCloseDrawer={() => setDrawerOpen(false)}
           hubSnapshot={hubSnapshot}
+          balanceSnapshot={balanceSnapshot}
           gaitSnapshot={gaitSnapshot}
           sequenceSnapshot={sequenceSnapshot}
           stabilityAnalysis={stabilityAnalysis}
@@ -571,6 +633,20 @@ function RobotPage() {
           onSetSpeedScale={(scale) =>
             gaitController.setSpeedScale(scale, { playSound: false })
           }
+          onSetBalanceLevelChassis={(enabled) =>
+            balanceController.setLevelChassis(enabled)
+          }
+          onSetBalanceShiftCom={(enabled) =>
+            balanceController.setShiftCom(enabled)
+          }
+          onSetBalanceTargetHeight={(height) =>
+            balanceController.setTargetHeight(height)
+          }
+          onSetBalanceEffectsEnabled={(enabled) =>
+            balanceController.setEffectsEnabled(enabled)
+          }
+          onStartBalance={handleStartBalance}
+          onStopBalance={handleStopBalance}
           onStartGait={handleStartGait}
           onStopGait={() => gaitController.requestStop()}
           onStartSequence={handleStartSequence}

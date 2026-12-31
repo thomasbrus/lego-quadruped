@@ -16,6 +16,7 @@ import { disposeObject3D } from "@/parts";
 import {
   LEG_IDS,
   analyzeRobotStability,
+  type ImuTiltDeg,
   type LegId,
   type RobotConfig,
   type RobotPoseSolution,
@@ -61,6 +62,8 @@ interface GhostRig {
 }
 
 const INVERTED_REST_HEIGHT_STUDS = 4;
+const SUPPORT_PLATFORM_ELEVATION_STUDS = 3.5;
+const SURFACE_TILT_SMOOTHING_HZ = 5;
 const INVERTED_BASE_QUAT = new THREE.Quaternion().setFromAxisAngle(
   new THREE.Vector3(1, 0, 0),
   Math.PI
@@ -78,6 +81,8 @@ export class RobotScene {
   private readonly cameraRig: CameraRig;
   private readonly assembly: RobotAssembly;
   private readonly centerPivotVerticalOffset: number;
+  private readonly surfaceGroup: THREE.Group;
+  private readonly supportPlatform: THREE.Group;
   private readonly robotRoot: THREE.Group;
   private readonly bodyGroup: THREE.Group;
   private ghostRig: GhostRig | null = null;
@@ -89,6 +94,9 @@ export class RobotScene {
   private readonly groundGrid: InfiniteGrid;
   private readonly stabilityOverlay: StabilityOverlay;
   private showStability = false;
+  private surfaceTilt: ImuTiltDeg | null = null;
+  private readonly targetSurfaceQuat = new THREE.Quaternion();
+  private targetSurfaceY = 0;
   private groundedFeetOverride: Record<LegId, boolean> | null = null;
   private followRobot = false;
   private lastFollowedBodyPos: { x: number; z: number } | null = null;
@@ -159,9 +167,17 @@ export class RobotScene {
     this.groundGrid = new InfiniteGrid();
     this.scene.add(this.groundGrid.mesh);
 
+    this.surfaceGroup = new THREE.Group();
+    this.surfaceGroup.name = "support-surface";
+    this.scene.add(this.surfaceGroup);
+
+    this.supportPlatform = this.createSupportPlatform();
+    this.supportPlatform.visible = false;
+    this.surfaceGroup.add(this.supportPlatform);
+
     this.robotRoot = new THREE.Group();
     this.robotRoot.name = "robot-root";
-    this.scene.add(this.robotRoot);
+    this.surfaceGroup.add(this.robotRoot);
 
     this.bodyGroup = new THREE.Group();
     this.bodyGroup.name = "robot-body";
@@ -185,7 +201,7 @@ export class RobotScene {
     this.stabilityOverlay = new StabilityOverlay();
     this.showStability = options.showStability ?? false;
     this.stabilityOverlay.setVisible(this.showStability);
-    this.scene.add(this.stabilityOverlay.group);
+    this.surfaceGroup.add(this.stabilityOverlay.group);
     this.followRobot = options.followRobot ?? false;
 
     this.legVisuals = {} as Record<LegId, LegVisuals>;
@@ -205,6 +221,37 @@ export class RobotScene {
     if (options.autoRender !== false) {
       this.animate();
     }
+  }
+
+  private createSupportPlatform(): THREE.Group {
+    const group = new THREE.Group();
+    group.name = "support-platform";
+
+    const thickness = 0.8;
+    const geometry = new THREE.BoxGeometry(58, thickness, 38);
+    const material = new THREE.MeshStandardMaterial({
+      color: 0x22262f,
+      roughness: 0.78,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.9,
+    });
+    const slab = new THREE.Mesh(geometry, material);
+    slab.position.set(0, -thickness / 2, 0);
+    group.add(slab);
+
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(geometry),
+      new THREE.LineBasicMaterial({
+        color: 0x525b6e,
+        transparent: true,
+        opacity: 0.7,
+      })
+    );
+    edges.position.copy(slab.position);
+    group.add(edges);
+
+    return group;
   }
 
   private addLights() {
@@ -321,6 +368,7 @@ export class RobotScene {
     if (this.showStability && !this.inverted) {
       const analysis = analyzeRobotStability(this.config, solution, {
         groundedFeet: this.groundedFeetOverride ?? undefined,
+        imu: this.surfaceTilt,
       });
       this.stabilityOverlay.update(solution, analysis);
     }
@@ -404,6 +452,7 @@ export class RobotScene {
     if (visible && !this.inverted && this.lastSolution) {
       const analysis = analyzeRobotStability(this.config, this.lastSolution, {
         groundedFeet: this.groundedFeetOverride ?? undefined,
+        imu: this.surfaceTilt,
       });
       this.stabilityOverlay.update(this.lastSolution, analysis);
     }
@@ -414,8 +463,42 @@ export class RobotScene {
     if (this.showStability && !this.inverted && this.lastSolution) {
       const analysis = analyzeRobotStability(this.config, this.lastSolution, {
         groundedFeet: this.groundedFeetOverride ?? undefined,
+        imu: this.surfaceTilt,
       });
       this.stabilityOverlay.update(this.lastSolution, analysis);
+    }
+  }
+
+  public setSurfaceTilt(tilt: ImuTiltDeg | null) {
+    this.surfaceTilt = tilt;
+    this.syncSurfaceTiltTargets();
+    if (this.showStability && !this.inverted && this.lastSolution) {
+      const analysis = analyzeRobotStability(this.config, this.lastSolution, {
+        groundedFeet: this.groundedFeetOverride ?? undefined,
+        imu: this.surfaceTilt,
+      });
+      this.stabilityOverlay.update(this.lastSolution, analysis);
+    }
+  }
+
+  private syncSurfaceTiltTargets() {
+    if (this.surfaceTilt && !this.inverted) {
+      toThreeQuaternion(
+        {
+          roll: this.surfaceTilt.rollDeg,
+          pitch: this.surfaceTilt.pitchDeg,
+          yaw: 0,
+        },
+        this.targetSurfaceQuat
+      );
+      this.targetSurfaceY = SUPPORT_PLATFORM_ELEVATION_STUDS;
+      this.supportPlatform.visible = true;
+    } else {
+      this.targetSurfaceQuat.identity();
+      this.targetSurfaceY = 0;
+      this.supportPlatform.visible = false;
+      this.surfaceGroup.quaternion.identity();
+      this.surfaceGroup.position.y = 0;
     }
   }
 
@@ -468,10 +551,12 @@ export class RobotScene {
       if (this.showStability && this.lastSolution) {
         const analysis = analyzeRobotStability(this.config, this.lastSolution, {
           groundedFeet: this.groundedFeetOverride ?? undefined,
+          imu: this.surfaceTilt,
         });
         this.stabilityOverlay.update(this.lastSolution, analysis);
       }
     }
+    this.syncSurfaceTiltTargets();
     this.syncGhostBodyTransform();
   }
 
@@ -514,6 +599,8 @@ export class RobotScene {
   public renderNow() {
     if (this.disposed) return;
     this.syncViewportSize();
+    this.surfaceGroup.quaternion.copy(this.targetSurfaceQuat);
+    this.surfaceGroup.position.y = this.targetSurfaceY;
     this.groundGrid.update(
       this.cameraRig.controls.target.x,
       this.cameraRig.controls.target.z,
@@ -560,6 +647,12 @@ export class RobotScene {
     const liveSolution = this.liveSolutionSampler?.();
     if (liveSolution) {
       this.update(liveSolution);
+    }
+    if (this.supportPlatform.visible) {
+      const alpha = 1 - Math.exp(-SURFACE_TILT_SMOOTHING_HZ * dtSeconds);
+      this.surfaceGroup.quaternion.slerp(this.targetSurfaceQuat, alpha);
+      this.surfaceGroup.position.y +=
+        (this.targetSurfaceY - this.surfaceGroup.position.y) * alpha;
     }
     this.ghostRig?.fade.step(dtSeconds);
     this.cameraRig.update();
