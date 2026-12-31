@@ -69,7 +69,7 @@ export const SHOTS = {
   },
   poseTranslatePrimary: {
     id: "04-pose-translate-a",
-    label: "3-Axis Translation (Primary)",
+    label: "3-Axis Translation",
     cameraAngle: "front-3/4",
     framingNotes:
       "Robot translates smoothly along X (forward/back), Y (left/right), and Z (up/down) while feet stay planted.",
@@ -83,7 +83,7 @@ export const SHOTS = {
   },
   poseRotatePrimary: {
     id: "06-pose-rotate-a",
-    label: "3-Axis Rotation (Primary)",
+    label: "3-Axis Rotation",
     cameraAngle: "front-3/4",
     framingNotes: "Pure roll, pitch, and yaw rotations about the body center.",
   },
@@ -200,67 +200,25 @@ export const SHOTS = {
       "Simultaneous side view showing stride length, foot clearance, and level body posture.",
   },
   gaitStrafeOverhead: {
-    id: "17a-gait-strafe-overhead",
+    id: "17-gait-strafe-overhead",
     label: "Sideways Strafe (Overhead)",
     cameraAngle: "overhead",
     framingNotes:
       "Top-down view over subtle floor markers showing pure lateral (vy) crab-walking.",
   },
-  gaitStrafePip: {
-    id: "17b-gait-strafe-front34",
-    label: "Sideways Strafe (3/4 PIP)",
-    cameraAngle: "front-3/4",
-    framingNotes:
-      "Simultaneous 3/4 view showing hip abduction/adduction during lateral strafing.",
-  },
-  gaitDiagonalOverhead: {
-    id: "18a-gait-diagonal-overhead",
-    label: "Diagonal Walking (Overhead)",
-    cameraAngle: "overhead",
-    framingNotes:
-      "Top-down view showing clean 45° diagonal translation (vx + vy) without body rotation.",
-  },
-  gaitDiagonalPip: {
-    id: "18b-gait-diagonal-front34",
-    label: "Diagonal Walking (3/4 PIP)",
-    cameraAngle: "front-3/4",
-    framingNotes:
-      "Simultaneous 3/4 view synchronized with the overhead diagonal walk.",
-  },
-  gaitTurnOverhead: {
-    id: "19a-gait-turn-overhead",
-    label: "Turn in Place (Overhead)",
-    cameraAngle: "overhead",
-    framingNotes:
-      "Top-down view showing a clean 360° pivot around the body center (pure yawRate).",
-  },
-  gaitTurnPip: {
-    id: "19b-gait-turn-front34",
-    label: "Turn in Place (3/4 PIP)",
-    cameraAngle: "front-3/4",
-    framingNotes:
-      "Simultaneous 3/4 view showing coordinated yaw stepping in place.",
-  },
   gaitCurveOverhead: {
-    id: "20a-gait-curve-overhead",
+    id: "18-gait-curve-overhead",
     label: "Walking While Turning (Overhead)",
     cameraAngle: "overhead",
     framingNotes:
       "Top-down view showing simultaneous translation and yaw rotation (vx + vy + yawRate) along a smooth arc.",
   },
-  gaitCurvePip: {
-    id: "20b-gait-curve-front34",
-    label: "Walking While Turning (3/4 PIP)",
-    cameraAngle: "front-3/4",
-    framingNotes:
-      "Simultaneous 3/4 view capturing full holonomic curved locomotion.",
-  },
   outroHero: {
-    id: "21-outro-hero",
-    label: "Closing Hero Move (Handshake)",
+    id: "19-outro-walk-off",
+    label: "Closing Walk-Off",
     cameraAngle: "front-3/4",
     framingNotes:
-      "Robot offers a friendly handshake (or wave) and settles smoothly into neutral stance.",
+      "Robot walks smoothly out of frame as the shot fades into the YouTube end card.",
   },
 } as const satisfies Record<string, ShotSpec>;
 
@@ -278,12 +236,12 @@ export type SceneId = (typeof SCENE_ORDER)[number];
 
 export const SCENE_DURATIONS: Readonly<Record<SceneId, number>> = {
   opening: seconds(10),
-  architecture: seconds(26),
-  bodyPose: seconds(26),
-  gamepad: seconds(14),
-  sequences: seconds(24),
-  gaits: seconds(40),
-  outro: seconds(14),
+  architecture: seconds(32),
+  bodyPose: seconds(30),
+  gamepad: seconds(16),
+  sequences: seconds(32),
+  gaits: seconds(44),
+  outro: seconds(17),
 };
 
 function computeSceneStartFrames(): Readonly<Record<SceneId, number>> {

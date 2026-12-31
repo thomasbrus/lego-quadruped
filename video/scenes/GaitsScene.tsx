@@ -10,23 +10,19 @@ import {
   analyzeStanceSquareness,
   createGroundedFeetExcept,
   getFootContactMatrix,
-  getGaitDirectionMatrix,
   getGaitSoundCueTones,
-  type GaitCommand,
   type LegId,
   type StanceSquareAnalysis,
   type Vec3,
 } from "@/robot";
 import { DigitalTwinView } from "../components/DigitalTwinView";
 import { FootageSlot } from "../components/FootageSlot";
-import {
-  HubEffectsCard,
-  createHubIndicators,
-} from "../components/HubEffectsCard";
+import { createHubIndicators } from "../components/HubEffectsCard";
 import { HubSoundCue } from "../components/HubSoundCue";
 import {
   ChapterTag,
   FadeSlide,
+  ShotProgressIndicator,
   SplitFrame,
   StoryCaption,
 } from "../components/MotionPrimitives";
@@ -38,52 +34,37 @@ import { useTelemetryFrame } from "../components/useTelemetryFrame";
 import { SHOTS, seconds, type ShotSpec } from "../shots";
 import { THEME } from "../theme";
 
-const CRAWL_FRAMES = seconds(8);
-const SQUARE_UP_FRAMES = seconds(8);
+const CRAWL_FRAMES = seconds(10);
+const SQUARE_UP_FRAMES = seconds(10);
 const TROT_FRAMES = seconds(8);
-const OMNI_BEAT_FRAMES = seconds(4);
-const OMNI_STORY_FRAMES = OMNI_BEAT_FRAMES * 2;
+const TROT_CUT_FRAME = seconds(4);
+const OMNI_BEAT_FRAMES = seconds(8);
 
 const CRAWL_START_TONES = getGaitSoundCueTones("gait-crawl");
 const SQUARE_UP_SETTLED_TONES = getGaitSoundCueTones("gait-settled");
 const TROT_START_TONES = getGaitSoundCueTones("gait-trot");
 
 interface OmniManeuver {
-  readonly overheadShot: ShotSpec;
-  readonly pipShot: ShotSpec;
+  readonly shot: ShotSpec;
   readonly title: string;
   readonly vectorLabel: string;
-  readonly command: GaitCommand;
+  readonly storyText: string;
 }
 
 const OMNI_MANEUVERS: readonly OmniManeuver[] = [
   {
-    overheadShot: SHOTS.gaitStrafeOverhead,
-    pipShot: SHOTS.gaitStrafePip,
+    shot: SHOTS.gaitStrafeOverhead,
     title: "Sideways Strafe",
     vectorLabel: "VX 0.0 · VY -1.0 · YAW 0°/s",
-    command: { vx: 0, vy: -1, yawRate: 0 },
+    storyText:
+      "The same foothold planner drives pure sideways strafing without turning the body.",
   },
   {
-    overheadShot: SHOTS.gaitDiagonalOverhead,
-    pipShot: SHOTS.gaitDiagonalPip,
-    title: "Diagonal Walking",
-    vectorLabel: "VX +0.7 · VY -0.7 · YAW 0°/s",
-    command: { vx: 0.7, vy: -0.7, yawRate: 0 },
-  },
-  {
-    overheadShot: SHOTS.gaitTurnOverhead,
-    pipShot: SHOTS.gaitTurnPip,
-    title: "Turn in Place",
-    vectorLabel: "VX 0.0 · VY 0.0 · YAW +1.0",
-    command: { vx: 0, vy: 0, yawRate: 1 },
-  },
-  {
-    overheadShot: SHOTS.gaitCurveOverhead,
-    pipShot: SHOTS.gaitCurvePip,
+    shot: SHOTS.gaitCurveOverhead,
     title: "Walking While Turning",
     vectorLabel: "VX +0.6 · VY -0.4 · YAW +0.8",
-    command: { vx: 0.6, vy: -0.4, yawRate: 0.8 },
+    storyText:
+      "Blending translation with yaw rate unlocks smooth curved holonomic arcs.",
   },
 ];
 
@@ -150,19 +131,8 @@ function CrawlBeat() {
         <ChapterTag index="05" label="Walking & Gaits" detail="Crawl" />
       </div>
 
-      <div style={{ position: "absolute", bottom: 168, left: 68 }}>
-        <HubEffectsCard
-          title="Rear Hub · Foot Contact"
-          light={GAIT_LIGHT_COLORS.crawl}
-          matrix={contactMatrix}
-          soundLabel="gait-crawl"
-          soundActive={frame >= 10 && frame <= 36}
-        />
-      </div>
-
       <StoryCaption
-        topic="Static Crawl"
-        text="Early crawl gaits waddled side-to-side and paused between every leg. Solving for the smallest shift into the 3-foot triangle — and blending forward glide into each swing — made static walking smooth."
+        text="The body shifts into each three-foot support triangle while gliding forward mid-swing."
         durationInFrames={CRAWL_FRAMES}
       />
     </AbsoluteFill>
@@ -397,8 +367,7 @@ function SquareUpBeat() {
       </div>
 
       <StoryCaption
-        topic="Stance Recovery"
-        text="Stopping mid-walk or starting from an arbitrary stance leaves the feet staggered. Auto square-up fits the nearest neutral rectangle, shifts weight into each 3-foot triangle, and steps out-of-square legs home one by one."
+        text="Auto square-up fits the nearest neutral stance and steps staggered legs home one by one."
         durationInFrames={SQUARE_UP_FRAMES}
       />
     </AbsoluteFill>
@@ -406,20 +375,21 @@ function SquareUpBeat() {
 }
 
 function TrotBeat() {
-  const frame = useCurrentFrame();
-
   return (
     <AbsoluteFill>
       <Sequence from={10}>
         <HubSoundCue tones={TROT_START_TONES} volume={0.45} />
       </Sequence>
 
-      <SplitFrame
-        left={<FootageSlot shot={SHOTS.gaitTrotPrimary} />}
-        right={<FootageSlot shot={SHOTS.gaitTrotSide} />}
-        ratio={0.56}
-        paddingBottom={148}
-      />
+      <Sequence from={0} durationInFrames={TROT_CUT_FRAME}>
+        <FootageSlot shot={SHOTS.gaitTrotPrimary} />
+      </Sequence>
+      <Sequence
+        from={TROT_CUT_FRAME}
+        durationInFrames={TROT_FRAMES - TROT_CUT_FRAME}
+      >
+        <FootageSlot shot={SHOTS.gaitTrotSide} />
+      </Sequence>
 
       <div style={{ position: "absolute", top: 68, left: 68 }}>
         <ChapterTag
@@ -430,21 +400,9 @@ function TrotBeat() {
         />
       </div>
 
-      <div style={{ position: "absolute", bottom: 168, right: 68 }}>
-        <FadeSlide delayFrames={6} distance={10}>
-          <HubEffectsCard
-            title="Front Hub · Trot Mode"
-            light={GAIT_LIGHT_COLORS.trot}
-            matrix={GAIT_TYPE_MATRICES.trot}
-            soundLabel="gait-trot"
-            soundActive={frame >= 10 && frame <= 36}
-          />
-        </FadeSlide>
-      </div>
-
       <StoryCaption
-        topic="2-Foot Pose Fit & Envelopes"
-        text="Trotting on two diagonal feet broke our 4-foot pose estimator and needed a faster stride than crawling. Fitting the body to grounded feet only and giving crawl and trot separate walk envelopes unlocked smooth diagonal trotting."
+        scrim
+        text="Diagonal leg pairs lift together with a dedicated trot envelope and 2-foot pose fit."
         durationInFrames={TROT_FRAMES}
       />
     </AbsoluteFill>
@@ -458,11 +416,9 @@ function OmniManeuverBeat({
   readonly maneuver: OmniManeuver;
   readonly idx: number;
 }) {
-  const dirMatrix = getGaitDirectionMatrix(maneuver.command, "trot");
-
   return (
     <AbsoluteFill>
-      <FootageSlot shot={maneuver.overheadShot} />
+      <FootageSlot shot={maneuver.shot} />
 
       <div style={{ position: "absolute", top: 68, left: 68 }}>
         <ChapterTag
@@ -473,24 +429,6 @@ function OmniManeuverBeat({
         />
       </div>
 
-      {/* Synchronized 3/4 PIP positioned cleanly above the bottom story caption */}
-      <div
-        style={{
-          position: "absolute",
-          right: 68,
-          bottom: 164,
-          width: 420,
-          height: 236,
-          borderRadius: THEME.radius.lg,
-          overflow: "hidden",
-          border: `1px solid ${THEME.colors.borderStrong}`,
-          boxShadow: "0 20px 50px rgba(0,0,0,0.55)",
-        }}
-      >
-        <FootageSlot shot={maneuver.pipShot} compact showTimecode={false} />
-      </div>
-
-      {/* Bottom-left above caption: real Hub Direction Matrix + progress dots */}
       <div
         style={{
           position: "absolute",
@@ -498,34 +436,39 @@ function OmniManeuverBeat({
           bottom: 164,
           display: "flex",
           flexDirection: "column",
+          alignItems: "flex-start",
           gap: 12,
         }}
       >
         <FadeSlide delayFrames={4} distance={10}>
-          <HubEffectsCard
-            title={maneuver.vectorLabel}
-            light={GAIT_LIGHT_COLORS.trot}
-            matrix={dirMatrix}
-          />
+          <div
+            style={{
+              display: "inline-flex",
+              fontFamily: THEME.monoFamily,
+              fontSize: 13,
+              fontWeight: 600,
+              letterSpacing: "0.08em",
+              color: THEME.colors.foreground,
+              backgroundColor: THEME.colors.scrim,
+              border: `1px solid ${THEME.colors.border}`,
+              borderRadius: THEME.radius.pill,
+              padding: "6px 14px",
+            }}
+          >
+            {maneuver.vectorLabel}
+          </div>
         </FadeSlide>
 
-        <div style={{ display: "flex", gap: 10 }}>
-          {OMNI_MANEUVERS.map((item, dotIdx) => (
-            <div
-              key={item.overheadShot.id}
-              style={{
-                height: 6,
-                width: dotIdx === idx ? 44 : 14,
-                borderRadius: THEME.radius.pill,
-                backgroundColor:
-                  dotIdx === idx
-                    ? THEME.colors.primary
-                    : "rgba(255,255,255,0.24)",
-              }}
-            />
-          ))}
-        </div>
+        <FadeSlide delayFrames={6} distance={10}>
+          <ShotProgressIndicator current={idx} total={OMNI_MANEUVERS.length} />
+        </FadeSlide>
       </div>
+
+      <StoryCaption
+        scrim
+        text={maneuver.storyText}
+        durationInFrames={OMNI_BEAT_FRAMES}
+      />
     </AbsoluteFill>
   );
 }
@@ -548,32 +491,13 @@ export function GaitsScene() {
       </Sequence>
       {OMNI_MANEUVERS.map((maneuver, idx) => (
         <Sequence
-          key={maneuver.overheadShot.id}
+          key={maneuver.shot.id}
           from={omniStart + idx * OMNI_BEAT_FRAMES}
           durationInFrames={OMNI_BEAT_FRAMES}
         >
           <OmniManeuverBeat maneuver={maneuver} idx={idx} />
         </Sequence>
       ))}
-      <Sequence from={omniStart} durationInFrames={OMNI_STORY_FRAMES}>
-        <StoryCaption
-          scrim
-          topic="Holonomic Stride"
-          text="The same symmetric foothold planner drives sideways strafing and 45° diagonal walking — with damped IMU leveling trim keeping the chassis flat."
-          durationInFrames={OMNI_STORY_FRAMES}
-        />
-      </Sequence>
-      <Sequence
-        from={omniStart + OMNI_STORY_FRAMES}
-        durationInFrames={OMNI_STORY_FRAMES}
-      >
-        <StoryCaption
-          scrim
-          topic="Turning & Curves"
-          text="Blending yaw rate into the stride gives zero-radius turns in place and smooth curved arcs, while the hub LEDs show live direction and foot contact."
-          durationInFrames={OMNI_STORY_FRAMES}
-        />
-      </Sequence>
     </AbsoluteFill>
   );
 }

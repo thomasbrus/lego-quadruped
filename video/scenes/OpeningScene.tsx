@@ -96,9 +96,8 @@ export function OpeningScene() {
               maxWidth: 960,
             }}
           >
-            After two earlier prototypes, I started over from scratch — 12 LEGO
-            motors, 2 hubs, and a browser app modeling every part, joint, and
-            gait from the ground up.
+            Built from scratch — 12 LEGO motors, 2 hubs, and a browser app
+            modeling every part, joint, and gait.
           </div>
         </FadeSlide>
       </div>

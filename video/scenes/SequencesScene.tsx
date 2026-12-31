@@ -12,7 +12,7 @@ import { HubSoundCue } from "../components/HubSoundCue";
 import {
   ChapterTag,
   FadeSlide,
-  SplitFrame,
+  ShotProgressIndicator,
   StoryCaption,
 } from "../components/MotionPrimitives";
 import { SHOTS, seconds, type ShotSpec } from "../shots";
@@ -26,10 +26,9 @@ interface ScheduledSoundCue {
 interface SequenceShowcaseBeat {
   readonly primaryShot: ShotSpec;
   readonly secondaryShot: ShotSpec;
-  readonly splitRatio: number;
   readonly name: string;
-  readonly storyTopic: string;
   readonly storyText: string;
+  readonly showHubCard?: boolean;
   readonly soundLabel: string;
   readonly sounds: readonly ScheduledSoundCue[];
   readonly hubStateAtFrame: (frame: number) => {
@@ -38,7 +37,8 @@ interface SequenceShowcaseBeat {
   };
 }
 
-const BEAT_DURATION = seconds(6);
+const BEAT_DURATION = seconds(8);
+const ANGLE_CUT_FRAME = seconds(4);
 
 // Colors match src/robot/sequence-catalog.ts exactly
 const LIGHT_GREEN: HubLightColor = { h: 135, s: 90, v: 90 };
@@ -51,21 +51,19 @@ const SEQUENCE_BEATS: readonly SequenceShowcaseBeat[] = [
   {
     primaryShot: SHOTS.seqPushupsSide,
     secondaryShot: SHOTS.seqPushupsFront34,
-    splitRatio: 0.54,
     name: "Push-Ups",
-    storyTopic: "Telemetry-Driven Steps",
     storyText:
-      "Multi-step routines run off live motor telemetry, not blind timers — tracking pending moves so each dip and pitch-up actually settles on real hardware.",
+      "Each step waits on live motor telemetry instead of blind timers.",
     soundLabel: "dip → lift → done",
     sounds: [
-      { fromFrame: 14, cue: "dip" },
-      { fromFrame: 56, cue: "lift" },
-      { fromFrame: 98, cue: "dip" },
-      { fromFrame: 140, cue: "done" },
+      { fromFrame: 18, cue: "dip" },
+      { fromFrame: 76, cue: "lift" },
+      { fromFrame: 134, cue: "dip" },
+      { fromFrame: 190, cue: "done" },
     ],
     hubStateAtFrame: (frame) => {
-      if (frame >= 140) return { light: LIGHT_GREEN, expression: "happy" };
-      const isLift = frame >= 56 && frame < 98;
+      if (frame >= 190) return { light: LIGHT_GREEN, expression: "happy" };
+      const isLift = frame >= 76 && frame < 134;
       return {
         light: isLift ? LIGHT_GREEN : LIGHT_AMBER,
         expression: "alert",
@@ -75,17 +73,15 @@ const SEQUENCE_BEATS: readonly SequenceShowcaseBeat[] = [
   {
     primaryShot: SHOTS.seqWaveFront34,
     secondaryShot: SHOTS.seqWaveFront,
-    splitRatio: 0.54,
     name: "Wave",
-    storyTopic: "3-Leg Stability",
     storyText:
-      "Lifting a paw without tipping meant computing real center of mass from BrickLink part weights, shifting into the three-foot triangle first, and locking the body still while waving.",
+      "Weight shifts into the three-foot triangle before lifting a paw to wave.",
     soundLabel: "wave-lift → wave-a → wave-b",
     sounds: [
-      { fromFrame: 16, cue: "wave-lift" },
-      { fromFrame: 60, cue: "wave-a" },
-      { fromFrame: 102, cue: "wave-b" },
-      { fromFrame: 142, cue: "wave-a" },
+      { fromFrame: 20, cue: "wave-lift" },
+      { fromFrame: 80, cue: "wave-a" },
+      { fromFrame: 136, cue: "wave-b" },
+      { fromFrame: 188, cue: "wave-a" },
     ],
     hubStateAtFrame: () => ({
       light: LIGHT_GREEN,
@@ -95,17 +91,16 @@ const SEQUENCE_BEATS: readonly SequenceShowcaseBeat[] = [
   {
     primaryShot: SHOTS.seqCircleSwayFront34,
     secondaryShot: SHOTS.seqCircleSwayOverhead,
-    splitRatio: 0.56,
     name: "Circle Sway",
-    storyTopic: "Hub Matrix & Audio",
     storyText:
-      "Both hubs face opposite ways on the chassis, so each 5×5 LED matrix rotates its expression by its mounted yaw — paired with step-synced hub speaker cues.",
+      "Both 5×5 LED matrices auto-rotate to match their mounting, synced with hub audio.",
+    showHubCard: true,
     soundLabel: "sway-low → mid → high",
     sounds: [
-      { fromFrame: 14, cue: "sway-low" },
-      { fromFrame: 54, cue: "sway-mid" },
-      { fromFrame: 96, cue: "sway-high" },
-      { fromFrame: 136, cue: "sway-mid" },
+      { fromFrame: 18, cue: "sway-low" },
+      { fromFrame: 72, cue: "sway-mid" },
+      { fromFrame: 128, cue: "sway-high" },
+      { fromFrame: 182, cue: "sway-mid" },
     ],
     hubStateAtFrame: (frame) => {
       const palette = [
@@ -124,18 +119,16 @@ const SEQUENCE_BEATS: readonly SequenceShowcaseBeat[] = [
   {
     primaryShot: SHOTS.seqStretchSide,
     secondaryShot: SHOTS.seqStretchFront34,
-    splitRatio: 0.54,
     name: "Stretch",
-    storyTopic: "Safe Stopping",
     storyText:
-      "Hitting stop mid-sequence won't leave the robot frozen off-balance — it falls back to the last reachable grounded pose and squares its stance.",
+      "Stopping mid-sequence falls back to a safe grounded pose and squares up.",
     soundLabel: "stretch-out → yawn",
     sounds: [
-      { fromFrame: 16, cue: "stretch-out" },
-      { fromFrame: 94, cue: "yawn" },
+      { fromFrame: 22, cue: "stretch-out" },
+      { fromFrame: 128, cue: "yawn" },
     ],
     hubStateAtFrame: (frame) => ({
-      light: frame < 94 ? LIGHT_CYAN : LIGHT_BLUE,
+      light: frame < 128 ? LIGHT_CYAN : LIGHT_BLUE,
       expression: "sleepy",
     }),
   },
@@ -158,12 +151,15 @@ function SequenceBeatView({
 
   return (
     <AbsoluteFill>
-      <SplitFrame
-        left={<FootageSlot shot={beat.primaryShot} />}
-        right={<FootageSlot shot={beat.secondaryShot} />}
-        ratio={beat.splitRatio}
-        paddingBottom={148}
-      />
+      <Sequence from={0} durationInFrames={ANGLE_CUT_FRAME}>
+        <FootageSlot shot={beat.primaryShot} />
+      </Sequence>
+      <Sequence
+        from={ANGLE_CUT_FRAME}
+        durationInFrames={BEAT_DURATION - ANGLE_CUT_FRAME}
+      >
+        <FootageSlot shot={beat.secondaryShot} />
+      </Sequence>
 
       {beat.sounds.map((scheduled) => (
         <Sequence
@@ -196,37 +192,24 @@ function SequenceBeatView({
         }}
       >
         <FadeSlide delayFrames={6} distance={10}>
-          <div style={{ display: "flex", gap: 10 }}>
-            {SEQUENCE_BEATS.map((item, dotIdx) => (
-              <div
-                key={item.primaryShot.id}
-                style={{
-                  height: 6,
-                  width: dotIdx === idx ? 44 : 14,
-                  borderRadius: THEME.radius.pill,
-                  backgroundColor:
-                    dotIdx === idx
-                      ? THEME.colors.primary
-                      : "rgba(255,255,255,0.24)",
-                }}
-              />
-            ))}
-          </div>
+          <ShotProgressIndicator current={idx} total={SEQUENCE_BEATS.length} />
         </FadeSlide>
 
-        <FadeSlide delayFrames={6} distance={10}>
-          <HubEffectsCard
-            title={`Hub Matrix · ${expression}`}
-            light={light}
-            matrix={matrix}
-            soundLabel={beat.soundLabel}
-            soundActive={isSoundActive}
-          />
-        </FadeSlide>
+        {beat.showHubCard ? (
+          <FadeSlide delayFrames={6} distance={10}>
+            <HubEffectsCard
+              title={`Hub Matrix · ${expression}`}
+              light={light}
+              matrix={matrix}
+              soundLabel={beat.soundLabel}
+              soundActive={isSoundActive}
+            />
+          </FadeSlide>
+        ) : null}
       </div>
 
       <StoryCaption
-        topic={beat.storyTopic}
+        scrim
         text={beat.storyText}
         durationInFrames={BEAT_DURATION}
       />

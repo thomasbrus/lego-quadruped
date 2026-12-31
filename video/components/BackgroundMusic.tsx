@@ -150,30 +150,30 @@ function buildVolumeKeyframes(totalFrames: number): readonly VolumeKeyframe[] {
 
     // Architecture: tuck softly behind hardware footage, data flow & calibration-done chime
     { frame: sceneFrame("architecture", 0.2), level: 0.62 },
-    { frame: sceneFrame("architecture", 25.0), level: 0.62 },
+    { frame: sceneFrame("architecture", 31.0), level: 0.62 },
 
     // Body Pose: understated during single-axis demos, lift on Combined 6-DOF Hero
     { frame: sceneFrame("bodyPose", 0.5), level: 0.64 },
-    { frame: sceneFrame("bodyPose", 16.0), level: 0.66 },
-    { frame: sceneFrame("bodyPose", 17.2), level: 0.95 },
-    { frame: sceneFrame("bodyPose", 24.8), level: 0.82 },
+    { frame: sceneFrame("bodyPose", 19.0), level: 0.66 },
+    { frame: sceneFrame("bodyPose", 20.2), level: 0.95 },
+    { frame: sceneFrame("bodyPose", 28.8), level: 0.82 },
 
     // Gamepad: steady mid-level, slight lift when switching to Walk mode
     { frame: sceneFrame("gamepad", 0.5), level: 0.72 },
-    { frame: sceneFrame("gamepad", 6.6), level: 0.74 },
-    { frame: sceneFrame("gamepad", 7.4), level: 0.86 },
-    { frame: sceneFrame("gamepad", 13.0), level: 0.75 },
+    { frame: sceneFrame("gamepad", 7.6), level: 0.74 },
+    { frame: sceneFrame("gamepad", 8.4), level: 0.86 },
+    { frame: sceneFrame("gamepad", 15.0), level: 0.75 },
 
     // Sequences: duck low so all 14 robot hub bleeps take the foreground
     { frame: sceneFrame("sequences", -0.2), level: 0.44 },
-    { frame: sceneFrame("sequences", 23.2), level: 0.44 },
+    { frame: sceneFrame("sequences", 31.2), level: 0.44 },
 
     // Gaits: calm for Crawl & Square-Up, lift for Trot & Omnidirectional climax
     { frame: sceneFrame("gaits", 0.6), level: 0.66 },
-    { frame: sceneFrame("gaits", 15.4), level: 0.7 },
-    { frame: sceneFrame("gaits", 16.4), level: 0.92 },
-    { frame: sceneFrame("gaits", 24.2), level: 1.0 },
-    { frame: sceneFrame("gaits", 38.8), level: 0.88 },
+    { frame: sceneFrame("gaits", 19.4), level: 0.7 },
+    { frame: sceneFrame("gaits", 20.4), level: 0.92 },
+    { frame: sceneFrame("gaits", 28.2), level: 1.0 },
+    { frame: sceneFrame("gaits", 42.8), level: 0.88 },
 
     // Outro: settle gently for Handshake & Summary Card, then fade to silence
     { frame: sceneFrame("outro", 0.8), level: 0.74 },

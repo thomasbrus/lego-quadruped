@@ -38,9 +38,9 @@ import { sampleTurnInPlaceSimulation } from "../components/turnInPlaceSimulation
 import { SCENE_DURATIONS, SHOTS, seconds } from "../shots";
 import { THEME } from "../theme";
 
-const BEAT_ONE_FRAMES = seconds(6.5);
-const BEAT_TWO_FRAMES = seconds(6.5);
-const BEAT_THREE_FRAMES = seconds(7);
+const BEAT_ONE_FRAMES = seconds(8);
+const BEAT_TWO_FRAMES = seconds(8);
+const BEAT_THREE_FRAMES = seconds(8);
 const BEAT_FOUR_FRAMES =
   SCENE_DURATIONS.architecture -
   BEAT_ONE_FRAMES -
@@ -78,16 +78,16 @@ const HOME_DONE_TONES = getCalibrationSoundCueTones("calibration-done");
 const SETUP_CAMERA_TARGET = [0, 11, 0] as const;
 const INITIAL_CAMERA_ORBIT_RAD = -Math.PI * 0.25;
 
-// Beat 4 (180 frames = 6.0s): mirrors the app's /setup wizard on the robot's back:
+// Beat 4 (240 frames = 8.0s): mirrors the app's /setup wizard on the robot's back:
 // 1. Zero hips from off-center angles to 0°
 // 2. Drive all 8 leg sliders outward at constant speed until stalled against outer stops
 // 3. Reset encoders at the stops and move all 8 sliders smoothly back to neutral
-const HIPS_MOVE_START = 10;
-const HIPS_MOVE_END = 42;
-const HOME_SLIDERS_START = 52;
-const HOME_SLIDERS_STALL_END = 100;
-const HOME_RETURN_START = 115;
-const HOME_RETURN_END = 155;
+const HIPS_MOVE_START = 16;
+const HIPS_MOVE_END = 56;
+const HOME_SLIDERS_START = 70;
+const HOME_SLIDERS_STALL_END = 132;
+const HOME_RETURN_START = 152;
+const HOME_RETURN_END = 204;
 
 const NOMINAL_FEET = computeNominalWorldFeet(DEFAULT_ROBOT_CONFIG);
 const NEUTRAL_SOLUTION = solveRobotBodyPose(
@@ -289,8 +289,7 @@ function SetupCalibrationBeat() {
         paddingBottom={148}
       />
       <StoryCaption
-        topic="Setup & Calibration"
-        text="Because LEGO has no limit switches, every session starts on its back in the dashboard's guided setup: zero the hips, stall-home all eight leg sliders against their stops, return to neutral, and zero the IMU."
+        text="No limit switches: guided setup zeros the hips, stall-homes all eight sliders, and calibrates the IMU."
         durationInFrames={BEAT_FOUR_FRAMES}
       />
     </>
@@ -344,8 +343,7 @@ export function ArchitectureScene() {
           paddingBottom={148}
         />
         <StoryCaption
-          topic="A True Quadruped"
-          text="Most LEGO walkers are simple toys — this is a true quadruped, supporting the same 6-DOF poses, sequences, and omnidirectional gaits as Boston Dynamics Spot. Zero custom parts: just 2 hubs, 12 motors, and a lot of work just to lift its own weight and walk."
+          text="Zero custom parts: 2 hubs, 12 LEGO motors, and full 6-DOF inverse kinematics."
           durationInFrames={BEAT_ONE_FRAMES}
         />
       </Sequence>
@@ -374,8 +372,7 @@ export function ArchitectureScene() {
           paddingBottom={148}
         />
         <StoryCaption
-          topic="One Brain Over Bluetooth"
-          text="Instead of splitting code across two hubs, one browser dashboard drives both Pybricks hubs live over Bluetooth — running real inverse kinematics and stability math while syncing every joint, hub light, 5×5 LED face, and sound cue to the 3D twin."
+          text="One browser dashboard drives both Pybricks hubs over Bluetooth, synced live to the 3D twin."
           durationInFrames={BEAT_TWO_FRAMES}
         />
       </Sequence>
@@ -399,8 +396,7 @@ export function ArchitectureScene() {
           }
         />
         <StoryCaption
-          topic="Closed-Loop Control"
-          text="Commands stream from the dashboard to both hubs via pybricks-direct — motor targets, lights, LED matrices, and sounds — while live telemetry broadcasts angles, load, battery, and IMU tilt right back."
+          text="Motor targets, lights, and sounds stream out while encoders and IMU tilt stream back."
           durationInFrames={BEAT_THREE_FRAMES}
         />
       </Sequence>

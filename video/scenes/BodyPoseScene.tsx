@@ -15,23 +15,40 @@ import { THEME } from "../theme";
 
 const NEUTRAL_POSE = createNeutralBodyPose(DEFAULT_ROBOT_CONFIG);
 
-const TRANSLATE_FRAMES = seconds(8.5);
-const ROTATE_FRAMES = seconds(8.5);
-const COMPOUND_FRAMES = seconds(9);
+const TRANSLATE_FRAMES = seconds(10);
+const ROTATE_FRAMES = seconds(10);
+const COMPOUND_FRAMES = seconds(10);
+const FIXED_CAMERA_ORBIT_RAD = -Math.PI * 0.25;
+
+/**
+ * Evaluates a single smooth back-and-forth sine pulse for axis `slot` out of 3
+ * sequential slots, returning 0 outside its slot so each axis is demonstrated
+ * cleanly one at a time within the robot's IK workspace.
+ */
+function sampleAxisPulse(
+  frame: number,
+  totalFrames: number,
+  slot: 0 | 1 | 2,
+  amplitude: number
+): number {
+  const slotDuration = totalFrames / 3;
+  const localT = (frame - slot * slotDuration) / slotDuration;
+  if (localT <= 0 || localT >= 1) return 0;
+  return Math.sin(localT * Math.PI * 2) * amplitude;
+}
 
 function TranslationBeat() {
   const frame = useCurrentFrame();
   const telemetry = useTelemetryFrame(SHOTS.poseTranslatePrimary);
-  const phase = (frame / TRANSLATE_FRAMES) * Math.PI * 2;
   const x = telemetry
     ? telemetry.solution.bodyPose.position.x - NEUTRAL_POSE.position.x
-    : Math.sin(phase) * 1.8;
+    : sampleAxisPulse(frame, TRANSLATE_FRAMES, 0, 1.6);
   const y = telemetry
     ? telemetry.solution.bodyPose.position.y - NEUTRAL_POSE.position.y
-    : Math.sin(phase * 1.5 - 0.8) * 1.9;
+    : sampleAxisPulse(frame, TRANSLATE_FRAMES, 1, 2.4);
   const z = telemetry
     ? telemetry.solution.bodyPose.position.z - NEUTRAL_POSE.position.z
-    : Math.sin(phase * 0.8 + 0.5) * 1.5;
+    : sampleAxisPulse(frame, TRANSLATE_FRAMES, 2, 1.2);
 
   return (
     <AbsoluteFill>
@@ -43,10 +60,10 @@ function TranslationBeat() {
             groundedFeet={telemetry?.frame.groundedFeet}
             hubIndicators={telemetry?.frame.hubs}
             poseOffset={{ x, y, z }}
-            orbitAngleRad={-Math.PI * 0.28}
+            orbitAngleRad={FIXED_CAMERA_ORBIT_RAD}
             cameraRadius={96}
-            cameraHeight={46}
-            zoom={1.08}
+            cameraHeight={44}
+            zoom={1.1}
             showAxes
             badge="3D Twin · XYZ"
           />
@@ -69,7 +86,7 @@ function TranslationBeat() {
               value: x,
               min: -2.5,
               max: 2.5,
-              active: Math.abs(x) > 0.6,
+              active: Math.abs(x) > 0.15,
             },
             {
               label: "Y",
@@ -77,7 +94,7 @@ function TranslationBeat() {
               value: y,
               min: -2.5,
               max: 2.5,
-              active: Math.abs(y) > 0.6,
+              active: Math.abs(y) > 0.15,
             },
             {
               label: "Z",
@@ -85,15 +102,14 @@ function TranslationBeat() {
               value: z,
               min: -2.5,
               max: 2.5,
-              active: Math.abs(z) > 0.6,
+              active: Math.abs(z) > 0.15,
             },
           ]}
         />
       </div>
 
       <StoryCaption
-        topic="Coordinated Speeds"
-        text="With all four feet planted, inverse kinematics shifts the body in X, Y, and Z. Because worm sliders and hip turntables run at very different speeds, per-motor speed scaling and a 350°/s hip cap keep all 12 motors arriving together."
+        text="All four feet stay planted while inverse kinematics shifts the body in X, Y, and Z."
         durationInFrames={TRANSLATE_FRAMES}
       />
     </AbsoluteFill>
@@ -103,16 +119,15 @@ function TranslationBeat() {
 function RotationBeat() {
   const frame = useCurrentFrame();
   const telemetry = useTelemetryFrame(SHOTS.poseRotatePrimary);
-  const phase = (frame / ROTATE_FRAMES) * Math.PI * 2;
   const roll = telemetry
     ? telemetry.solution.bodyPose.orientation.roll
-    : Math.sin(phase) * 5.0;
+    : sampleAxisPulse(frame, ROTATE_FRAMES, 0, 5.5);
   const pitch = telemetry
     ? telemetry.solution.bodyPose.orientation.pitch
-    : Math.sin(phase * 1.2 - 1.1) * 3.0;
+    : sampleAxisPulse(frame, ROTATE_FRAMES, 1, 2.8);
   const yaw = telemetry
     ? telemetry.solution.bodyPose.orientation.yaw
-    : Math.sin(phase * 0.9 + 0.7) * 9.5;
+    : sampleAxisPulse(frame, ROTATE_FRAMES, 2, 9.0);
 
   return (
     <AbsoluteFill>
@@ -124,10 +139,10 @@ function RotationBeat() {
             groundedFeet={telemetry?.frame.groundedFeet}
             hubIndicators={telemetry?.frame.hubs}
             poseOffset={{ roll, pitch, yaw }}
-            orbitAngleRad={-Math.PI * 0.22}
+            orbitAngleRad={FIXED_CAMERA_ORBIT_RAD}
             cameraRadius={96}
-            cameraHeight={42}
-            zoom={1.08}
+            cameraHeight={44}
+            zoom={1.1}
             showAxes
             badge="3D Twin · RPY"
           />
@@ -155,7 +170,7 @@ function RotationBeat() {
               value: roll,
               min: -8,
               max: 8,
-              active: Math.abs(roll) > 1.5,
+              active: Math.abs(roll) > 0.4,
             },
             {
               label: "PITCH",
@@ -163,7 +178,7 @@ function RotationBeat() {
               value: pitch,
               min: -6,
               max: 6,
-              active: Math.abs(pitch) > 1.2,
+              active: Math.abs(pitch) > 0.3,
             },
             {
               label: "YAW",
@@ -171,15 +186,14 @@ function RotationBeat() {
               value: yaw,
               min: -14,
               max: 14,
-              active: Math.abs(yaw) > 3.0,
+              active: Math.abs(yaw) > 0.8,
             },
           ]}
         />
       </div>
 
       <StoryCaption
-        topic="Safety Margins"
-        text="Roll, pitch, and yaw run through the same coupled solver. We capped hips at ±30° so absolute encoders always boot with safe margin, and switched emergency stop from coast to brake so backdrivable hips stop sagging."
+        text="Roll, pitch, and yaw run through the same coupled solver, with ±30° hip caps and brake stops."
         durationInFrames={ROTATE_FRAMES}
       />
     </AbsoluteFill>
@@ -192,22 +206,22 @@ function CompoundBeat() {
   const phase = (frame / COMPOUND_FRAMES) * Math.PI * 2;
   const x = telemetry
     ? telemetry.solution.bodyPose.position.x - NEUTRAL_POSE.position.x
-    : Math.sin(phase) * 1.4;
+    : Math.sin(phase) * 0.65;
   const y = telemetry
     ? telemetry.solution.bodyPose.position.y - NEUTRAL_POSE.position.y
-    : Math.cos(phase) * 1.6;
+    : Math.cos(phase) * 1.1;
   const z = telemetry
     ? telemetry.solution.bodyPose.position.z - NEUTRAL_POSE.position.z
-    : Math.sin(phase * 2) * 1.0;
+    : Math.sin(phase * 2) * 0.35;
   const roll = telemetry
     ? telemetry.solution.bodyPose.orientation.roll
-    : Math.cos(phase) * 4.0;
+    : Math.cos(phase) * 2.0;
   const pitch = telemetry
     ? telemetry.solution.bodyPose.orientation.pitch
-    : Math.sin(phase) * 2.6;
+    : Math.sin(phase) * 1.1;
   const yaw = telemetry
     ? telemetry.solution.bodyPose.orientation.yaw
-    : Math.sin(phase * 1.5) * 8.0;
+    : Math.sin(phase * 1.5) * 3.8;
 
   return (
     <AbsoluteFill>
@@ -240,7 +254,7 @@ function CompoundBeat() {
           groundedFeet={telemetry?.frame.groundedFeet}
           hubIndicators={telemetry?.frame.hubs}
           poseOffset={{ x, y, z, roll, pitch, yaw }}
-          orbitAngleRad={-Math.PI * 0.25}
+          orbitAngleRad={FIXED_CAMERA_ORBIT_RAD}
           cameraRadius={96}
           cameraHeight={44}
           zoom={1.15}
@@ -250,79 +264,9 @@ function CompoundBeat() {
         />
       </div>
 
-      <div
-        style={{
-          position: "absolute",
-          bottom: 164,
-          right: 68,
-          display: "flex",
-          gap: 16,
-        }}
-      >
-        <AxisTelemetryCard
-          title="Translation"
-          axes={[
-            {
-              label: "X",
-              unit: "studs",
-              value: x,
-              min: -2.5,
-              max: 2.5,
-              active: true,
-            },
-            {
-              label: "Y",
-              unit: "studs",
-              value: y,
-              min: -2.5,
-              max: 2.5,
-              active: true,
-            },
-            {
-              label: "Z",
-              unit: "studs",
-              value: z,
-              min: -2.5,
-              max: 2.5,
-              active: true,
-            },
-          ]}
-        />
-        <AxisTelemetryCard
-          title="Rotation"
-          axes={[
-            {
-              label: "ROLL",
-              unit: "deg",
-              value: roll,
-              min: -8,
-              max: 8,
-              active: true,
-            },
-            {
-              label: "PITCH",
-              unit: "deg",
-              value: pitch,
-              min: -6,
-              max: 6,
-              active: true,
-            },
-            {
-              label: "YAW",
-              unit: "deg",
-              value: yaw,
-              min: -14,
-              max: 14,
-              active: true,
-            },
-          ]}
-        />
-      </div>
-
       <StoryCaption
         scrim
-        topic="Trajectory Planning"
-        text="Jumping directly between extreme poses in motor space caused feet to lift or drag across the floor. Now the planner samples the path first and routes through neutral whenever predicted foot slip gets too high."
+        text="Combining all six axes keeps every foot locked to the floor simultaneously."
         durationInFrames={COMPOUND_FRAMES}
       />
     </AbsoluteFill>
@@ -330,18 +274,18 @@ function CompoundBeat() {
 }
 
 export function BodyPoseScene() {
+  const rotateStart = TRANSLATE_FRAMES;
+  const compoundStart = rotateStart + ROTATE_FRAMES;
+
   return (
     <AbsoluteFill style={{ backgroundColor: THEME.colors.background }}>
       <Sequence from={0} durationInFrames={TRANSLATE_FRAMES}>
         <TranslationBeat />
       </Sequence>
-      <Sequence from={TRANSLATE_FRAMES} durationInFrames={ROTATE_FRAMES}>
+      <Sequence from={rotateStart} durationInFrames={ROTATE_FRAMES}>
         <RotationBeat />
       </Sequence>
-      <Sequence
-        from={TRANSLATE_FRAMES + ROTATE_FRAMES}
-        durationInFrames={COMPOUND_FRAMES}
-      >
+      <Sequence from={compoundStart} durationInFrames={COMPOUND_FRAMES}>
         <CompoundBeat />
       </Sequence>
     </AbsoluteFill>

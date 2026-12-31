@@ -1,15 +1,11 @@
 import { AbsoluteFill, Sequence, useCurrentFrame } from "remotion";
-import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import { GamepadVisualizer } from "@/components/controls/gamepad-visualizer";
 import { toGamepadSnapshot } from "@/hubs";
 import {
   GAMEPAD_MAPPED_INPUTS,
-  evaluateGamepadPose,
   type GamepadButtonSnapshot,
   type GamepadSnapshot,
 } from "@/lib/gamepad";
-import { computeNominalWorldFeet } from "@/robot";
-import { DigitalTwinView } from "../components/DigitalTwinView";
 import { FootageSlot } from "../components/FootageSlot";
 import {
   ChapterTag,
@@ -20,7 +16,7 @@ import { useTelemetryFrame } from "../components/useTelemetryFrame";
 import { SCENE_DURATIONS, SHOTS, seconds } from "../shots";
 import { THEME } from "../theme";
 
-const BEAT_ONE_FRAMES = seconds(7);
+const BEAT_ONE_FRAMES = seconds(8);
 const BEAT_TWO_FRAMES = SCENE_DURATIONS.gamepad - BEAT_ONE_FRAMES;
 
 function createSyntheticGamepad(frame: number): GamepadSnapshot {
@@ -51,8 +47,6 @@ function createSyntheticGamepad(frame: number): GamepadSnapshot {
   };
 }
 
-const NOMINAL_FEET = computeNominalWorldFeet(DEFAULT_ROBOT_CONFIG);
-
 export function GamepadScene() {
   const frame = useCurrentFrame();
   const telemetry = useTelemetryFrame(SHOTS.gamepadLive);
@@ -62,11 +56,6 @@ export function GamepadScene() {
   const gamepad =
     toGamepadSnapshot(telemetry?.frame.gamepad ?? null) ??
     createSyntheticGamepad(frame);
-  const liveBodyPose = evaluateGamepadPose(
-    gamepad,
-    DEFAULT_ROBOT_CONFIG,
-    NOMINAL_FEET
-  );
 
   return (
     <AbsoluteFill style={{ backgroundColor: THEME.colors.background }}>
@@ -74,32 +63,6 @@ export function GamepadScene() {
 
       <div style={{ position: "absolute", top: 68, left: 68 }}>
         <ChapterTag index="03" label="Gamepad Control" />
-      </div>
-
-      <div
-        style={{
-          position: "absolute",
-          top: 68,
-          right: 68,
-          width: 440,
-          height: 270,
-          borderRadius: THEME.radius.lg,
-          overflow: "hidden",
-          border: `1px solid ${THEME.colors.borderStrong}`,
-          boxShadow: "0 24px 60px rgba(0,0,0,0.6)",
-        }}
-      >
-        <DigitalTwinView
-          solution={telemetry?.solution}
-          groundedFeet={telemetry?.frame.groundedFeet}
-          hubIndicators={telemetry?.frame.hubs}
-          bodyPose={liveBodyPose}
-          orbitAngleRad={-Math.PI * 0.25}
-          cameraRadius={96}
-          cameraHeight={44}
-          zoom={1.15}
-          badge="3D Twin"
-        />
       </div>
 
       <div style={{ position: "absolute", right: 68, bottom: 162, width: 440 }}>
@@ -169,8 +132,7 @@ export function GamepadScene() {
       <Sequence from={0} durationInFrames={BEAT_ONE_FRAMES}>
         <StoryCaption
           scrim
-          topic="Live Teleop"
-          text="Driving a 12-motor robot from on-screen sliders works for debugging, not for steering. Web Gamepad support maps both sticks straight to 6-DOF body lean or omnidirectional walking."
+          text="Both sticks map directly to 6-DOF body lean in Pose mode."
           durationInFrames={BEAT_ONE_FRAMES}
         />
       </Sequence>
@@ -178,8 +140,7 @@ export function GamepadScene() {
       <Sequence from={BEAT_ONE_FRAMES} durationInFrames={BEAT_TWO_FRAMES}>
         <StoryCaption
           scrim
-          topic="Modes & Failsafe"
-          text="Bumpers cycle Pose, Sequence, and Gait modes, D-pad picks presets, and a built-in failsafe zeros all commands automatically if the controller disconnects."
+          text="Bumpers switch to omnidirectional walking, with an automatic disconnect failsafe."
           durationInFrames={BEAT_TWO_FRAMES}
         />
       </Sequence>

@@ -121,41 +121,55 @@ export function ChapterTag({
   );
 }
 
+export const STORY_CAPTION_BAND_HEIGHT = 148;
+
 export interface StoryCaptionProps {
-  readonly topic?: string;
   readonly text: string;
   /** Duration of the enclosing Sequence so the caption gently fades out before the cut. */
   readonly durationInFrames?: number;
+  /**
+   * How long the caption stays visible before fading out (seconds) so the viewer
+   * can read once and then watch the rest of the shot cleanly. Set `null` to hold
+   * for the full sequence duration.
+   */
+  readonly visibleSeconds?: number | null;
   /** Set true on full-bleed footage scenes to add a soft bottom vignette behind the text. */
   readonly scrim?: boolean;
   readonly delayFrames?: number;
 }
 
 export function StoryCaption({
-  topic,
   text,
   durationInFrames,
+  visibleSeconds = null,
   scrim = false,
-  delayFrames = 4,
+  delayFrames = 6,
 }: StoryCaptionProps) {
   const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
 
   const fadeIn = interpolate(frame, [delayFrames, delayFrames + 12], [0, 1], {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
 
-  const fadeOut = durationInFrames
-    ? interpolate(
-        frame,
-        [durationInFrames - 12, durationInFrames - 2],
-        [1, 0],
-        {
+  const timedFadeEnd =
+    visibleSeconds !== null
+      ? delayFrames + Math.round(visibleSeconds * fps)
+      : undefined;
+  const sequenceFadeEnd = durationInFrames ? durationInFrames - 2 : undefined;
+  const fadeOutEnd =
+    timedFadeEnd !== undefined && sequenceFadeEnd !== undefined
+      ? Math.min(timedFadeEnd, sequenceFadeEnd)
+      : (timedFadeEnd ?? sequenceFadeEnd);
+
+  const fadeOut =
+    fadeOutEnd !== undefined
+      ? interpolate(frame, [fadeOutEnd - 14, fadeOutEnd], [1, 0], {
           extrapolateLeft: "clamp",
           extrapolateRight: "clamp",
-        }
-      )
-    : 1;
+        })
+      : 1;
 
   const opacity = Math.min(fadeIn, fadeOut);
   const translateY = interpolate(
@@ -168,6 +182,10 @@ export function StoryCaption({
     }
   );
 
+  if (opacity <= 0.001) {
+    return null;
+  }
+
   return (
     <div
       style={{
@@ -175,11 +193,14 @@ export function StoryCaption({
         left: 0,
         right: 0,
         bottom: 0,
-        padding: scrim ? "52px 72px 32px" : "18px 72px 30px",
+        height: STORY_CAPTION_BAND_HEIGHT,
+        padding: "0 72px",
         background: scrim
           ? "linear-gradient(180deg, rgba(10,10,10,0) 0%, rgba(10,10,10,0.78) 42%, rgba(10,10,10,0.94) 100%)"
-          : "linear-gradient(180deg, rgba(10,10,10,0) 0%, rgba(10,10,10,0.96) 24%)",
+          : "linear-gradient(180deg, rgba(10,10,10,0) 0%, rgba(10,10,10,0.92) 32%)",
+        opacity,
         display: "flex",
+        alignItems: "center",
         justifyContent: "center",
         pointerEvents: "none",
         boxSizing: "border-box",
@@ -189,41 +210,85 @@ export function StoryCaption({
         style={{
           width: "100%",
           maxWidth: 1320,
-          opacity,
           transform: `translateY(${translateY}px)`,
-          display: "flex",
-          flexDirection: "column",
-          gap: 6,
           fontFamily: THEME.fontFamily,
+          fontSize: 23,
+          fontWeight: 450,
+          lineHeight: 1.42,
+          letterSpacing: "-0.01em",
+          color: THEME.colors.foreground,
+          textShadow: scrim ? "0 2px 12px rgba(0,0,0,0.7)" : "none",
         }}
       >
-        {topic ? (
-          <div
-            style={{
-              fontFamily: THEME.monoFamily,
-              fontSize: 13,
-              fontWeight: 600,
-              letterSpacing: "0.1em",
-              textTransform: "uppercase",
-              color: THEME.colors.primary,
-            }}
-          >
-            {topic}
-          </div>
-        ) : null}
-        <div
-          style={{
-            fontSize: 23,
-            fontWeight: 450,
-            lineHeight: 1.42,
-            letterSpacing: "-0.01em",
-            color: THEME.colors.foreground,
-            textShadow: scrim ? "0 2px 12px rgba(0,0,0,0.7)" : "none",
-          }}
-        >
-          {text}
-        </div>
+        {text}
       </div>
+    </div>
+  );
+}
+
+export interface ShotProgressIndicatorProps {
+  /** Zero-based index of the active shot. */
+  readonly current: number;
+  readonly total: number;
+}
+
+export function ShotProgressIndicator({
+  current,
+  total,
+}: ShotProgressIndicatorProps) {
+  return (
+    <div
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 12,
+        padding: "8px 14px",
+        borderRadius: THEME.radius.pill,
+        backgroundColor: "rgba(10, 10, 10, 0.78)",
+        border: `1px solid ${THEME.colors.border}`,
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+        {Array.from({ length: total }, (_, dotIdx) => {
+          const isActive = dotIdx === current;
+          return (
+            <div
+              key={dotIdx}
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: THEME.radius.pill,
+                backgroundColor: isActive
+                  ? THEME.colors.primary
+                  : "rgba(255, 255, 255, 0.3)",
+                boxShadow: isActive
+                  ? "0 0 8px rgba(234, 179, 8, 0.45)"
+                  : "none",
+              }}
+            />
+          );
+        })}
+      </div>
+      <span
+        style={{
+          width: 1,
+          height: 12,
+          backgroundColor: THEME.colors.borderStrong,
+        }}
+      />
+      <span
+        style={{
+          fontFamily: THEME.monoFamily,
+          fontSize: 13,
+          fontWeight: 600,
+          letterSpacing: "0.04em",
+          fontVariantNumeric: "tabular-nums",
+          lineHeight: 1,
+        }}
+      >
+        <span style={{ color: THEME.colors.primary }}>{current + 1}</span>
+        <span style={{ color: THEME.colors.mutedForeground }}>/{total}</span>
+      </span>
     </div>
   );
 }

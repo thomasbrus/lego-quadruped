@@ -4,14 +4,62 @@ import { FadeSlide, StoryCaption } from "../components/MotionPrimitives";
 import { SCENE_DURATIONS, SHOTS, seconds } from "../shots";
 import { THEME } from "../theme";
 
-const HERO_FRAMES = seconds(7);
-const SUMMARY_FRAMES = SCENE_DURATIONS.outro - HERO_FRAMES;
+const WALK_OFF_FRAMES = seconds(8);
+const END_CARD_FRAMES = SCENE_DURATIONS.outro - WALK_OFF_FRAMES;
 
-function SummaryCard() {
+interface ResourceLink {
+  readonly label: string;
+  readonly url: string;
+}
+
+const RESOURCE_LINKS: readonly ResourceLink[] = [
+  {
+    label: "GitHub · Code & 3D App",
+    url: "github.com/thomasbrus/lego-quadruped",
+  },
+  {
+    label: "Rebrickable · Build Instructions",
+    url: "rebrickable.com/mocs/placeholder",
+  },
+];
+
+function WalkOffBeat() {
+  const frame = useCurrentFrame();
+  const fadeToBlack = interpolate(
+    frame,
+    [WALK_OFF_FRAMES - 28, WALK_OFF_FRAMES],
+    [0, 1],
+    { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
+  );
+
+  return (
+    <AbsoluteFill>
+      <FootageSlot shot={SHOTS.outroHero} />
+
+      <StoryCaption
+        scrim
+        text="Twelve LEGO motors, two hubs, and one browser tab."
+        durationInFrames={WALK_OFF_FRAMES - 12}
+      />
+
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          backgroundColor: THEME.colors.background,
+          opacity: fadeToBlack,
+          pointerEvents: "none",
+        }}
+      />
+    </AbsoluteFill>
+  );
+}
+
+function EndCard() {
   const frame = useCurrentFrame();
   const fadeOut = interpolate(
     frame,
-    [SUMMARY_FRAMES - 24, SUMMARY_FRAMES],
+    [END_CARD_FRAMES - 24, END_CARD_FRAMES],
     [1, 0],
     { extrapolateLeft: "clamp", extrapolateRight: "clamp" }
   );
@@ -32,13 +80,13 @@ function SummaryCard() {
     >
       <div
         style={{
-          maxWidth: 880,
+          maxWidth: 960,
           width: "100%",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
           textAlign: "center",
-          gap: 20,
+          gap: 24,
         }}
       >
         <FadeSlide delayFrames={6}>
@@ -51,33 +99,87 @@ function SummaryCard() {
               color: THEME.colors.foreground,
             }}
           >
-            LEGO Quadruped
+            Thanks for watching!
           </div>
         </FadeSlide>
 
         <FadeSlide delayFrames={14}>
           <div
             style={{
-              fontSize: 22,
-              lineHeight: 1.5,
+              fontSize: 23,
+              lineHeight: 1.45,
               color: THEME.colors.mutedForeground,
+              maxWidth: 720,
             }}
           >
-            12 LEGO motors · 2 hubs · Web Bluetooth · Live 3D Twin
+            Have questions about the build, kinematics, or code? Leave them in
+            the comments below.
           </div>
         </FadeSlide>
 
         <FadeSlide delayFrames={24}>
           <div
             style={{
+              display: "flex",
+              gap: 20,
               marginTop: 12,
+              flexWrap: "wrap",
+              justifyContent: "center",
+            }}
+          >
+            {RESOURCE_LINKS.map((link) => (
+              <div
+                key={link.label}
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "flex-start",
+                  gap: 6,
+                  padding: "16px 24px",
+                  borderRadius: THEME.radius.lg,
+                  backgroundColor: THEME.colors.surface,
+                  border: `1px solid ${THEME.colors.borderStrong}`,
+                  minWidth: 340,
+                }}
+              >
+                <span
+                  style={{
+                    fontFamily: THEME.monoFamily,
+                    fontSize: 12,
+                    fontWeight: 600,
+                    letterSpacing: "0.08em",
+                    textTransform: "uppercase",
+                    color: THEME.colors.primary,
+                  }}
+                >
+                  {link.label}
+                </span>
+                <span
+                  style={{
+                    fontFamily: THEME.monoFamily,
+                    fontSize: 17,
+                    fontWeight: 500,
+                    color: THEME.colors.foreground,
+                  }}
+                >
+                  {link.url}
+                </span>
+              </div>
+            ))}
+          </div>
+        </FadeSlide>
+
+        <FadeSlide delayFrames={34}>
+          <div
+            style={{
+              marginTop: 16,
               fontFamily: THEME.monoFamily,
               fontSize: 14,
               letterSpacing: "0.06em",
               color: THEME.colors.subtleForeground,
             }}
           >
-            Built with LEGO Technic, Pybricks, TanStack Start & Three.js
+            Built with LEGO Technic · Pybricks · TanStack Start · Three.js
           </div>
         </FadeSlide>
       </div>
@@ -88,19 +190,11 @@ function SummaryCard() {
 export function OutroScene() {
   return (
     <AbsoluteFill style={{ backgroundColor: THEME.colors.background }}>
-      <Sequence from={0} durationInFrames={HERO_FRAMES}>
-        <AbsoluteFill>
-          <FootageSlot shot={SHOTS.outroHero} />
-          <StoryCaption
-            scrim
-            topic="Where It Stands"
-            text="Every bug — from coupled worm sliders to two-foot trot recovery — shaped how the robot moves today. Twelve LEGO motors, two hubs, and one browser tab."
-            durationInFrames={HERO_FRAMES}
-          />
-        </AbsoluteFill>
+      <Sequence from={0} durationInFrames={WALK_OFF_FRAMES}>
+        <WalkOffBeat />
       </Sequence>
-      <Sequence from={HERO_FRAMES} durationInFrames={SUMMARY_FRAMES}>
-        <SummaryCard />
+      <Sequence from={WALK_OFF_FRAMES} durationInFrames={END_CARD_FRAMES}>
+        <EndCard />
       </Sequence>
     </AbsoluteFill>
   );

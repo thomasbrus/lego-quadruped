@@ -43,7 +43,7 @@ const CROUCH_DURATION_SEC = 0.4;
 const LIFT_DURATION_SEC = 0.14;
 const SWING_DURATION_SEC = 0.36;
 const PLACE_DURATION_SEC = 0.14;
-const MAX_TIMELINE_SECONDS = 24;
+const MAX_TIMELINE_SECONDS = 26;
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
