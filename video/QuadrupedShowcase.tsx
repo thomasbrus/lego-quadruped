@@ -1,6 +1,7 @@
 import { TransitionSeries, linearTiming } from "@remotion/transitions";
 import { fade } from "@remotion/transitions/fade";
 import { AbsoluteFill } from "remotion";
+import { BackgroundMusic } from "./components/BackgroundMusic";
 import { ArchitectureScene } from "./scenes/ArchitectureScene";
 import { BodyPoseScene } from "./scenes/BodyPoseScene";
 import { GaitsScene } from "./scenes/GaitsScene";
@@ -18,6 +19,7 @@ const transitionTiming = linearTiming({
 export function QuadrupedShowcase() {
   return (
     <AbsoluteFill style={{ backgroundColor: THEME.colors.background }}>
+      <BackgroundMusic track="city-life" />
       <TransitionSeries>
         <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.opening}>
           <OpeningScene />
@@ -28,7 +30,9 @@ export function QuadrupedShowcase() {
           timing={transitionTiming}
         />
 
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.architecture}>
+        <TransitionSeries.Sequence
+          durationInFrames={SCENE_DURATIONS.architecture}
+        >
           <ArchitectureScene />
         </TransitionSeries.Sequence>
 

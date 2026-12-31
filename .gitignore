@@ -26,3 +26,5 @@ public/footage/*.webm
 public/footage/*.wav
 public/footage/*.mp3
 public/footage/*.json
+public/audio/*.mp3
+public/audio/*.wav
