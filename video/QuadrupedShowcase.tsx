@@ -19,7 +19,7 @@ const transitionTiming = linearTiming({
 export function QuadrupedShowcase() {
   return (
     <AbsoluteFill style={{ backgroundColor: THEME.colors.background }}>
-      <BackgroundMusic track="city-life" />
+      <BackgroundMusic track="little-legs-trance" />
       <TransitionSeries>
         <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.opening}>
           <OpeningScene />

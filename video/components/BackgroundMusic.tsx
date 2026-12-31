@@ -30,6 +30,56 @@ export const MUSIC_TRACKS = {
   "city-life": "audio/city-life.mp3",
   /** Stylish smooth jazzhop / lounge beat by | e s c p | (CC BY 4.0). */
   "rhythm-boulevard": "audio/rhythm-boulevard.mp3",
+  /** Catchy upbeat dance-pop groove by Arulo (Mixkit — no attribution required). */
+  "one-more-dance": "audio/one-more-dance.mp3",
+  /** Energetic eurodance / house festival vibe by Alejandro Magaña (Mixkit). */
+  "techno-fest-vibes": "audio/techno-fest-vibes.mp3",
+  /** Playful, catchy electro-dance track by | e s c p | (CC BY 4.0, 3:27). */
+  "funky-robot-dance": "audio/funky-robot-dance.mp3",
+  /** High-energy catchy synth/eurodance hook by Alex-Productions (CC BY 3.0). */
+  stardust: "audio/stardust.mp3",
+  /** Dreamy, modern ambient synth texture by Eugenio Mininni (Mixkit). */
+  opalescent: "audio/opalescent.mp3",
+  /** Warm, spacious ambient bed by Alejandro Magaña (Mixkit). */
+  "valley-sunset": "audio/valley-sunset.mp3",
+  /** Airy, serene chill-ambient soundscape by | e s c p | (CC BY 4.0). */
+  "sun-and-clouds": "audio/sun-and-clouds.mp3",
+  /** Polished, cinematic warm ambient track by Scott Buckley (CC BY 4.0). */
+  wildflowers: "audio/wildflowers.mp3",
+  /** Understated, widescreen cinematic synth-score by Eugenio Mininni (Mixkit). */
+  skyline: "audio/skyline.mp3",
+  /** Brooding, atmospheric cinematic electronic pulse by Eugenio Mininni (Mixkit). */
+  "silent-descent": "audio/silent-descent.mp3",
+  /** Restrained dramatic film-score feel by Diego Nava, same composer as Curiosity (Mixkit). */
+  "beautiful-dream": "audio/beautiful-dream.mp3",
+  /** Sleek, understated cinematic synth pulse by | e s c p | (CC BY 4.0). */
+  "parallel-synthesis": "audio/parallel-synthesis.mp3",
+  /** Atmospheric cinematic electronic drive by Alex-Productions (CC BY 3.0). */
+  reset: "audio/reset.mp3",
+  /** Hybrid orchestral + synth sci-fi film score by Scott Buckley (CC BY 4.0). */
+  convergence: "audio/convergence.mp3",
+  /** Warm, emotional orchestral film build by Scott Buckley (CC BY 4.0). */
+  "chasing-daylight": "audio/chasing-daylight.mp3",
+  /** Understated, reflective cinematic film score by Scott Buckley (CC BY 4.0). */
+  "a-kind-of-hope": "audio/a-kind-of-hope.mp3",
+  /** Modern sci-fi / tech documentary film score by Alex-Productions (CC BY 3.0). */
+  futurology: "audio/futurology.mp3",
+  /** Orchestral film score of wonder & discovery by Eugenio Mininni (Mixkit). */
+  discover: "audio/discover.mp3",
+  /** Purposeful documentary / film underscore by Ahjay Stelino (Mixkit). */
+  "driving-ambition": "audio/driving-ambition.mp3",
+  /** Classic uplifting melodic trance drive by Alejandro Magaña (Mixkit). */
+  "trance-party": "audio/trance-party.mp3",
+  /** Sleek melodic tech-trance / atmospheric pulse by Eugenio Mininni (Mixkit). */
+  born: "audio/born.mp3",
+  /** Soaring futuristic melodic electronic track by Arulo (Mixkit). */
+  infinity: "audio/infinity.mp3",
+  /** Driving melodic synth/trance atmosphere by | e s c p | (CC BY 4.0). */
+  neonscapes: "audio/neonscapes.mp3",
+  /** Uplifting futuristic melodic synth lead by Alex-Productions (CC BY 3.0). */
+  "digital-world": "audio/digital-world.mp3",
+  /** Custom trance soundtrack for the quadruped showcase. */
+  "little-legs-trance": "audio/little-legs-trance.mp3",
   /** Bright Maker — 120 BPM D major Scribbletune score (`bun run video:audio`). */
   scribbletune: "audio/scribbletune-score.mp3",
   /** Workshop Lo-Fi — 90 BPM F major warm Rhodes & laid-back Scribbletune score. */
