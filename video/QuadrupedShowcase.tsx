@@ -3,6 +3,8 @@ import { fade } from "@remotion/transitions/fade";
 import { AbsoluteFill } from "remotion";
 import {
   BackgroundMusic,
+  MUSIC_PRESETS,
+  type MusicPresetId,
   type MusicTrackId,
 } from "./components/BackgroundMusic";
 import { ArchitectureScene } from "./scenes/ArchitectureScene";
@@ -20,15 +22,21 @@ const transitionTiming = linearTiming({
 });
 
 export interface QuadrupedShowcaseProps {
+  readonly musicPreset?: MusicPresetId;
   readonly musicTrack?: MusicTrackId;
 }
 
 export function QuadrupedShowcase({
-  musicTrack = "hxi-lock-n-load",
+  musicPreset = "dangerous-into-lock-n-load",
+  musicTrack,
 }: QuadrupedShowcaseProps) {
   return (
     <AbsoluteFill style={{ backgroundColor: THEME.colors.background }}>
-      <BackgroundMusic track={musicTrack} />
+      {musicTrack ? (
+        <BackgroundMusic track={musicTrack} />
+      ) : (
+        <BackgroundMusic cues={MUSIC_PRESETS[musicPreset]} />
+      )}
       <TransitionSeries>
         <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.opening}>
           <OpeningScene />

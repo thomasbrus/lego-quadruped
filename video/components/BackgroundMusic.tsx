@@ -1,4 +1,10 @@
-import { Audio, interpolate, staticFile, useVideoConfig } from "remotion";
+import {
+  Audio,
+  Sequence,
+  interpolate,
+  staticFile,
+  useVideoConfig,
+} from "remotion";
 import { SCENE_START_FRAMES, VIDEO_CONFIG, type SceneId } from "../shots";
 
 /**
@@ -176,31 +182,160 @@ function buildVolumeKeyframes(totalFrames: number): readonly VolumeKeyframe[] {
   ];
 }
 
+export interface MusicCue {
+  readonly track: MusicTrackId;
+  /** Timeline frame where this cue starts playing (defaults to 0). */
+  readonly fromFrame?: number;
+  /** Timeline frame where this cue stops playing (defaults to composition end). */
+  readonly toFrame?: number;
+  /** Offset into the source audio file in seconds (maps to `trimBefore`). */
+  readonly trimBeforeSeconds?: number;
+  /** Crossfade-in duration in seconds at the start of this cue. */
+  readonly fadeInSeconds?: number;
+  /** Crossfade-out duration in seconds at the end of this cue. */
+  readonly fadeOutSeconds?: number;
+  /** Per-cue gain multiplier (defaults to 1) to balance track loudness. */
+  readonly gain?: number;
+  /** Loop the track if shorter than its assigned span (defaults to false). */
+  readonly loop?: boolean;
+}
+
+/**
+ * Curated two-track arrangements split at Gaits (1:37.5):
+ * Act 1 carries Opening → Sequences; Act 2 starts on its buildup at Gaits
+ * so its main drop lands right on Trot (1:53.9) and rides through the Outro.
+ */
+export const MUSIC_PRESETS = {
+  "dangerous-into-lock-n-load": [
+    {
+      track: "volt-vision-dangerous-instrumental",
+      fromFrame: 0,
+      toFrame: sceneFrame("gaits", 1.2),
+      fadeOutSeconds: 2.2,
+    },
+    {
+      track: "hxi-lock-n-load",
+      fromFrame: sceneFrame("gaits", 0),
+      trimBeforeSeconds: 43,
+      fadeInSeconds: 1.2,
+    },
+  ],
+  "lock-n-load-into-dangerous": [
+    {
+      track: "hxi-lock-n-load",
+      fromFrame: 0,
+      toFrame: sceneFrame("gaits", 1.2),
+      fadeOutSeconds: 2.2,
+    },
+    {
+      track: "volt-vision-dangerous-instrumental",
+      fromFrame: sceneFrame("gaits", 0),
+      trimBeforeSeconds: 72,
+      fadeInSeconds: 1.2,
+    },
+  ],
+  "lock-n-load-into-let-them-have-it": [
+    {
+      track: "hxi-lock-n-load",
+      fromFrame: 0,
+      toFrame: sceneFrame("gaits", 1.2),
+      fadeOutSeconds: 2.2,
+    },
+    {
+      track: "angelplaya-let-them-have-it",
+      fromFrame: sceneFrame("gaits", 0),
+      trimBeforeSeconds: 49,
+      fadeInSeconds: 1.2,
+    },
+  ],
+} as const satisfies Record<string, readonly MusicCue[]>;
+
+export type MusicPresetId = keyof typeof MUSIC_PRESETS;
+
 export interface BackgroundMusicProps {
   readonly track?: MusicTrackId;
+  readonly cues?: readonly MusicCue[];
   /** Peak background volume (0..1). Defaults to 0.26 so footage & bleeps lead. */
   readonly baseVolume?: number;
 }
 
 export function BackgroundMusic({
   track = "curiosity",
+  cues,
   baseVolume = 0.26,
 }: BackgroundMusicProps) {
-  const { durationInFrames } = useVideoConfig();
+  const { durationInFrames, fps } = useVideoConfig();
   const keyframes = buildVolumeKeyframes(durationInFrames);
   const inputRange = keyframes.map((k) => k.frame);
   const outputRange = keyframes.map((k) => k.level * baseVolume);
 
+  const resolvedCues: readonly MusicCue[] = cues ?? [{ track, loop: true }];
+
   return (
-    <Audio
-      src={staticFile(MUSIC_TRACKS[track])}
-      loop
-      volume={(frame) =>
-        interpolate(frame, inputRange, outputRange, {
-          extrapolateLeft: "clamp",
-          extrapolateRight: "clamp",
-        })
-      }
-    />
+    <>
+      {resolvedCues.map((cue, index) => {
+        const fromFrame = cue.fromFrame ?? 0;
+        const toFrame = cue.toFrame ?? durationInFrames;
+        const segmentDuration = Math.max(1, toFrame - fromFrame);
+        const trimBefore = cue.trimBeforeSeconds
+          ? Math.round(cue.trimBeforeSeconds * fps)
+          : undefined;
+        const fadeInFrames = cue.fadeInSeconds
+          ? Math.round(cue.fadeInSeconds * fps)
+          : 0;
+        const fadeOutFrames = cue.fadeOutSeconds
+          ? Math.round(cue.fadeOutSeconds * fps)
+          : 0;
+        const cueGain = cue.gain ?? 1;
+
+        return (
+          <Sequence
+            key={`${cue.track}-${index}`}
+            from={fromFrame}
+            durationInFrames={segmentDuration}
+            layout="none"
+          >
+            <Audio
+              src={staticFile(MUSIC_TRACKS[cue.track])}
+              trimBefore={trimBefore}
+              loop={cue.loop ?? false}
+              volume={(localFrame) => {
+                const globalFrame = fromFrame + localFrame;
+                const sceneGain = interpolate(
+                  globalFrame,
+                  inputRange,
+                  outputRange,
+                  {
+                    extrapolateLeft: "clamp",
+                    extrapolateRight: "clamp",
+                  }
+                );
+                const fadeInGain =
+                  fadeInFrames > 0
+                    ? interpolate(localFrame, [0, fadeInFrames], [0, 1], {
+                        extrapolateLeft: "clamp",
+                        extrapolateRight: "clamp",
+                      })
+                    : 1;
+                const fadeOutGain =
+                  fadeOutFrames > 0
+                    ? interpolate(
+                        localFrame,
+                        [segmentDuration - fadeOutFrames, segmentDuration],
+                        [1, 0],
+                        {
+                          extrapolateLeft: "clamp",
+                          extrapolateRight: "clamp",
+                        }
+                      )
+                    : 1;
+
+                return sceneGain * fadeInGain * fadeOutGain * cueGain;
+              }}
+            />
+          </Sequence>
+        );
+      })}
+    </>
   );
 }
