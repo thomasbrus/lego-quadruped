@@ -189,7 +189,6 @@ export class PartPreviewScene implements PreviewRenderTarget {
       defaultCameraPos,
       enablePan: options.enablePan ?? false,
       enableZoom: options.enableZoom ?? false,
-      requireHoverForSpacePan: true,
       onControlsChange: () => {
         this.needsRender = true;
       },

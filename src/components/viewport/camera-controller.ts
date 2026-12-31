@@ -1,8 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 
-import { SpacePanController } from "./space-pan-controller";
-
 export type CameraView =
   "iso" | "front" | "back" | "left" | "right" | "top" | "bottom";
 
@@ -20,7 +18,6 @@ export interface CameraRigOptions {
   zoomFactor?: number;
   enablePan?: boolean;
   enableZoom?: boolean;
-  requireHoverForSpacePan?: boolean;
   onControlsChange?: () => void;
   onViewReset?: () => void;
   onViewSelected?: (view: CameraView) => void;
@@ -29,7 +26,6 @@ export interface CameraRigOptions {
 export class CameraRig {
   public readonly camera: THREE.OrthographicCamera;
   public readonly controls: OrbitControls;
-  private readonly spacePanController: SpacePanController | null;
   private readonly defaultTarget: THREE.Vector3;
   private readonly defaultOffset: THREE.Vector3;
   private readonly defaultDistance: number;
@@ -78,14 +74,6 @@ export class CameraRig {
     this.controls.minZoom = this.minZoom;
     this.controls.maxZoom = this.maxZoom;
     this.controls.addEventListener("change", this.handleControlsChange);
-
-    this.spacePanController = this.controls.enablePan
-      ? new SpacePanController(
-          this.controls,
-          options.domElement,
-          options.requireHoverForSpacePan ? { requireHover: true } : undefined
-        )
-      : null;
   }
 
   private handleControlsChange = () => {
@@ -214,7 +202,6 @@ export class CameraRig {
 
   public dispose(): void {
     this.controls.removeEventListener("change", this.handleControlsChange);
-    this.spacePanController?.dispose();
     this.controls.dispose();
   }
 }
