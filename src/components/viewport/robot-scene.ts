@@ -50,6 +50,8 @@ export interface RobotSceneOptions {
   defaultTarget?: Vec3Tuple;
   defaultCameraPos?: Vec3Tuple;
   minAspect?: number;
+  autoRender?: boolean;
+  pixelRatio?: number;
 }
 
 interface GhostRig {
@@ -70,6 +72,7 @@ export class RobotScene {
   private static readonly CAMERA_FOV_DEG = 34;
   private readonly container: HTMLElement;
   private readonly config: RobotConfig;
+  private readonly pixelRatioOverride: number | null;
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene: THREE.Scene;
   private readonly cameraRig: CameraRig;
@@ -105,6 +108,7 @@ export class RobotScene {
   ) {
     this.container = container;
     this.config = config;
+    this.pixelRatioOverride = options.pixelRatio ?? null;
     this.assembly = options.assembly ?? QUADRUPED_ASSEMBLY;
     this.centerPivotVerticalOffset = config.leg.centerPivotVerticalOffset;
 
@@ -121,7 +125,9 @@ export class RobotScene {
     this.renderer.domElement.style.display = "block";
     this.renderer.domElement.style.width = "100%";
     this.renderer.domElement.style.height = "100%";
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setPixelRatio(
+      this.pixelRatioOverride ?? Math.min(window.devicePixelRatio || 1, 2)
+    );
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.1;
     container.appendChild(this.renderer.domElement);
@@ -196,7 +202,9 @@ export class RobotScene {
     this.resizeObserver = new ResizeObserver(() => this.handleResize());
     this.resizeObserver.observe(container);
 
-    this.animate();
+    if (options.autoRender !== false) {
+      this.animate();
+    }
   }
 
   private addLights() {
@@ -228,7 +236,8 @@ export class RobotScene {
     }
     const width = Math.max(this.container.clientWidth, 1);
     const height = Math.max(this.container.clientHeight, 1);
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelRatio =
+      this.pixelRatioOverride ?? Math.min(window.devicePixelRatio || 1, 2);
 
     const renderTarget = new THREE.WebGLRenderTarget(
       Math.max(1, Math.round(width * pixelRatio)),
@@ -492,10 +501,40 @@ export class RobotScene {
     this.cameraRig.zoomOut();
   }
 
+  public setCameraPose(position: Vec3Tuple, target: Vec3Tuple, zoom?: number) {
+    this.cameraRig.camera.position.set(position[0], position[1], position[2]);
+    this.cameraRig.controls.target.set(target[0], target[1], target[2]);
+    if (zoom !== undefined) {
+      this.cameraRig.camera.zoom = zoom;
+      this.cameraRig.camera.updateProjectionMatrix();
+    }
+    this.cameraRig.camera.lookAt(this.cameraRig.controls.target);
+  }
+
+  public renderNow() {
+    if (this.disposed) return;
+    this.syncViewportSize();
+    this.groundGrid.update(
+      this.cameraRig.controls.target.x,
+      this.cameraRig.controls.target.z,
+      this.cameraRig.camera.zoom
+    );
+    if (
+      this.composer &&
+      this.outlinePass &&
+      this.outlinePass.selectedObjects.length > 0
+    ) {
+      this.composer.render();
+    } else {
+      this.renderer.render(this.scene, this.cameraRig.camera);
+    }
+  }
+
   private syncViewportSize() {
     const width = Math.max(this.container.clientWidth, 1);
     const height = Math.max(this.container.clientHeight, 1);
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelRatio =
+      this.pixelRatioOverride ?? Math.min(window.devicePixelRatio || 1, 2);
     this.cameraRig.setAspect(width / height);
     this.renderer.setPixelRatio(pixelRatio);
     this.renderer.setSize(width, height, false);

@@ -16,3 +16,12 @@ __unconfig*
 # inlang
 **/project.inlang/cache
 src/paraglide
+
+# remotion video renders & raw camera footage
+out
+public/footage/*.mp4
+public/footage/*.mov
+public/footage/*.mkv
+public/footage/*.webm
+public/footage/*.wav
+public/footage/*.mp3

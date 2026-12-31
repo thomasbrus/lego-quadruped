@@ -23,6 +23,7 @@ export default [
       ".output/**",
       ".tanstack/**",
       "dist/**",
+      "out/**",
       "src/paraglide/**",
     ],
   },

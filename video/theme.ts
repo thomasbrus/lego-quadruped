@@ -1,0 +1,26 @@
+export const THEME = {
+  fontFamily: "'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif",
+  monoFamily: "ui-monospace, 'SF Mono', Menlo, Monaco, Consolas, monospace",
+  colors: {
+    background: "#0a0a0a",
+    surface: "#141414",
+    surfaceElevated: "#1c1c1c",
+    foreground: "#fafafa",
+    mutedForeground: "#a1a1aa",
+    subtleForeground: "#71717a",
+    primary: "#eab308",
+    primarySoft: "rgba(234, 179, 8, 0.14)",
+    primaryBorder: "rgba(234, 179, 8, 0.35)",
+    success: "#34d399",
+    info: "#38bdf8",
+    border: "rgba(255, 255, 255, 0.10)",
+    borderStrong: "rgba(255, 255, 255, 0.18)",
+    scrim: "rgba(10, 10, 10, 0.72)",
+  },
+  radius: {
+    sm: 8,
+    md: 12,
+    lg: 18,
+    pill: 999,
+  },
+} as const;
