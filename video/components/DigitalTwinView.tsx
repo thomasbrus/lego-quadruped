@@ -53,6 +53,7 @@ export interface DigitalTwinViewProps {
   readonly zoom?: number;
   readonly showAxes?: boolean;
   readonly showStability?: boolean;
+  readonly inverted?: boolean;
   readonly hardwareHighlight?: HardwareHighlight | null;
   readonly hubIndicators?: HubIndicatorsById | null;
   readonly badge?: string;
@@ -75,6 +76,7 @@ export function DigitalTwinView({
   zoom = 1.15,
   showAxes = false,
   showStability = false,
+  inverted = false,
   hardwareHighlight = null,
   hubIndicators = null,
   badge,
@@ -91,6 +93,7 @@ export function DigitalTwinView({
       assembly: QUADRUPED_ASSEMBLY,
       showAxes,
       showStability,
+      inverted,
       autoRender: false,
       pixelRatio: 1,
     });
@@ -108,6 +111,7 @@ export function DigitalTwinView({
 
     scene.setAxesVisible(showAxes);
     scene.setStabilityVisible(showStability);
+    scene.setInverted(inverted);
     scene.setHardwareHighlight(hardwareHighlight);
     scene.setHubIndicators(hubIndicators);
 
@@ -176,6 +180,7 @@ export function DigitalTwinView({
     zoom,
     showAxes,
     showStability,
+    inverted,
     hardwareHighlight,
     hubIndicators,
   ]);

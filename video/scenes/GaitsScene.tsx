@@ -1,12 +1,21 @@
 import { AbsoluteFill, Sequence, useCurrentFrame } from "remotion";
+import { DEFAULT_ROBOT_CONFIG } from "@/assembly";
 import {
+  CALIBRATION_SUCCESS_LIGHT_COLOR,
   GAIT_LIGHT_COLORS,
+  GAIT_STOPPING_LIGHT_COLOR,
   GAIT_TYPE_MATRICES,
+  LEG_IDS,
+  STANCE_SQUARE_TOLERANCE_STUDS,
+  analyzeStanceSquareness,
   createGroundedFeetExcept,
   getFootContactMatrix,
   getGaitDirectionMatrix,
   getGaitSoundCueTones,
   type GaitCommand,
+  type LegId,
+  type StanceSquareAnalysis,
+  type Vec3,
 } from "@/robot";
 import { DigitalTwinView } from "../components/DigitalTwinView";
 import { FootageSlot } from "../components/FootageSlot";
@@ -21,16 +30,22 @@ import {
   SplitFrame,
   StoryCaption,
 } from "../components/MotionPrimitives";
+import {
+  SQUARE_UP_SETTLED_PROGRESS,
+  sampleSquareUpSimulation,
+} from "../components/squareUpSimulation";
 import { useTelemetryFrame } from "../components/useTelemetryFrame";
 import { SHOTS, seconds, type ShotSpec } from "../shots";
 import { THEME } from "../theme";
 
 const CRAWL_FRAMES = seconds(8);
+const SQUARE_UP_FRAMES = seconds(8);
 const TROT_FRAMES = seconds(8);
 const OMNI_BEAT_FRAMES = seconds(4);
 const OMNI_STORY_FRAMES = OMNI_BEAT_FRAMES * 2;
 
 const CRAWL_START_TONES = getGaitSoundCueTones("gait-crawl");
+const SQUARE_UP_SETTLED_TONES = getGaitSoundCueTones("gait-settled");
 const TROT_START_TONES = getGaitSoundCueTones("gait-trot");
 
 interface OmniManeuver {
@@ -154,6 +169,242 @@ function CrawlBeat() {
   );
 }
 
+function StanceSquarenessCard({
+  analysis,
+  activeLeg,
+}: {
+  readonly analysis: StanceSquareAnalysis;
+  readonly activeLeg: LegId | null;
+}) {
+  const maxBarStuds = 2.0;
+
+  return (
+    <div
+      style={{
+        backgroundColor: THEME.colors.scrim,
+        border: `1px solid ${THEME.colors.border}`,
+        borderRadius: THEME.radius.lg,
+        padding: "16px 20px",
+        fontFamily: THEME.fontFamily,
+        display: "flex",
+        flexDirection: "column",
+        gap: 10,
+        minWidth: 320,
+      }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+        }}
+      >
+        <span
+          style={{
+            fontFamily: THEME.monoFamily,
+            fontSize: 13,
+            fontWeight: 600,
+            letterSpacing: "0.1em",
+            textTransform: "uppercase",
+            color: THEME.colors.mutedForeground,
+          }}
+        >
+          Stance Squareness
+        </span>
+        <span
+          style={{
+            fontFamily: THEME.monoFamily,
+            fontSize: 11,
+            fontWeight: 600,
+            letterSpacing: "0.08em",
+            textTransform: "uppercase",
+            color: analysis.isSquare
+              ? THEME.colors.success
+              : THEME.colors.primary,
+            backgroundColor: analysis.isSquare
+              ? "rgba(52, 211, 153, 0.14)"
+              : THEME.colors.primarySoft,
+            border: `1px solid ${
+              analysis.isSquare
+                ? "rgba(52, 211, 153, 0.35)"
+                : THEME.colors.primaryBorder
+            }`,
+            borderRadius: THEME.radius.pill,
+            padding: "3px 9px",
+          }}
+        >
+          {analysis.isSquare ? "Squared" : "Recovering"}
+        </span>
+      </div>
+
+      {LEG_IDS.map((legId) => {
+        const errorStuds = analysis.errorsByLeg[legId];
+        const isLegSquare = errorStuds <= STANCE_SQUARE_TOLERANCE_STUDS;
+        const isStepping = activeLeg === legId;
+        const fillPct = Math.min(100, (errorStuds / maxBarStuds) * 100);
+
+        return (
+          <div
+            key={legId}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
+            }}
+          >
+            <span
+              style={{
+                width: 34,
+                fontFamily: THEME.monoFamily,
+                fontSize: 13,
+                fontWeight: 600,
+                color: isStepping
+                  ? THEME.colors.primary
+                  : isLegSquare
+                    ? THEME.colors.success
+                    : THEME.colors.foreground,
+              }}
+            >
+              {legId}
+            </span>
+            <div
+              style={{
+                flex: 1,
+                height: 6,
+                borderRadius: THEME.radius.pill,
+                backgroundColor: "rgba(255,255,255,0.12)",
+                position: "relative",
+                overflow: "hidden",
+              }}
+            >
+              <div
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  width: `${fillPct}%`,
+                  top: 0,
+                  bottom: 0,
+                  borderRadius: THEME.radius.pill,
+                  backgroundColor: isLegSquare
+                    ? THEME.colors.success
+                    : isStepping
+                      ? THEME.colors.primary
+                      : THEME.colors.info,
+                }}
+              />
+            </div>
+            <span
+              style={{
+                width: 78,
+                textAlign: "right",
+                fontFamily: THEME.monoFamily,
+                fontSize: 13,
+                color: isLegSquare
+                  ? THEME.colors.success
+                  : THEME.colors.foreground,
+              }}
+            >
+              {errorStuds.toFixed(2)} st
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SquareUpBeat() {
+  const frame = useCurrentFrame();
+  const telemetry = useTelemetryFrame(SHOTS.gaitSquareUp);
+  const progress = Math.min(1, frame / Math.max(1, SQUARE_UP_FRAMES - 1));
+  const sim = telemetry ? null : sampleSquareUpSimulation(progress);
+
+  const solution = telemetry ? telemetry.solution : sim!.solution;
+  const groundedFeet = telemetry
+    ? telemetry.frame.groundedFeet
+    : sim!.groundedFeet;
+
+  const worldFeet: Record<LegId, Vec3> = {
+    FL: solution.legs.FL.achievedFootWorld,
+    FR: solution.legs.FR.achievedFootWorld,
+    RL: solution.legs.RL.achievedFootWorld,
+    RR: solution.legs.RR.achievedFootWorld,
+  };
+  const squareness = analyzeStanceSquareness(DEFAULT_ROBOT_CONFIG, worldFeet);
+
+  const activeLeg = telemetry
+    ? (LEG_IDS.find((id) => !groundedFeet[id]) ?? null)
+    : sim!.activeLeg;
+
+  const contactMatrix = getFootContactMatrix(groundedFeet);
+  const hubLight = squareness.isSquare
+    ? CALIBRATION_SUCCESS_LIGHT_COLOR
+    : GAIT_STOPPING_LIGHT_COLOR;
+  const hubIndicators =
+    telemetry?.frame.hubs ??
+    createHubIndicators({
+      frontLight: hubLight,
+      rearLight: hubLight,
+      frontMatrix: GAIT_TYPE_MATRICES.crawl,
+      rearMatrix: contactMatrix,
+    });
+
+  const settledCueFrame = Math.round(
+    SQUARE_UP_SETTLED_PROGRESS * SQUARE_UP_FRAMES
+  );
+
+  return (
+    <AbsoluteFill>
+      <Sequence from={settledCueFrame}>
+        <HubSoundCue tones={SQUARE_UP_SETTLED_TONES} volume={0.45} />
+      </Sequence>
+
+      <SplitFrame
+        left={<FootageSlot shot={SHOTS.gaitSquareUp} />}
+        right={
+          <DigitalTwinView
+            solution={solution}
+            groundedFeet={groundedFeet}
+            hubIndicators={hubIndicators}
+            orbitAngleRad={-Math.PI * 0.25}
+            cameraRadius={96}
+            cameraHeight={54}
+            zoom={1.06}
+            showStability
+            badge={
+              squareness.isSquare ? "Neutral Stance" : "Square-Up Recovery"
+            }
+          />
+        }
+        ratio={0.56}
+        paddingBottom={148}
+      />
+
+      <div style={{ position: "absolute", top: 68, left: 68 }}>
+        <ChapterTag
+          index="05"
+          label="Walking & Gaits"
+          detail="Square-Up"
+          delayFrames={2}
+        />
+      </div>
+
+      <div style={{ position: "absolute", bottom: 168, left: 68 }}>
+        <FadeSlide delayFrames={4} distance={10}>
+          <StanceSquarenessCard analysis={squareness} activeLeg={activeLeg} />
+        </FadeSlide>
+      </div>
+
+      <StoryCaption
+        topic="Stance Recovery"
+        text="Stopping mid-walk or starting from an arbitrary stance leaves the feet staggered. Auto square-up fits the nearest neutral rectangle, shifts weight into each 3-foot triangle, and steps out-of-square legs home one by one."
+        durationInFrames={SQUARE_UP_FRAMES}
+      />
+    </AbsoluteFill>
+  );
+}
+
 function TrotBeat() {
   const frame = useCurrentFrame();
 
@@ -192,8 +443,8 @@ function TrotBeat() {
       </div>
 
       <StoryCaption
-        topic="2-Foot Pose Fit & Recovery"
-        text="Trotting on two diagonal feet broke our 4-foot pose estimator and stalled after staggered crawls. Fitting the body to grounded feet only, giving crawl and trot separate walk envelopes, and adding auto square-up fixed both."
+        topic="2-Foot Pose Fit & Envelopes"
+        text="Trotting on two diagonal feet broke our 4-foot pose estimator and needed a faster stride than crawling. Fitting the body to grounded feet only and giving crawl and trot separate walk envelopes unlocked smooth diagonal trotting."
         durationInFrames={TROT_FRAMES}
       />
     </AbsoluteFill>
@@ -280,14 +531,19 @@ function OmniManeuverBeat({
 }
 
 export function GaitsScene() {
-  const omniStart = CRAWL_FRAMES + TROT_FRAMES;
+  const squareUpStart = CRAWL_FRAMES;
+  const trotStart = squareUpStart + SQUARE_UP_FRAMES;
+  const omniStart = trotStart + TROT_FRAMES;
 
   return (
     <AbsoluteFill style={{ backgroundColor: THEME.colors.background }}>
       <Sequence from={0} durationInFrames={CRAWL_FRAMES}>
         <CrawlBeat />
       </Sequence>
-      <Sequence from={CRAWL_FRAMES} durationInFrames={TROT_FRAMES}>
+      <Sequence from={squareUpStart} durationInFrames={SQUARE_UP_FRAMES}>
+        <SquareUpBeat />
+      </Sequence>
+      <Sequence from={trotStart} durationInFrames={TROT_FRAMES}>
         <TrotBeat />
       </Sequence>
       {OMNI_MANEUVERS.map((maneuver, idx) => (

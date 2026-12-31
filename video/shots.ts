@@ -60,6 +60,13 @@ export const SHOTS = {
     framingNotes:
       "Dashboard screen capture or live Three.js digital twin rotating to show full assembly.",
   },
+  setupCalibration: {
+    id: "03b-setup-calibration",
+    label: "Guided Setup & Calibration",
+    cameraAngle: "dashboard",
+    framingNotes:
+      "Dashboard /setup wizard or split footage with robot on its back: zeroing the hips, stall-homing leg sliders against their stops, returning to neutral, and zeroing the IMU.",
+  },
   poseTranslatePrimary: {
     id: "04-pose-translate-a",
     label: "3-Axis Translation (Primary)",
@@ -171,6 +178,13 @@ export const SHOTS = {
     framingNotes:
       "Second camera or stability-polygon visualization synced to the crawl cycle.",
   },
+  gaitSquareUp: {
+    id: "15b-gait-square-up",
+    label: "Stance Recovery (Square-Up)",
+    cameraAngle: "front-3/4",
+    framingNotes:
+      "Robot starts in an arbitrary staggered stance and squares up one statically stable leg at a time into the neutral standing rectangle.",
+  },
   gaitTrotPrimary: {
     id: "16a-gait-trot-front34",
     label: "Trot Gait (Front 3/4)",
@@ -264,11 +278,11 @@ export type SceneId = (typeof SCENE_ORDER)[number];
 
 export const SCENE_DURATIONS: Readonly<Record<SceneId, number>> = {
   opening: seconds(10),
-  architecture: seconds(16),
+  architecture: seconds(26),
   bodyPose: seconds(26),
   gamepad: seconds(14),
   sequences: seconds(24),
-  gaits: seconds(32),
+  gaits: seconds(40),
   outro: seconds(14),
 };
 

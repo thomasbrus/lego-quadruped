@@ -80,6 +80,22 @@ export const MUSIC_TRACKS = {
   "digital-world": "audio/digital-world.mp3",
   /** Custom trance soundtrack for the quadruped showcase. */
   "little-legs-trance": "audio/little-legs-trance.mp3",
+  /** Phonk / NCS tracks added to public/audio/. */
+  "angelplaya-let-them-have-it": "audio/ANGELPLAYA - LET THEM HAVE IT.mp3",
+  "angelplaya-playas-never-die": "audio/ANGELPLAYA - PLAYAS NEVER DIE.mp3",
+  "angelplaya-pull-up": "audio/ANGELPLAYA - PULL UP.mp3",
+  "atsmxn-enemies": "audio/ATSMXN, XTOM - Enemies.mp3",
+  "cryjaxx-la-vida": "audio/Cryjaxx, MVRPHiN & Lucy Malfroy - LA VIDA!.mp3",
+  "dipiens-industry-kiss": "audio/DIPIENS, HRXSTAL - INDUSTRY KISS.mp3",
+  "hxi-lock-n-load": "audio/HXI - Lock n' Load.mp3",
+  "kdh-fly-high": "audio/KDH x Tatsunoshin - Fly High.mp3",
+  "niviro-dancefloor-dreamer": "audio/NIVIRO - Dancefloor Dreamer.mp3",
+  "strybo-curse": "audio/Strybo - Curse.mp3",
+  "twisted-bussin": "audio/TWISTED - BUSSIN' (xxephyrr remix).mp3",
+  "volt-vision-dangerous-instrumental":
+    "audio/VOLT VISION, Beneath My Shade - Dangerous - Instrumental.mp3",
+  "volt-vision-dangerous":
+    "audio/VOLT VISION, Beneath My Shade - Dangerous.mp3",
   /** Bright Maker — 120 BPM D major Scribbletune score (`bun run video:audio`). */
   scribbletune: "audio/scribbletune-score.mp3",
   /** Workshop Lo-Fi — 90 BPM F major warm Rhodes & laid-back Scribbletune score. */
@@ -126,9 +142,9 @@ function buildVolumeKeyframes(totalFrames: number): readonly VolumeKeyframe[] {
     { frame: fadeInEnd, level: 0.95 },
     { frame: sceneFrame("opening", 8.5), level: 0.85 },
 
-    // Architecture: tuck softly behind hardware footage & calibration-done chime
+    // Architecture: tuck softly behind hardware footage, data flow & calibration-done chime
     { frame: sceneFrame("architecture", 0.2), level: 0.62 },
-    { frame: sceneFrame("architecture", 15.0), level: 0.62 },
+    { frame: sceneFrame("architecture", 25.0), level: 0.62 },
 
     // Body Pose: understated during single-axis demos, lift on Combined 6-DOF Hero
     { frame: sceneFrame("bodyPose", 0.5), level: 0.64 },
@@ -146,12 +162,12 @@ function buildVolumeKeyframes(totalFrames: number): readonly VolumeKeyframe[] {
     { frame: sceneFrame("sequences", -0.2), level: 0.44 },
     { frame: sceneFrame("sequences", 23.2), level: 0.44 },
 
-    // Gaits: calm for Crawl, lift for Trot & Omnidirectional climax
+    // Gaits: calm for Crawl & Square-Up, lift for Trot & Omnidirectional climax
     { frame: sceneFrame("gaits", 0.6), level: 0.66 },
-    { frame: sceneFrame("gaits", 7.4), level: 0.7 },
-    { frame: sceneFrame("gaits", 8.4), level: 0.92 },
-    { frame: sceneFrame("gaits", 16.2), level: 1.0 },
-    { frame: sceneFrame("gaits", 30.8), level: 0.88 },
+    { frame: sceneFrame("gaits", 15.4), level: 0.7 },
+    { frame: sceneFrame("gaits", 16.4), level: 0.92 },
+    { frame: sceneFrame("gaits", 24.2), level: 1.0 },
+    { frame: sceneFrame("gaits", 38.8), level: 0.88 },
 
     // Outro: settle gently for Handshake & Summary Card, then fade to silence
     { frame: sceneFrame("outro", 0.8), level: 0.74 },

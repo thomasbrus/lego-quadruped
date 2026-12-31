@@ -1,7 +1,10 @@
 import { TransitionSeries, linearTiming } from "@remotion/transitions";
 import { fade } from "@remotion/transitions/fade";
 import { AbsoluteFill } from "remotion";
-import { BackgroundMusic } from "./components/BackgroundMusic";
+import {
+  BackgroundMusic,
+  type MusicTrackId,
+} from "./components/BackgroundMusic";
 import { ArchitectureScene } from "./scenes/ArchitectureScene";
 import { BodyPoseScene } from "./scenes/BodyPoseScene";
 import { GaitsScene } from "./scenes/GaitsScene";
@@ -16,10 +19,16 @@ const transitionTiming = linearTiming({
   durationInFrames: VIDEO_CONFIG.transitionFrames,
 });
 
-export function QuadrupedShowcase() {
+export interface QuadrupedShowcaseProps {
+  readonly musicTrack?: MusicTrackId;
+}
+
+export function QuadrupedShowcase({
+  musicTrack = "hxi-lock-n-load",
+}: QuadrupedShowcaseProps) {
   return (
     <AbsoluteFill style={{ backgroundColor: THEME.colors.background }}>
-      <BackgroundMusic track="little-legs-trance" />
+      <BackgroundMusic track={musicTrack} />
       <TransitionSeries>
         <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.opening}>
           <OpeningScene />

@@ -1,7 +1,9 @@
 import type { CSSProperties } from "react";
-import { OffthreadVideo, staticFile, useCurrentFrame } from "remotion";
+import { Img, OffthreadVideo, staticFile, useCurrentFrame } from "remotion";
 import { VIDEO_CONFIG, type CameraAngle, type ShotSpec } from "../shots";
 import { THEME } from "../theme";
+
+const PLACEHOLDER_IMAGE = "footage/placeholder.jpg";
 
 const ANGLE_LABELS: Record<CameraAngle, string> = {
   "front-3/4": "CAM · FRONT 3/4",
@@ -71,9 +73,6 @@ export function FootageSlot({
         height: "100%",
         overflow: "hidden",
         backgroundColor: THEME.colors.surface,
-        backgroundImage:
-          "radial-gradient(circle at 50% 42%, rgba(255,255,255,0.045) 0%, rgba(20,20,20,0) 68%), linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px)",
-        backgroundSize: "100% 100%, 48px 48px, 48px 48px",
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -85,12 +84,34 @@ export function FootageSlot({
         ...style,
       }}
     >
+      <Img
+        src={staticFile(PLACEHOLDER_IMAGE)}
+        style={{
+          position: "absolute",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          objectFit: "cover",
+        }}
+      />
+
+      {/* Scrim for storyboard slate legibility */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          background:
+            "linear-gradient(180deg, rgba(10,10,10,0.58) 0%, rgba(10,10,10,0.46) 50%, rgba(10,10,10,0.68) 100%)",
+          pointerEvents: "none",
+        }}
+      />
+
       {/* Rule-of-thirds framing crosshairs */}
       <div
         style={{
           position: "absolute",
           inset: compact ? 14 : 28,
-          border: `1px dashed ${THEME.colors.border}`,
+          border: `1px dashed ${THEME.colors.borderStrong}`,
           borderRadius: THEME.radius.md,
           pointerEvents: "none",
         }}
@@ -116,7 +137,7 @@ export function FootageSlot({
             fontWeight: 600,
             letterSpacing: "0.08em",
             color: THEME.colors.primary,
-            backgroundColor: THEME.colors.primarySoft,
+            backgroundColor: THEME.colors.scrim,
             border: `1px solid ${THEME.colors.primaryBorder}`,
             padding: compact ? "4px 10px" : "6px 12px",
             borderRadius: THEME.radius.pill,
@@ -130,7 +151,10 @@ export function FootageSlot({
             style={{
               fontFamily: THEME.monoFamily,
               fontSize: compact ? 12 : 14,
-              color: THEME.colors.mutedForeground,
+              color: "rgba(250, 250, 250, 0.88)",
+              backgroundColor: THEME.colors.scrim,
+              padding: compact ? "4px 10px" : "6px 12px",
+              borderRadius: THEME.radius.pill,
               letterSpacing: "0.06em",
             }}
           >
@@ -142,12 +166,14 @@ export function FootageSlot({
       {/* Center slate description */}
       <div
         style={{
+          position: "relative",
           maxWidth: compact ? 360 : 720,
           textAlign: "center",
           display: "flex",
           flexDirection: "column",
           alignItems: "center",
           gap: compact ? 8 : 14,
+          textShadow: "0 2px 12px rgba(0, 0, 0, 0.75)",
         }}
       >
         <div
@@ -156,7 +182,7 @@ export function FootageSlot({
             fontSize: compact ? 11 : 13,
             textTransform: "uppercase",
             letterSpacing: "0.14em",
-            color: THEME.colors.subtleForeground,
+            color: "rgba(250, 250, 250, 0.78)",
           }}
         >
           Footage Placeholder
@@ -176,7 +202,7 @@ export function FootageSlot({
             style={{
               fontSize: 18,
               lineHeight: 1.5,
-              color: THEME.colors.mutedForeground,
+              color: "rgba(250, 250, 250, 0.88)",
               maxWidth: 620,
             }}
           >

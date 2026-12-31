@@ -17,11 +17,42 @@ export function RemotionRoot() {
       <Composition
         id="QuadrupedShowcase"
         component={QuadrupedShowcase}
+        defaultProps={{ musicTrack: "hxi-lock-n-load" }}
         durationInFrames={TOTAL_DURATION_FRAMES}
         fps={VIDEO_CONFIG.fps}
         width={VIDEO_CONFIG.width}
         height={VIDEO_CONFIG.height}
       />
+
+      <Folder name="Music-Selection">
+        <Composition
+          id="01-LockNLoad"
+          component={QuadrupedShowcase}
+          defaultProps={{ musicTrack: "hxi-lock-n-load" }}
+          durationInFrames={TOTAL_DURATION_FRAMES}
+          fps={VIDEO_CONFIG.fps}
+          width={VIDEO_CONFIG.width}
+          height={VIDEO_CONFIG.height}
+        />
+        <Composition
+          id="02-DangerousInstrumental"
+          component={QuadrupedShowcase}
+          defaultProps={{ musicTrack: "volt-vision-dangerous-instrumental" }}
+          durationInFrames={TOTAL_DURATION_FRAMES}
+          fps={VIDEO_CONFIG.fps}
+          width={VIDEO_CONFIG.width}
+          height={VIDEO_CONFIG.height}
+        />
+        <Composition
+          id="03-LetThemHaveIt"
+          component={QuadrupedShowcase}
+          defaultProps={{ musicTrack: "angelplaya-let-them-have-it" }}
+          durationInFrames={TOTAL_DURATION_FRAMES}
+          fps={VIDEO_CONFIG.fps}
+          width={VIDEO_CONFIG.width}
+          height={VIDEO_CONFIG.height}
+        />
+      </Folder>
 
       <Folder name="Scenes">
         <Composition
