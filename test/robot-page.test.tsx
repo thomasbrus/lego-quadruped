@@ -156,6 +156,10 @@ describe("RobotPage", () => {
     const directionGroup = within(drawer).getByRole("radiogroup", {
       name: "Direction",
     });
+    expect(within(directionGroup).getByText("Straight")).toBeInTheDocument();
+    expect(within(directionGroup).getByText("Turn")).toBeInTheDocument();
+    expect(within(directionGroup).getByText("Curve")).toBeInTheDocument();
+
     const forwardRadio = within(directionGroup).getByRole("radio", {
       name: "Forward",
     });
@@ -165,16 +169,38 @@ describe("RobotPage", () => {
     const turnLeftRadio = within(directionGroup).getByRole("radio", {
       name: "Turn Left",
     });
+    const forwardLeftRadio = within(directionGroup).getByRole("radio", {
+      name: "Forward Left",
+    });
+    const forwardRightRadio = within(directionGroup).getByRole("radio", {
+      name: "Forward Right",
+    });
+    const backLeftRadio = within(directionGroup).getByRole("radio", {
+      name: "Back Left",
+    });
+    const backRightRadio = within(directionGroup).getByRole("radio", {
+      name: "Back Right",
+    });
     const startBtn = within(drawer).getByRole("button", { name: "Start" });
     expect(forwardRadio).toBeChecked();
     expect(backwardRadio).not.toBeChecked();
+    expect(forwardLeftRadio).not.toBeChecked();
+    expect(forwardRightRadio).not.toBeChecked();
+    expect(backLeftRadio).not.toBeChecked();
+    expect(backRightRadio).not.toBeChecked();
     expect(startBtn).toBeEnabled();
     expect(within(drawer).getByText("Standing")).toBeInTheDocument();
 
-    // Selecting a direction configures it without starting the gait
+    // Selecting a curved direction configures it without starting the gait
+    await user.click(forwardLeftRadio);
+    expect(forwardLeftRadio).toBeChecked();
+    expect(forwardRadio).not.toBeChecked();
+    expect(within(drawer).getByText("Standing")).toBeInTheDocument();
+
+    // Selecting a straight direction configures it without starting the gait
     await user.click(backwardRadio);
     expect(backwardRadio).toBeChecked();
-    expect(forwardRadio).not.toBeChecked();
+    expect(forwardLeftRadio).not.toBeChecked();
     expect(within(drawer).getByText("Standing")).toBeInTheDocument();
     expect(crawlRadio).not.toHaveAttribute("aria-disabled", "true");
 

@@ -4,6 +4,10 @@ import {
   ArrowRightIcon,
   ArrowUpIcon,
   CompassIcon,
+  CornerDownLeftIcon,
+  CornerDownRightIcon,
+  CornerUpLeftIcon,
+  CornerUpRightIcon,
   RotateCcwIcon,
   RotateCwIcon,
   SparklesIcon,
@@ -20,25 +24,60 @@ import type { GaitCommand, GaitType, StabilityAnalysis } from "@/robot";
 
 import { GaitStatusCard } from "./gait-status-card";
 
+type DirectionGroupId = "straight" | "turn" | "curve";
+
+type DirectionPresetId =
+  | "forward"
+  | "backward"
+  | "strafe-left"
+  | "strafe-right"
+  | "turn-left"
+  | "turn-right"
+  | "forward-left"
+  | "forward-right"
+  | "back-left"
+  | "back-right";
+
 interface DirectionPreset {
-  readonly id:
-    | "forward"
-    | "backward"
-    | "strafe-left"
-    | "strafe-right"
-    | "turn-left"
-    | "turn-right";
+  readonly id: DirectionPresetId;
   readonly command: GaitCommand;
 }
 
-const DIRECTION_PRESETS: readonly DirectionPreset[] = [
-  { id: "forward", command: { vx: 1, vy: 0, yawRate: 0 } },
-  { id: "backward", command: { vx: -1, vy: 0, yawRate: 0 } },
-  { id: "strafe-left", command: { vx: 0, vy: 1, yawRate: 0 } },
-  { id: "strafe-right", command: { vx: 0, vy: -1, yawRate: 0 } },
-  { id: "turn-left", command: { vx: 0, vy: 0, yawRate: 1 } },
-  { id: "turn-right", command: { vx: 0, vy: 0, yawRate: -1 } },
+interface DirectionPresetGroup {
+  readonly id: DirectionGroupId;
+  readonly presets: readonly DirectionPreset[];
+}
+
+const DIRECTION_PRESET_GROUPS: readonly DirectionPresetGroup[] = [
+  {
+    id: "straight",
+    presets: [
+      { id: "forward", command: { vx: 1, vy: 0, yawRate: 0 } },
+      { id: "backward", command: { vx: -1, vy: 0, yawRate: 0 } },
+      { id: "strafe-left", command: { vx: 0, vy: 1, yawRate: 0 } },
+      { id: "strafe-right", command: { vx: 0, vy: -1, yawRate: 0 } },
+    ],
+  },
+  {
+    id: "turn",
+    presets: [
+      { id: "turn-left", command: { vx: 0, vy: 0, yawRate: 1 } },
+      { id: "turn-right", command: { vx: 0, vy: 0, yawRate: -1 } },
+    ],
+  },
+  {
+    id: "curve",
+    presets: [
+      { id: "forward-left", command: { vx: 0.5, vy: 0, yawRate: 0.5 } },
+      { id: "forward-right", command: { vx: 0.5, vy: 0, yawRate: -0.5 } },
+      { id: "back-left", command: { vx: -0.5, vy: 0, yawRate: 0.5 } },
+      { id: "back-right", command: { vx: -0.5, vy: 0, yawRate: -0.5 } },
+    ],
+  },
 ];
+
+const DIRECTION_PRESETS: readonly DirectionPreset[] =
+  DIRECTION_PRESET_GROUPS.flatMap((group) => group.presets);
 
 function isSameCommand(a: GaitCommand, b: GaitCommand): boolean {
   return (
@@ -48,7 +87,18 @@ function isSameCommand(a: GaitCommand, b: GaitCommand): boolean {
   );
 }
 
-function getDirectionLabel(id: DirectionPreset["id"]): string {
+function getDirectionGroupLabel(groupId: DirectionGroupId): string {
+  switch (groupId) {
+    case "straight":
+      return m.gait_dir_group_straight();
+    case "turn":
+      return m.gait_dir_group_turn();
+    case "curve":
+      return m.gait_dir_group_curve();
+  }
+}
+
+function getDirectionLabel(id: DirectionPresetId): string {
   switch (id) {
     case "forward":
       return m.gait_dir_forward();
@@ -62,23 +112,47 @@ function getDirectionLabel(id: DirectionPreset["id"]): string {
       return m.gait_dir_turn_left();
     case "turn-right":
       return m.gait_dir_turn_right();
+    case "forward-left":
+      return m.gait_dir_forward_left();
+    case "forward-right":
+      return m.gait_dir_forward_right();
+    case "back-left":
+      return m.gait_dir_back_left();
+    case "back-right":
+      return m.gait_dir_back_right();
   }
 }
 
-function DirectionIcon({ id }: { id: DirectionPreset["id"] }) {
+function DirectionIcon({ id }: { id: DirectionPresetId }) {
   switch (id) {
     case "forward":
-      return <ArrowUpIcon className="size-4" aria-hidden="true" />;
+      return <ArrowUpIcon className="size-4 shrink-0" aria-hidden="true" />;
     case "backward":
-      return <ArrowDownIcon className="size-4" aria-hidden="true" />;
+      return <ArrowDownIcon className="size-4 shrink-0" aria-hidden="true" />;
     case "strafe-left":
-      return <ArrowLeftIcon className="size-4" aria-hidden="true" />;
+      return <ArrowLeftIcon className="size-4 shrink-0" aria-hidden="true" />;
     case "strafe-right":
-      return <ArrowRightIcon className="size-4" aria-hidden="true" />;
+      return <ArrowRightIcon className="size-4 shrink-0" aria-hidden="true" />;
     case "turn-left":
-      return <RotateCcwIcon className="size-4" aria-hidden="true" />;
+      return <RotateCcwIcon className="size-4 shrink-0" aria-hidden="true" />;
     case "turn-right":
-      return <RotateCwIcon className="size-4" aria-hidden="true" />;
+      return <RotateCwIcon className="size-4 shrink-0" aria-hidden="true" />;
+    case "forward-left":
+      return (
+        <CornerUpLeftIcon className="size-4 shrink-0" aria-hidden="true" />
+      );
+    case "forward-right":
+      return (
+        <CornerUpRightIcon className="size-4 shrink-0" aria-hidden="true" />
+      );
+    case "back-left":
+      return (
+        <CornerDownLeftIcon className="size-4 shrink-0" aria-hidden="true" />
+      );
+    case "back-right":
+      return (
+        <CornerDownRightIcon className="size-4 shrink-0" aria-hidden="true" />
+      );
   }
 }
 
@@ -154,22 +228,33 @@ export function GaitPanel({
 
       <Separator />
 
-      <section className="flex flex-col gap-2">
+      <section className="flex flex-col gap-2.5">
         <Text variant="eyebrow" tone="default">
           {m.gait_direction_heading()}
         </Text>
         <RadioGroup
           aria-label={m.gait_direction_heading()}
-          className="grid-cols-2"
+          className="flex flex-col gap-3"
           value={activeDirectionId}
           disabled={controlsDisabled}
           onValueChange={handleDirectionChange}
         >
-          {DIRECTION_PRESETS.map((preset) => (
-            <RadioCard key={preset.id} value={preset.id}>
-              <DirectionIcon id={preset.id} />
-              <span className="truncate">{getDirectionLabel(preset.id)}</span>
-            </RadioCard>
+          {DIRECTION_PRESET_GROUPS.map((group) => (
+            <div key={group.id} className="flex flex-col gap-1.5">
+              <Text variant="label" tone="muted">
+                {getDirectionGroupLabel(group.id)}
+              </Text>
+              <div className="grid grid-cols-2 gap-1.5">
+                {group.presets.map((preset) => (
+                  <RadioCard key={preset.id} value={preset.id}>
+                    <DirectionIcon id={preset.id} />
+                    <span className="truncate">
+                      {getDirectionLabel(preset.id)}
+                    </span>
+                  </RadioCard>
+                ))}
+              </div>
+            </div>
           ))}
         </RadioGroup>
       </section>
