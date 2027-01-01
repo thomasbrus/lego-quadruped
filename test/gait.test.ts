@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_ROBOT_CONFIG, getHubDisplayYawDeg } from "@/assembly";
 import { DualHubController, GaitController } from "@/hubs";
 import {
+  sampleGaitSimulation,
+  type GaitSimulationPreset,
+} from "../video/components/gaitSimulation";
+import {
   CRAWL_LEG_SEQUENCE,
   DEFAULT_CRAWL_MIN_SWING_MARGIN_STUDS,
   DEFAULT_CRAWL_TARGET_MARGIN_STUDS,
@@ -969,4 +973,58 @@ describe("GaitController with simulated hubs", () => {
       await hubController.disconnectAll();
     }
   }, 20000);
+});
+
+describe("sampleGaitSimulation", () => {
+  const presets: readonly GaitSimulationPreset[] = [
+    "crawl",
+    "trot",
+    "strafe",
+    "curve",
+  ];
+
+  it("produces feasible poses across the full clip window for every gait preset", () => {
+    for (const preset of presets) {
+      for (let t = 0; t <= 8; t += 0.25) {
+        const sample = sampleGaitSimulation(preset, t);
+        expect(
+          sample.solution.feasible,
+          `${preset} at t=${t}s should be feasible`
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("translates and turns the robot in world space for crawl, trot, strafe, and curve", () => {
+    const crawlStart = sampleGaitSimulation("crawl", 0).solution.bodyPose;
+    const crawlEnd = sampleGaitSimulation("crawl", 7.5).solution.bodyPose;
+    expect(crawlEnd.position.x - crawlStart.position.x).toBeGreaterThan(5);
+
+    const trotStart = sampleGaitSimulation("trot", 0).solution.bodyPose;
+    const trotEnd = sampleGaitSimulation("trot", 7.5).solution.bodyPose;
+    expect(trotEnd.position.x - trotStart.position.x).toBeGreaterThan(
+      crawlEnd.position.x - crawlStart.position.x
+    );
+
+    const strafeStart = sampleGaitSimulation("strafe", 0).solution.bodyPose;
+    const strafeEnd = sampleGaitSimulation("strafe", 8).solution.bodyPose;
+    expect(strafeEnd.position.y - strafeStart.position.y).toBeLessThan(-5);
+    expect(
+      Math.abs(strafeEnd.position.x - strafeStart.position.x)
+    ).toBeLessThan(0.5);
+    expect(
+      Math.abs(strafeEnd.orientation.yaw - strafeStart.orientation.yaw)
+    ).toBeLessThan(1);
+
+    const curveStart = sampleGaitSimulation("curve", 0).solution.bodyPose;
+    const curveEnd = sampleGaitSimulation("curve", 7).solution.bodyPose;
+    const curveTravel = Math.hypot(
+      curveEnd.position.x - curveStart.position.x,
+      curveEnd.position.y - curveStart.position.y
+    );
+    expect(curveTravel).toBeGreaterThan(5);
+    expect(
+      Math.abs(curveEnd.orientation.yaw - curveStart.orientation.yaw)
+    ).toBeGreaterThan(15);
+  });
 });
