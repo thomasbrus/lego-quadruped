@@ -11,7 +11,8 @@ export type SequenceId =
   | "stretch"
   | "push-ups"
   | "wiggle"
-  | "circle-sway"
+  | "square-sway"
+  | "orbit"
   | "breathing"
   | "look-around";
 
@@ -140,6 +141,57 @@ const LIGHT_CYAN_DIM: HubLightColor = { h: 195, s: 85, v: 35 };
 const LIGHT_MAGENTA: HubLightColor = { h: 310, s: 85, v: 90 };
 const LIGHT_BLUE: HubLightColor = { h: 220, s: 90, v: 90 };
 const LIGHT_RED: HubLightColor = { h: 0, s: 95, v: 90 };
+
+function createOrbitSteps(): readonly SequenceBodyPoseStep[] {
+  const orbitLights = [
+    LIGHT_CYAN,
+    LIGHT_MAGENTA,
+    LIGHT_AMBER,
+    LIGHT_GREEN,
+  ] as const;
+  const orbitSounds: readonly SoundCue[] = [
+    "sway-low",
+    "sway-mid",
+    "sway-high",
+    "sway-mid",
+  ];
+  const waypointCount = 16;
+  const steps: SequenceBodyPoseStep[] = [];
+
+  for (let i = 0; i < waypointCount; i++) {
+    const phase = (i * Math.PI) / 4;
+    const quarterIndex = i % 4 === 0 ? (i / 4) % 4 : -1;
+    steps.push({
+      kind: "body-pose",
+      offset: {
+        x: Math.sin(phase) * 0.52,
+        y: Math.cos(phase) * 0.85,
+        z: Math.sin(phase * 2) * 0.3,
+        roll: Math.cos(phase) * 2.1,
+        pitch: Math.sin(phase) * 1.2,
+        yaw: Math.sin(phase * 1.4) * 3.4,
+      },
+      holdMs: 0,
+      ...(quarterIndex >= 0
+        ? {
+            effects: {
+              light: orbitLights[quarterIndex],
+              ...(i === 0 ? { matrix: "playful" as const } : {}),
+              sound: orbitSounds[quarterIndex],
+            },
+          }
+        : {}),
+    });
+  }
+
+  steps.push({
+    kind: "body-pose",
+    offset: NEUTRAL_OFFSET,
+    effects: { sound: "sway-low" },
+  });
+
+  return steps;
+}
 
 export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
   {
@@ -478,7 +530,7 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
         ],
       },
       {
-        id: "circle-sway",
+        id: "square-sway",
         group: "moves",
         loop: false,
         steps: [
@@ -516,6 +568,12 @@ export const SEQUENCE_GROUPS: readonly SequenceGroup[] = [
             effects: { sound: "sway-low" },
           },
         ],
+      },
+      {
+        id: "orbit",
+        group: "moves",
+        loop: false,
+        steps: createOrbitSteps(),
       },
     ],
   },

@@ -192,6 +192,34 @@ describe("sequences kinematics", () => {
     expect(steps[0]!.bodyPose.orientation.yaw).toBeGreaterThan(0);
     expect(steps[1]!.bodyPose.orientation.yaw).toBeLessThan(0);
   });
+
+  it("exercises all six body-pose axes in orbit and finishes at neutral", () => {
+    const def = getSequenceDefinition("orbit")!;
+    const steps = resolveSequenceSteps(DEFAULT_ROBOT_CONFIG, def)!;
+    const neutral = createNeutralBodyPose(DEFAULT_ROBOT_CONFIG);
+
+    expect(steps.length).toBeGreaterThan(8);
+    expect(
+      steps.every((step) => LEG_IDS.every((id) => step.groundedFeet[id]))
+    ).toBe(true);
+
+    const xs = steps.map((step) => step.bodyPose.position.x);
+    const ys = steps.map((step) => step.bodyPose.position.y);
+    const zs = steps.map((step) => step.bodyPose.position.z);
+    const rolls = steps.map((step) => step.bodyPose.orientation.roll);
+    const pitches = steps.map((step) => step.bodyPose.orientation.pitch);
+    const yaws = steps.map((step) => step.bodyPose.orientation.yaw);
+
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(0.9);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(1.5);
+    expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(0.4);
+    expect(Math.max(...rolls) - Math.min(...rolls)).toBeGreaterThan(3.5);
+    expect(Math.max(...pitches) - Math.min(...pitches)).toBeGreaterThan(2.0);
+    expect(Math.max(...yaws) - Math.min(...yaws)).toBeGreaterThan(5.0);
+
+    const last = steps[steps.length - 1]!;
+    expect(last.bodyPose).toEqual(neutral);
+  });
 });
 
 describe("SequenceController", () => {

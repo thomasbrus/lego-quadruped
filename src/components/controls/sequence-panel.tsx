@@ -42,8 +42,10 @@ export function getSequenceLabel(id: SequenceId): string {
       return m.sequence_item_push_ups();
     case "wiggle":
       return m.sequence_item_wiggle();
-    case "circle-sway":
-      return m.sequence_item_circle_sway();
+    case "square-sway":
+      return m.sequence_item_square_sway();
+    case "orbit":
+      return m.sequence_item_orbit();
     case "breathing":
       return m.sequence_item_breathing();
     case "look-around":
