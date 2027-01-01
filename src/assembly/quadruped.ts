@@ -235,7 +235,7 @@ export const QUADRUPED_ASSEMBLY: RobotAssembly = {
     // Capped below hardware max so pure lateral sway doesn't fling the chassis.
     hip: {
       gears: [[12, 60]],
-      maxMotorSpeedDegPerSec: 350,
+      maxMotorSpeedDegPerSec: 260,
     },
     // Direct-drive 6L 4-start worm screw (#73763): 1-stud thread pitch × 4 starts = 4 studs/rev
     // (5 studs of travel across the 6L screw = 1.25 rev = 450°)

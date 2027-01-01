@@ -21,6 +21,19 @@ import {
   type Vec3,
 } from "./types";
 
+/**
+ * Default target static stability margin (studs) inside the 3-foot support
+ * triangle before lifting a crawl leg. Balances level stability (~13 mm at
+ * 1.65 studs) against moderate lateral body sway.
+ */
+export const DEFAULT_CRAWL_TARGET_MARGIN_STUDS = 1.65;
+
+/**
+ * Default minimum static stability margin (studs) preserved throughout the
+ * crawl swing phase (during body glide and next-leg lateral pre-shift).
+ */
+export const DEFAULT_CRAWL_MIN_SWING_MARGIN_STUDS = 1.25;
+
 export interface CrawlFootholdOptions {
   /**
    * Next leg in the crawl sequence. When provided, the body gently pre-shifts
@@ -31,10 +44,9 @@ export interface CrawlFootholdOptions {
 }
 
 /**
- * Computes a feasible body pose that places the robot's CoM just inside the
+ * Computes a feasible body pose that places the robot's CoM well inside the
  * 3-foot support triangle opposite `liftLegId` (`margin >= targetMarginStuds`),
- * minimizing body displacement from `currentBodyPose` so weight shifts stay
- * subtle and natural.
+ * minimizing excess body displacement from `currentBodyPose`.
  */
 export function computeWeightShiftPose(
   config: RobotConfig,
@@ -43,7 +55,7 @@ export function computeWeightShiftPose(
   liftLegId: LegId,
   walkHeight: number,
   stepHeight = 1.0,
-  targetMarginStuds = 0.5
+  targetMarginStuds = DEFAULT_CRAWL_TARGET_MARGIN_STUDS
 ): {
   bodyPose: BodyPose;
   solution: RobotPoseSolution;
@@ -247,7 +259,7 @@ export function computeNextFootholdWorld(
   legId: LegId,
   command: GaitCommand,
   envelope: WalkEnvelope,
-  minSwingMarginStuds = 0.35,
+  minSwingMarginStuds = DEFAULT_CRAWL_MIN_SWING_MARGIN_STUDS,
   options: CrawlFootholdOptions = {}
 ): {
   swingBodyPose: BodyPose;

@@ -2,6 +2,7 @@ import { DEFAULT_ROBOT_CONFIG, getHubDisplayYawDeg } from "@/assembly";
 import {
   ALL_GROUNDED_FEET,
   CRAWL_LEG_SEQUENCE,
+  DEFAULT_CRAWL_MIN_SWING_MARGIN_STUDS,
   GAIT_FAULT_LIGHT_COLOR,
   GAIT_LIGHT_COLORS,
   GAIT_STOPPING_LIGHT_COLOR,
@@ -1154,7 +1155,7 @@ export class GaitController {
       legId,
       this.command,
       crawlEnvelope,
-      0.35,
+      DEFAULT_CRAWL_MIN_SWING_MARGIN_STUDS,
       { nextLegId }
     );
     if (!foothold) {

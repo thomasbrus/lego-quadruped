@@ -4,6 +4,8 @@ import { DEFAULT_ROBOT_CONFIG, getHubDisplayYawDeg } from "@/assembly";
 import { DualHubController, GaitController } from "@/hubs";
 import {
   CRAWL_LEG_SEQUENCE,
+  DEFAULT_CRAWL_MIN_SWING_MARGIN_STUDS,
+  DEFAULT_CRAWL_TARGET_MARGIN_STUDS,
   GAIT_FAULT_LIGHT_COLOR,
   GAIT_LIGHT_COLORS,
   GAIT_STOPPING_LIGHT_COLOR,
@@ -11,6 +13,7 @@ import {
   LEG_IDS,
   MATRIX_EXPRESSIONS,
   TROT_DIAGONAL_PAIRS,
+  analyzeRobotStability,
   analyzeStanceSquareness,
   computeImuLevelingOrientation,
   computeNextFootholdWorld,
@@ -20,6 +23,7 @@ import {
   computeWalkEnvelope,
   computeWeightShiftPose,
   computeWorldFeetForBodyPose,
+  createGroundedFeetExcept,
   createNeutralBodyPose,
   estimateStanceCenterPose,
   getFootContactMatrix,
@@ -85,7 +89,7 @@ describe("crawl gait math and workspace", () => {
     expect(trotEnvelope.stepLengthX).toBeGreaterThanOrEqual(1.8);
   });
 
-  it("finds a minimal feasible weight-shift pose just inside the 3-foot triangle for every leg", () => {
+  it("finds a feasible weight-shift pose with a wide CoM stability margin for every leg", () => {
     const envelope = computeWalkEnvelope(config);
     const neutral = estimateStanceCenterPose(nominalFeet, envelope.walkHeight);
 
@@ -100,13 +104,78 @@ describe("crawl gait math and workspace", () => {
       );
       expect(shift).not.toBeNull();
       expect(shift!.solution.feasible).toBe(true);
-      expect(shift!.marginStuds).toBeGreaterThan(0.4);
-      // Should stay subtle (well under 2 studs of total body shift)
-      const shiftDist = Math.hypot(
-        shift!.bodyPose.position.x - neutral.position.x,
-        shift!.bodyPose.position.y - neutral.position.y
+      expect(shift!.marginStuds).toBeGreaterThanOrEqual(
+        DEFAULT_CRAWL_TARGET_MARGIN_STUDS
       );
-      expect(shiftDist).toBeLessThan(2.0);
+    }
+  });
+
+  it("maintains a wide 3-foot stability margin across multi-step crawl cycles", () => {
+    const envelope = computeWalkEnvelope(config, "crawl");
+    const commands = [
+      { vx: 1, vy: 0, yawRate: 0 },
+      { vx: -1, vy: 0, yawRate: 0 },
+      { vx: 0, vy: 1, yawRate: 0 },
+      { vx: 0.7, vy: 0.7, yawRate: 0 },
+      { vx: 0, vy: 0, yawRate: 1 },
+      { vx: 0.5, vy: 0, yawRate: 0.5 },
+      { vx: 0.5, vy: 0, yawRate: -0.5 },
+      { vx: -0.5, vy: 0, yawRate: 0.5 },
+      { vx: -0.5, vy: 0, yawRate: -0.5 },
+    ];
+
+    for (const cmd of commands) {
+      let feet = computeNominalWorldFeet(config);
+      let body = estimateStanceCenterPose(feet, envelope.walkHeight);
+      const seq = selectCrawlLegSequence(cmd);
+
+      for (let step = 0; step < 12; step++) {
+        const leg = seq[step % seq.length]!;
+        const nextLeg = seq[(step + 1) % seq.length]!;
+        const shift = computeWeightShiftPose(
+          config,
+          body,
+          feet,
+          leg,
+          envelope.walkHeight,
+          envelope.stepHeight
+        );
+        expect(shift).not.toBeNull();
+
+        const foothold = computeNextFootholdWorld(
+          config,
+          shift!.bodyPose,
+          feet,
+          leg,
+          cmd,
+          envelope,
+          DEFAULT_CRAWL_MIN_SWING_MARGIN_STUDS,
+          { nextLegId: nextLeg }
+        );
+        expect(foothold).not.toBeNull();
+
+        const mask = createGroundedFeetExcept([leg]);
+        const liftSol = solveRobotBodyPose(config, shift!.bodyPose, {
+          ...feet,
+          [leg]: foothold!.liftedStartFoot,
+        });
+        const swingSol = solveRobotBodyPose(config, foothold!.swingBodyPose, {
+          ...feet,
+          [leg]: foothold!.liftedTargetFoot,
+        });
+        const minExpected = Math.abs(cmd.vx) >= 0.7 ? 0.95 : 0.8;
+        expect(
+          analyzeRobotStability(config, liftSol, { groundedFeet: mask })
+            .marginStuds
+        ).toBeGreaterThanOrEqual(minExpected);
+        expect(
+          analyzeRobotStability(config, swingSol, { groundedFeet: mask })
+            .marginStuds
+        ).toBeGreaterThanOrEqual(minExpected);
+
+        feet = { ...feet, [leg]: foothold!.landingFoot };
+        body = foothold!.swingBodyPose;
+      }
     }
   });
 
@@ -128,6 +197,10 @@ describe("crawl gait math and workspace", () => {
       { vx: 0, vy: 1, yawRate: 0 },
       { vx: 0.7, vy: 0.7, yawRate: 0 },
       { vx: 0, vy: 0, yawRate: 1 },
+      { vx: 0.5, vy: 0, yawRate: 0.5 },
+      { vx: 0.5, vy: 0, yawRate: -0.5 },
+      { vx: -0.5, vy: 0, yawRate: 0.5 },
+      { vx: -0.5, vy: 0, yawRate: -0.5 },
     ];
 
     for (const cmd of commands) {
@@ -212,7 +285,7 @@ describe("crawl gait math and workspace", () => {
       "RL",
       { vx: 1, vy: 0, yawRate: 0 },
       envelope,
-      0.35,
+      DEFAULT_CRAWL_MIN_SWING_MARGIN_STUDS,
       { nextLegId: "FL" }
     )!;
 
@@ -400,14 +473,14 @@ describe("GaitController with simulated hubs", () => {
       gaitController.start({ vx: 1, vy: 0, yawRate: 0 });
       await waitFor(
         () =>
-          gaitController.getSnapshot().stepCount >= 5 ||
+          gaitController.getSnapshot().stepCount >= 6 ||
           !gaitController.getSnapshot().active,
-        10000
+        12000
       );
 
       const snap = gaitController.getSnapshot();
       expect(snap.fault).toBeNull();
-      expect(snap.stepCount).toBeGreaterThanOrEqual(5);
+      expect(snap.stepCount).toBeGreaterThanOrEqual(6);
       expect(snap.worldFootAnchors.FL.x).toBeGreaterThan(initialFlX + 1.5);
 
       gaitController.requestStop();
@@ -602,12 +675,12 @@ describe("GaitController with simulated hubs", () => {
       );
 
       gaitController.requestStop();
-      await waitFor(() => !gaitController.getSnapshot().active);
+      await waitFor(() => !gaitController.getSnapshot().active, 12000);
     } finally {
       gaitController.dispose();
       await hubController.disconnectAll();
     }
-  }, 20000);
+  }, 30000);
 
   it("drives hub lights, 5x5 matrices, and sound cues for gait feedback and control transitions", async () => {
     const hubController = new DualHubController(createNeutralMotors());

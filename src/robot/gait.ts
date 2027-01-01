@@ -16,6 +16,8 @@ export {
   type WalkEnvelope,
 } from "./gait-envelope";
 export {
+  DEFAULT_CRAWL_MIN_SWING_MARGIN_STUDS,
+  DEFAULT_CRAWL_TARGET_MARGIN_STUDS,
   computeNextFootholdWorld,
   computeWeightShiftPose,
   selectCrawlLegSequence,

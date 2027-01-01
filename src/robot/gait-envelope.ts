@@ -165,8 +165,8 @@ export function computeWalkEnvelope(
   gaitType: GaitType = "crawl"
 ): WalkEnvelope {
   const range = computeStandingHeightRange(config);
-  const shiftRefY = 0.8;
   const isCrawl = gaitType === "crawl";
+  const shiftRefY = isCrawl ? 2.5 : 0.8;
   const minHeight = range.min + 0.5;
   const maxHeight = range.max - (isCrawl ? 0.4 : 0.35);
   const heightStep = isCrawl ? 0.05 : 0.1;

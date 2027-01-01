@@ -121,7 +121,7 @@ export function planRecoveryFootStep(
   legId: LegId,
   targetFoot: Vec3,
   envelope: WalkEnvelope,
-  minSwingMarginStuds = 0.2
+  minSwingMarginStuds = 0.4
 ): RecoveryFootStepPlan | null {
   const currentFoot = worldFeet[legId];
   const groundedMask = createGroundedFeetExcept([legId]);
