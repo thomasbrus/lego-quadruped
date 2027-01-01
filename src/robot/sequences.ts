@@ -206,7 +206,8 @@ export function resolveSequenceSteps(
         const canLiftFromCurrent = solveRobotBodyPose(config, currentBodyPose, {
           ...nominalFeet,
           [step.legId]: {
-            ...nominalFeet[step.legId],
+            x: nominalFeet[step.legId].x + (step.offsetX ?? 0),
+            y: nominalFeet[step.legId].y + (step.offsetY ?? 0),
             z: config.leg.tireRadius + liftCheckZ,
           },
         }).feasible;
