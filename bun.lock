@@ -1349,7 +1349,7 @@
 
     "punycode": ["punycode@2.3.1", "", {}, "sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg=="],
 
-    "pybricks-direct": ["pybricks-direct@github:thomasbrus/pybricks-direct#2fe01f7", {}, "thomasbrus-pybricks-direct-2fe01f7", "sha512-yABuHckggyYtPhwBtlWuXOswyffNfu0574sCqV0/xyxymOfPISYD8ndnR/VH6ngrWnPLECMuOUnOXXpPri3RVQ=="],
+    "pybricks-direct": ["pybricks-direct@github:thomasbrus/pybricks-direct#128753c", {}, "thomasbrus-pybricks-direct-128753c", "sha512-gfHqGLrdAYzFSBsJsneNaKPcNdl/WTo4bXuyGDwTJfxJ7RjD/5YWcUQH9ONmaKB6mtGgneWJZ0AkcfzqHisf2A=="],
 
     "qified": ["qified@0.13.4", "", { "dependencies": { "hookified": "^3.3.0" } }, "sha512-LaDq8WI96p84Ep/TLtUevOKqrf5SNG1F/tGWIqNvWXpJVUoxED4BFYEs0aPxqDGTkHhp8flRhVzIEiO7F9GOPA=="],
 

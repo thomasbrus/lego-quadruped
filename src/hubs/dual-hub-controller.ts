@@ -1,5 +1,6 @@
 import {
   DEVICE_TYPE,
+  HUB_TYPE,
   HubCommandCancelledError,
   attachAnglePersistence,
   connectHub,
@@ -905,6 +906,7 @@ export class DualHubController {
     const transport = createSimulatedTransport({
       deviceId: `sim-${hubId}-hub`,
       name: hubId === "front" ? "Front Hub" : "Rear Hub",
+      hubType: HUB_TYPE.PRIME_HUB,
       devices: [...SIMULATED_HUB_DEVICES],
       initialMotorAngles: initialAngles,
       motorDeviceIds,
