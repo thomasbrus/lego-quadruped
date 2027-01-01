@@ -13,7 +13,6 @@ import {
   CALIBRATION_SUCCESS_LIGHT_COLOR,
   LEG_IDS,
   MATRIX_EXPRESSIONS,
-  clampSliders,
   computeNominalWorldFeet,
   createNeutralBodyPose,
   getCalibrationSoundCueTones,
@@ -79,7 +78,8 @@ const SETUP_CAMERA_TARGET = [0, 11, 0] as const;
 const INITIAL_CAMERA_ORBIT_RAD = -Math.PI * 0.25;
 
 // Beat 4 (240 frames = 8.0s): mirrors the app's /setup wizard on the robot's back:
-// 1. Zero hips from off-center angles to 0°
+// Initial pose: all leg sliders inward, all hips tilted outwards.
+// 1. Zero hips from outward angles to 0°
 // 2. Drive all 8 leg sliders outward at constant speed until stalled against outer stops
 // 3. Reset encoders at the stops and move all 8 sliders smoothly back to neutral
 const HIPS_MOVE_START = 16;
@@ -89,6 +89,33 @@ const HOME_SLIDERS_STALL_END = 132;
 const HOME_RETURN_START = 152;
 const HOME_RETURN_END = 204;
 
+export interface SetupCalibrationTiming {
+  readonly hipsMoveStart: number;
+  readonly hipsMoveEnd: number;
+  readonly homeSlidersStart: number;
+  readonly homeSlidersStallEnd: number;
+  readonly homeReturnStart: number;
+  readonly homeReturnEnd: number;
+  readonly imuStart?: number;
+  readonly imuZeroEnd?: number;
+}
+
+const DEFAULT_SETUP_TIMING: SetupCalibrationTiming = {
+  hipsMoveStart: HIPS_MOVE_START,
+  hipsMoveEnd: HIPS_MOVE_END,
+  homeSlidersStart: HOME_SLIDERS_START,
+  homeSlidersStallEnd: HOME_SLIDERS_STALL_END,
+  homeReturnStart: HOME_RETURN_START,
+  homeReturnEnd: HOME_RETURN_END,
+};
+
+export const SETUP_CALIBRATION_DURATION_FRAMES = BEAT_FOUR_FRAMES;
+export const SETUP_CALIBRATION_MILESTONES = {
+  hipsCentered: HIPS_MOVE_END,
+  slidersStart: HOME_SLIDERS_START,
+  homingComplete: HOME_RETURN_END,
+} as const;
+
 const NOMINAL_FEET = computeNominalWorldFeet(DEFAULT_ROBOT_CONFIG);
 const NEUTRAL_SOLUTION = solveRobotBodyPose(
   DEFAULT_ROBOT_CONFIG,
@@ -96,59 +123,30 @@ const NEUTRAL_SOLUTION = solveRobotBodyPose(
   NOMINAL_FEET
 );
 
-const INITIAL_SETUP_OFFSETS: Readonly<
-  Record<
-    LegId,
-    { hipRollDeg: number; rearSliderOffset: number; frontSliderOffset: number }
-  >
-> = {
-  FL: { hipRollDeg: -18, rearSliderOffset: 0.9, frontSliderOffset: -0.6 },
-  FR: { hipRollDeg: 16, rearSliderOffset: -0.4, frontSliderOffset: 0.5 },
-  RL: { hipRollDeg: 15, rearSliderOffset: 0.5, frontSliderOffset: -0.9 },
-  RR: { hipRollDeg: -17, rearSliderOffset: 0.2, frontSliderOffset: -0.3 },
-};
-
-const INITIAL_SLIDERS: Readonly<
-  Record<LegId, { rearSlider: number; frontSlider: number }>
-> = (() => {
-  const result = {} as Record<
-    LegId,
-    { rearSlider: number; frontSlider: number }
-  >;
-  for (const id of LEG_IDS) {
-    const neutral = NEUTRAL_SOLUTION.legs[id].joints;
-    const offset = INITIAL_SETUP_OFFSETS[id];
-    const [rearSlider, frontSlider] = clampSliders(
-      neutral.rearSlider + offset.rearSliderOffset,
-      neutral.frontSlider + offset.frontSliderOffset,
-      DEFAULT_ROBOT_CONFIG.leg
-    );
-    result[id] = { rearSlider, frontSlider };
-  }
-  return result;
-})();
-
+const INITIAL_HIP_OUTWARD_DEG = 25;
+const INITIAL_REAR_SLIDER = DEFAULT_ROBOT_CONFIG.leg.rearSliderRange[1];
+const INITIAL_FRONT_SLIDER = DEFAULT_ROBOT_CONFIG.leg.frontSliderRange[0];
 const COLLAPSE_REAR = DEFAULT_ROBOT_CONFIG.leg.rearSliderRange[0];
 const COLLAPSE_FRONT = DEFAULT_ROBOT_CONFIG.leg.frontSliderRange[1];
 
-const MAX_STALL_TRAVEL = Math.max(
-  ...LEG_IDS.flatMap((id) => [
-    INITIAL_SLIDERS[id].rearSlider - COLLAPSE_REAR,
-    COLLAPSE_FRONT - INITIAL_SLIDERS[id].frontSlider,
-  ])
+const STALL_TRAVEL = Math.max(
+  INITIAL_REAR_SLIDER - COLLAPSE_REAR,
+  COLLAPSE_FRONT - INITIAL_FRONT_SLIDER
 );
-const STALL_SPEED_PER_FRAME =
-  MAX_STALL_TRAVEL / (HOME_SLIDERS_STALL_END - HOME_SLIDERS_START);
 
-function evaluateSetupHomingState(localFrame: number): {
+export function evaluateSetupHomingState(
+  localFrame: number,
+  timing: SetupCalibrationTiming = DEFAULT_SETUP_TIMING
+): {
   solution: RobotPoseSolution;
+  inverted: boolean;
   highlight: HardwareHighlight | null;
   hubIndicators: ReturnType<typeof createHubIndicators>;
   badge: string;
 } {
   const hipProgress = interpolate(
     localFrame,
-    [HIPS_MOVE_START, HIPS_MOVE_END],
+    [timing.hipsMoveStart, timing.hipsMoveEnd],
     [0, 1],
     {
       extrapolateLeft: "clamp",
@@ -158,7 +156,7 @@ function evaluateSetupHomingState(localFrame: number): {
   );
   const returnProgress = interpolate(
     localFrame,
-    [HOME_RETURN_START, HOME_RETURN_END],
+    [timing.homeReturnStart, timing.homeReturnEnd],
     [0, 1],
     {
       extrapolateLeft: "clamp",
@@ -166,29 +164,33 @@ function evaluateSetupHomingState(localFrame: number): {
       easing: Easing.inOut(Easing.cubic),
     }
   );
-  const stallElapsed = Math.max(0, localFrame - HOME_SLIDERS_START);
+  const stallDuration = Math.max(
+    1,
+    timing.homeSlidersStallEnd - timing.homeSlidersStart
+  );
+  const stallSpeedPerFrame = STALL_TRAVEL / stallDuration;
+  const stallElapsed = Math.max(0, localFrame - timing.homeSlidersStart);
 
   const motorsByLeg = {} as Record<LegId, LegMotorAngles>;
   for (const id of LEG_IDS) {
-    const startHip = INITIAL_SETUP_OFFSETS[id].hipRollDeg;
+    const startHip =
+      DEFAULT_ROBOT_CONFIG.mounts[id].side * INITIAL_HIP_OUTWARD_DEG;
     const hipRollDeg = startHip * (1 - hipProgress);
-
-    const startSliders = INITIAL_SLIDERS[id];
     const neutralSliders = NEUTRAL_SOLUTION.legs[id].joints;
 
     let rearSlider: number;
     let frontSlider: number;
-    if (localFrame < HOME_SLIDERS_START) {
-      rearSlider = startSliders.rearSlider;
-      frontSlider = startSliders.frontSlider;
-    } else if (localFrame < HOME_RETURN_START) {
+    if (localFrame < timing.homeSlidersStart) {
+      rearSlider = INITIAL_REAR_SLIDER;
+      frontSlider = INITIAL_FRONT_SLIDER;
+    } else if (localFrame < timing.homeReturnStart) {
       rearSlider = Math.max(
         COLLAPSE_REAR,
-        startSliders.rearSlider - STALL_SPEED_PER_FRAME * stallElapsed
+        INITIAL_REAR_SLIDER - stallSpeedPerFrame * stallElapsed
       );
       frontSlider = Math.min(
         COLLAPSE_FRONT,
-        startSliders.frontSlider + STALL_SPEED_PER_FRAME * stallElapsed
+        INITIAL_FRONT_SLIDER + stallSpeedPerFrame * stallElapsed
       );
     } else {
       rearSlider =
@@ -212,40 +214,63 @@ function evaluateSetupHomingState(localFrame: number): {
     NOMINAL_FEET
   );
 
-  if (localFrame < HIPS_MOVE_END) {
+  if (localFrame < timing.hipsMoveEnd) {
     return {
       solution,
+      inverted: true,
       highlight: { kind: "motors", group: "hips" },
       hubIndicators: ACTIVE_HUB_INDICATORS,
       badge: "Guided Setup · 1. Zero Hips",
     };
   }
-  if (localFrame < HOME_SLIDERS_START) {
+  if (localFrame < timing.homeSlidersStart) {
     return {
       solution,
+      inverted: true,
       highlight: { kind: "motors", group: "hips" },
       hubIndicators: READY_HUB_INDICATORS,
       badge: "Guided Setup · Hips Centered",
     };
   }
-  if (localFrame < HOME_RETURN_START) {
+  if (localFrame < timing.homeReturnStart) {
     return {
       solution,
+      inverted: true,
       highlight: { kind: "motors", group: "sliders" },
       hubIndicators: ACTIVE_HUB_INDICATORS,
       badge: "Guided Setup · 2. Stall-Home Sliders",
     };
   }
-  if (localFrame < HOME_RETURN_END) {
+  if (localFrame < timing.homeReturnEnd) {
     return {
       solution,
+      inverted: true,
       highlight: { kind: "motors", group: "sliders" },
       hubIndicators: ACTIVE_HUB_INDICATORS,
       badge: "Guided Setup · 3. Move to Neutral",
     };
   }
+  if (timing.imuStart !== undefined && localFrame >= timing.imuStart) {
+    if (timing.imuZeroEnd !== undefined && localFrame < timing.imuZeroEnd) {
+      return {
+        solution,
+        inverted: false,
+        highlight: { kind: "hubs" },
+        hubIndicators: ACTIVE_HUB_INDICATORS,
+        badge: "Guided Setup · 4. Zero IMU",
+      };
+    }
+    return {
+      solution,
+      inverted: false,
+      highlight: null,
+      hubIndicators: READY_HUB_INDICATORS,
+      badge: "Guided Setup · Ready",
+    };
+  }
   return {
     solution,
+    inverted: true,
     highlight: null,
     hubIndicators: READY_HUB_INDICATORS,
     badge: "Guided Setup · Homed & Ready",

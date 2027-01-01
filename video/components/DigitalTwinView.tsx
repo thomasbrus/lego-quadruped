@@ -1,4 +1,5 @@
 import { useEffect, useRef, type CSSProperties } from "react";
+import { continueRender, delayRender } from "remotion";
 import {
   DEFAULT_ROBOT_CONFIG,
   QUADRUPED_ASSEMBLY,
@@ -50,10 +51,12 @@ export interface DigitalTwinViewProps {
   readonly cameraRadius?: number;
   readonly cameraHeight?: number;
   readonly cameraTarget?: Vec3Tuple;
+  readonly cameraMinAspect?: number;
   readonly zoom?: number;
   readonly showAxes?: boolean;
   readonly showStability?: boolean;
   readonly inverted?: boolean;
+  readonly followRobot?: boolean;
   readonly hardwareHighlight?: HardwareHighlight | null;
   readonly hubIndicators?: HubIndicatorsById | null;
   readonly badge?: string;
@@ -73,10 +76,12 @@ export function DigitalTwinView({
   cameraRadius = 92,
   cameraHeight = 42,
   cameraTarget = [0, 10, 0],
+  cameraMinAspect,
   zoom = 1.15,
   showAxes = false,
   showStability = false,
   inverted = false,
+  followRobot = false,
   hardwareHighlight = null,
   hubIndicators = null,
   badge,
@@ -84,16 +89,24 @@ export function DigitalTwinView({
 }: DigitalTwinViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<RobotScene | null>(null);
+  const renderHandleRef = useRef<number | null>(null);
 
   useEffect(() => {
+    const handle = delayRender("Rendering digital twin");
+    renderHandleRef.current = handle;
     const container = containerRef.current;
-    if (!container) return;
+    if (!container) {
+      continueRender(handle);
+      renderHandleRef.current = null;
+      return;
+    }
 
     const scene = new RobotScene(container, DEFAULT_ROBOT_CONFIG, {
       assembly: QUADRUPED_ASSEMBLY,
       showAxes,
       showStability,
       inverted,
+      minAspect: cameraMinAspect,
       autoRender: false,
       pixelRatio: 1,
     });
@@ -102,8 +115,12 @@ export function DigitalTwinView({
     return () => {
       scene.dispose();
       sceneRef.current = null;
+      if (renderHandleRef.current !== null) {
+        continueRender(renderHandleRef.current);
+        renderHandleRef.current = null;
+      }
     };
-  }, []);
+  }, [cameraMinAspect]);
 
   useEffect(() => {
     const scene = sceneRef.current;
@@ -153,10 +170,23 @@ export function DigitalTwinView({
       solveRobotBodyPose(DEFAULT_ROBOT_CONFIG, resolvedPose, feet);
     scene.update(solution);
 
-    const camX = cameraTarget[0] + Math.cos(orbitAngleRad) * cameraRadius;
-    const camZ = cameraTarget[2] + Math.sin(orbitAngleRad) * cameraRadius;
-    scene.setCameraPose([camX, cameraHeight, camZ], cameraTarget, zoom);
+    const effectiveTarget: Vec3Tuple =
+      followRobot && !inverted
+        ? [
+            cameraTarget[0] + solution.bodyPose.position.x,
+            cameraTarget[1],
+            cameraTarget[2] - solution.bodyPose.position.y,
+          ]
+        : cameraTarget;
+
+    const camX = effectiveTarget[0] + Math.cos(orbitAngleRad) * cameraRadius;
+    const camZ = effectiveTarget[2] + Math.sin(orbitAngleRad) * cameraRadius;
+    scene.setCameraPose([camX, cameraHeight, camZ], effectiveTarget, zoom);
     scene.renderNow();
+    if (renderHandleRef.current !== null) {
+      continueRender(renderHandleRef.current);
+      renderHandleRef.current = null;
+    }
   }, [
     externalSolution,
     externalGroundedFeet,
@@ -177,10 +207,12 @@ export function DigitalTwinView({
     cameraTarget[0],
     cameraTarget[1],
     cameraTarget[2],
+    cameraMinAspect,
     zoom,
     showAxes,
     showStability,
     inverted,
+    followRobot,
     hardwareHighlight,
     hubIndicators,
   ]);
