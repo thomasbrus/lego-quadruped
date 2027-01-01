@@ -14,6 +14,7 @@ import {
   FadeSlide,
   ShotProgressIndicator,
   StoryCaption,
+  TitleSlam,
 } from "../components/MotionPrimitives";
 import { SHOTS, seconds, type ShotSpec } from "../shots";
 import { THEME } from "../theme";
@@ -23,9 +24,17 @@ interface ScheduledSoundCue {
   readonly cue: SoundCue;
 }
 
+interface ShotCut {
+  readonly shot: ShotSpec;
+  readonly fromFrame: number;
+  readonly durationInFrames: number;
+  readonly flashCut?: boolean;
+}
+
 interface SequenceShowcaseBeat {
-  readonly primaryShot: ShotSpec;
-  readonly secondaryShot: ShotSpec;
+  readonly id: string;
+  readonly cuts: readonly ShotCut[];
+  readonly introSlamTitle?: string;
   readonly name: string;
   readonly storyText: string;
   readonly showHubCard?: boolean;
@@ -38,7 +47,7 @@ interface SequenceShowcaseBeat {
 }
 
 const BEAT_DURATION = seconds(8);
-const ANGLE_CUT_FRAME = seconds(4);
+const SLAM_FRAMES = 18;
 
 // Colors match src/robot/sequence-catalog.ts exactly
 const LIGHT_GREEN: HubLightColor = { h: 135, s: 90, v: 90 };
@@ -49,8 +58,20 @@ const LIGHT_BLUE: HubLightColor = { h: 220, s: 90, v: 90 };
 
 const SEQUENCE_BEATS: readonly SequenceShowcaseBeat[] = [
   {
-    primaryShot: SHOTS.seqPushupsSide,
-    secondaryShot: SHOTS.seqPushupsFront34,
+    id: "seq-pushups",
+    introSlamTitle: "SEQUENCES",
+    cuts: [
+      {
+        shot: SHOTS.seqPushupsSide,
+        fromFrame: SLAM_FRAMES,
+        durationInFrames: 108,
+      },
+      {
+        shot: SHOTS.seqPushupsFront34,
+        fromFrame: SLAM_FRAMES + 108,
+        durationInFrames: BEAT_DURATION - SLAM_FRAMES - 108,
+      },
+    ],
     name: "Push-Ups",
     storyText:
       "Each step waits on live motor telemetry instead of blind timers.",
@@ -71,8 +92,15 @@ const SEQUENCE_BEATS: readonly SequenceShowcaseBeat[] = [
     },
   },
   {
-    primaryShot: SHOTS.seqWaveFront34,
-    secondaryShot: SHOTS.seqWaveFront,
+    id: "seq-wave",
+    cuts: [
+      { shot: SHOTS.seqWaveFront34, fromFrame: 0, durationInFrames: 105 },
+      {
+        shot: SHOTS.seqWaveFront,
+        fromFrame: 105,
+        durationInFrames: BEAT_DURATION - 105,
+      },
+    ],
     name: "Wave",
     storyText:
       "Weight shifts into the three-foot triangle before lifting a paw to wave.",
@@ -89,8 +117,21 @@ const SEQUENCE_BEATS: readonly SequenceShowcaseBeat[] = [
     }),
   },
   {
-    primaryShot: SHOTS.seqCircleSwayFront34,
-    secondaryShot: SHOTS.seqCircleSwayOverhead,
+    id: "seq-circle-sway",
+    cuts: [
+      { shot: SHOTS.seqCircleSwayFront34, fromFrame: 0, durationInFrames: 96 },
+      {
+        shot: SHOTS.seqCircleSwayMacroHub,
+        fromFrame: 96,
+        durationInFrames: 60,
+        flashCut: true,
+      },
+      {
+        shot: SHOTS.seqCircleSwayOverhead,
+        fromFrame: 156,
+        durationInFrames: BEAT_DURATION - 156,
+      },
+    ],
     name: "Circle Sway",
     storyText:
       "Both 5×5 LED matrices auto-rotate to match their mounting, synced with hub audio.",
@@ -117,8 +158,15 @@ const SEQUENCE_BEATS: readonly SequenceShowcaseBeat[] = [
     },
   },
   {
-    primaryShot: SHOTS.seqStretchSide,
-    secondaryShot: SHOTS.seqStretchFront34,
+    id: "seq-stretch",
+    cuts: [
+      { shot: SHOTS.seqStretchSide, fromFrame: 0, durationInFrames: 126 },
+      {
+        shot: SHOTS.seqStretchFront34,
+        fromFrame: 126,
+        durationInFrames: BEAT_DURATION - 126,
+      },
+    ],
     name: "Stretch",
     storyText:
       "Stopping mid-sequence falls back to a safe grounded pose and squares up.",
@@ -148,18 +196,29 @@ function SequenceBeatView({
   const isSoundActive = beat.sounds.some(
     (s) => frame >= s.fromFrame && frame <= s.fromFrame + 24
   );
+  const isSlamActive = Boolean(beat.introSlamTitle && frame < SLAM_FRAMES);
 
   return (
     <AbsoluteFill>
-      <Sequence from={0} durationInFrames={ANGLE_CUT_FRAME}>
-        <FootageSlot shot={beat.primaryShot} />
-      </Sequence>
-      <Sequence
-        from={ANGLE_CUT_FRAME}
-        durationInFrames={BEAT_DURATION - ANGLE_CUT_FRAME}
-      >
-        <FootageSlot shot={beat.secondaryShot} />
-      </Sequence>
+      {beat.introSlamTitle ? (
+        <Sequence from={0} durationInFrames={SLAM_FRAMES}>
+          <TitleSlam
+            eyebrow="Telemetry-Gated Routines"
+            title={beat.introSlamTitle}
+            fontSize={138}
+          />
+        </Sequence>
+      ) : null}
+
+      {beat.cuts.map((cut) => (
+        <Sequence
+          key={`${cut.shot.id}-${cut.fromFrame}`}
+          from={cut.fromFrame}
+          durationInFrames={cut.durationInFrames}
+        >
+          <FootageSlot shot={cut.shot} flashCut={cut.flashCut} />
+        </Sequence>
+      ))}
 
       {beat.sounds.map((scheduled) => (
         <Sequence
@@ -170,49 +229,56 @@ function SequenceBeatView({
         </Sequence>
       ))}
 
-      <div style={{ position: "absolute", top: 68, left: 68 }}>
-        <ChapterTag
-          index="04"
-          label="Sequences"
-          detail={beat.name}
-          delayFrames={idx === 0 ? 6 : 2}
-        />
-      </div>
-
-      <div
-        style={{
-          position: "absolute",
-          left: 68,
-          right: 68,
-          bottom: 168,
-          display: "flex",
-          alignItems: "flex-end",
-          justifyContent: "space-between",
-          fontFamily: THEME.fontFamily,
-        }}
-      >
-        <FadeSlide delayFrames={6} distance={10}>
-          <ShotProgressIndicator current={idx} total={SEQUENCE_BEATS.length} />
-        </FadeSlide>
-
-        {beat.showHubCard ? (
-          <FadeSlide delayFrames={6} distance={10}>
-            <HubEffectsCard
-              title={`Hub Matrix · ${expression}`}
-              light={light}
-              matrix={matrix}
-              soundLabel={beat.soundLabel}
-              soundActive={isSoundActive}
+      {!isSlamActive ? (
+        <>
+          <div style={{ position: "absolute", top: 68, left: 68 }}>
+            <ChapterTag
+              index="04"
+              label="Sequences"
+              detail={beat.name}
+              delayFrames={idx === 0 ? 2 : 2}
             />
-          </FadeSlide>
-        ) : null}
-      </div>
+          </div>
 
-      <StoryCaption
-        scrim
-        text={beat.storyText}
-        durationInFrames={BEAT_DURATION}
-      />
+          <div
+            style={{
+              position: "absolute",
+              left: 68,
+              right: 68,
+              bottom: 168,
+              display: "flex",
+              alignItems: "flex-end",
+              justifyContent: "space-between",
+              fontFamily: THEME.fontFamily,
+            }}
+          >
+            <FadeSlide delayFrames={4} distance={10}>
+              <ShotProgressIndicator
+                current={idx}
+                total={SEQUENCE_BEATS.length}
+              />
+            </FadeSlide>
+
+            {beat.showHubCard ? (
+              <FadeSlide delayFrames={4} distance={10}>
+                <HubEffectsCard
+                  title={`Hub Matrix · ${expression}`}
+                  light={light}
+                  matrix={matrix}
+                  soundLabel={beat.soundLabel}
+                  soundActive={isSoundActive}
+                />
+              </FadeSlide>
+            ) : null}
+          </div>
+
+          <StoryCaption
+            scrim
+            text={beat.storyText}
+            durationInFrames={BEAT_DURATION}
+          />
+        </>
+      ) : null}
     </AbsoluteFill>
   );
 }
@@ -222,7 +288,7 @@ export function SequencesScene() {
     <AbsoluteFill style={{ backgroundColor: THEME.colors.background }}>
       {SEQUENCE_BEATS.map((beat, idx) => (
         <Sequence
-          key={beat.primaryShot.id}
+          key={beat.id}
           from={idx * BEAT_DURATION}
           durationInFrames={BEAT_DURATION}
         >

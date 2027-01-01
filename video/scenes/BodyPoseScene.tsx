@@ -5,9 +5,11 @@ import { DigitalTwinView } from "../components/DigitalTwinView";
 import { FootageSlot } from "../components/FootageSlot";
 import {
   AxisTelemetryCard,
+  BlackoutHit,
   ChapterTag,
-  SplitFrame,
   StoryCaption,
+  TitleSlam,
+  WidescreenBars,
 } from "../components/MotionPrimitives";
 import { useTelemetryFrame } from "../components/useTelemetryFrame";
 import { SHOTS, seconds } from "../shots";
@@ -37,6 +39,18 @@ function sampleAxisPulse(
   return Math.sin(localT * Math.PI * 2) * amplitude;
 }
 
+const SIM_PIP_STYLE = {
+  position: "absolute",
+  top: 48,
+  right: 68,
+  width: 460,
+  height: 290,
+  borderRadius: THEME.radius.lg,
+  overflow: "hidden",
+  border: `1px solid ${THEME.colors.borderStrong}`,
+  boxShadow: "0 24px 60px rgba(0, 0, 0, 0.65)",
+} as const;
+
 function TranslationBeat() {
   const frame = useCurrentFrame();
   const telemetry = useTelemetryFrame(SHOTS.poseTranslatePrimary);
@@ -50,30 +64,38 @@ function TranslationBeat() {
     ? telemetry.solution.bodyPose.position.z - NEUTRAL_POSE.position.z
     : sampleAxisPulse(frame, TRANSLATE_FRAMES, 2, 1.2);
 
+  const sharedPoseOffset = { x, y, z };
+
   return (
     <AbsoluteFill>
-      <SplitFrame
-        left={<FootageSlot shot={SHOTS.poseTranslatePrimary} />}
-        right={
-          <DigitalTwinView
-            solution={telemetry?.solution}
-            groundedFeet={telemetry?.frame.groundedFeet}
-            hubIndicators={telemetry?.frame.hubs}
-            poseOffset={{ x, y, z }}
-            orbitAngleRad={FIXED_CAMERA_ORBIT_RAD}
-            cameraRadius={96}
-            cameraHeight={44}
-            zoom={1.1}
-            showAxes
-            badge="3D Twin · XYZ"
-          />
-        }
-        ratio={0.56}
-        paddingBottom={148}
+      <FootageSlot
+        shot={SHOTS.poseTranslatePrimary}
+        slatePosition="top-center"
+        previewState={{
+          solution: telemetry?.solution,
+          groundedFeet: telemetry?.frame.groundedFeet,
+          hubIndicators: telemetry?.frame.hubs,
+          poseOffset: sharedPoseOffset,
+        }}
       />
 
       <div style={{ position: "absolute", top: 68, left: 68 }}>
         <ChapterTag index="02" label="6-DOF Body Pose" detail="Translation" />
+      </div>
+
+      <div style={SIM_PIP_STYLE}>
+        <DigitalTwinView
+          solution={telemetry?.solution}
+          groundedFeet={telemetry?.frame.groundedFeet}
+          hubIndicators={telemetry?.frame.hubs}
+          poseOffset={sharedPoseOffset}
+          orbitAngleRad={FIXED_CAMERA_ORBIT_RAD}
+          cameraRadius={96}
+          cameraHeight={44}
+          zoom={1.12}
+          showAxes
+          badge="3D Sim · XYZ"
+        />
       </div>
 
       <div style={{ position: "absolute", bottom: 172, left: 68 }}>
@@ -109,6 +131,7 @@ function TranslationBeat() {
       </div>
 
       <StoryCaption
+        scrim
         text="All four feet stay planted while inverse kinematics shifts the body in X, Y, and Z."
         durationInFrames={TRANSLATE_FRAMES}
       />
@@ -129,26 +152,19 @@ function RotationBeat() {
     ? telemetry.solution.bodyPose.orientation.yaw
     : sampleAxisPulse(frame, ROTATE_FRAMES, 2, 9.0);
 
+  const sharedPoseOffset = { roll, pitch, yaw };
+
   return (
     <AbsoluteFill>
-      <SplitFrame
-        left={<FootageSlot shot={SHOTS.poseRotatePrimary} />}
-        right={
-          <DigitalTwinView
-            solution={telemetry?.solution}
-            groundedFeet={telemetry?.frame.groundedFeet}
-            hubIndicators={telemetry?.frame.hubs}
-            poseOffset={{ roll, pitch, yaw }}
-            orbitAngleRad={FIXED_CAMERA_ORBIT_RAD}
-            cameraRadius={96}
-            cameraHeight={44}
-            zoom={1.1}
-            showAxes
-            badge="3D Twin · RPY"
-          />
-        }
-        ratio={0.56}
-        paddingBottom={148}
+      <FootageSlot
+        shot={SHOTS.poseRotatePrimary}
+        slatePosition="top-center"
+        previewState={{
+          solution: telemetry?.solution,
+          groundedFeet: telemetry?.frame.groundedFeet,
+          hubIndicators: telemetry?.frame.hubs,
+          poseOffset: sharedPoseOffset,
+        }}
       />
 
       <div style={{ position: "absolute", top: 68, left: 68 }}>
@@ -157,6 +173,21 @@ function RotationBeat() {
           label="6-DOF Body Pose"
           detail="Rotation"
           delayFrames={2}
+        />
+      </div>
+
+      <div style={SIM_PIP_STYLE}>
+        <DigitalTwinView
+          solution={telemetry?.solution}
+          groundedFeet={telemetry?.frame.groundedFeet}
+          hubIndicators={telemetry?.frame.hubs}
+          poseOffset={sharedPoseOffset}
+          orbitAngleRad={FIXED_CAMERA_ORBIT_RAD}
+          cameraRadius={96}
+          cameraHeight={44}
+          zoom={1.12}
+          showAxes
+          badge="3D Sim · RPY"
         />
       </div>
 
@@ -193,6 +224,7 @@ function RotationBeat() {
       </div>
 
       <StoryCaption
+        scrim
         text="Roll, pitch, and yaw run through the same coupled solver, with ±30° hip caps and brake stops."
         durationInFrames={ROTATE_FRAMES}
       />
@@ -223,52 +255,85 @@ function CompoundBeat() {
     ? telemetry.solution.bodyPose.orientation.yaw
     : Math.sin(phase * 1.5) * 3.8;
 
+  const sharedPreviewState = {
+    solution: telemetry?.solution,
+    groundedFeet: telemetry?.frame.groundedFeet,
+    hubIndicators: telemetry?.frame.hubs,
+    poseOffset: { x, y, z, roll, pitch, yaw },
+  };
+
   return (
     <AbsoluteFill>
-      <FootageSlot shot={SHOTS.poseCompoundHero} />
-
-      <div style={{ position: "absolute", top: 68, left: 68 }}>
-        <ChapterTag
-          index="02"
-          label="6-DOF Body Pose"
-          detail="Combined 6-Axis"
-          delayFrames={2}
+      {/* Beat-locked slam into multi-world 6-DOF montage, then studio hold with top-right 3D sim */}
+      <Sequence from={0} durationInFrames={18}>
+        <TitleSlam
+          eyebrow="Coupled Inverse Kinematics"
+          title="6-DOF"
+          accent="primary"
+          fontSize={164}
         />
-      </div>
+      </Sequence>
 
-      <div
-        style={{
-          position: "absolute",
-          top: 68,
-          right: 68,
-          width: 440,
-          height: 280,
-          borderRadius: THEME.radius.lg,
-          overflow: "hidden",
-          border: `1px solid ${THEME.colors.borderStrong}`,
-          boxShadow: "0 24px 60px rgba(0,0,0,0.6)",
-        }}
-      >
-        <DigitalTwinView
-          solution={telemetry?.solution}
-          groundedFeet={telemetry?.frame.groundedFeet}
-          hubIndicators={telemetry?.frame.hubs}
-          poseOffset={{ x, y, z, roll, pitch, yaw }}
-          orbitAngleRad={FIXED_CAMERA_ORBIT_RAD}
-          cameraRadius={96}
-          cameraHeight={44}
-          zoom={1.15}
-          showAxes
-          showStability
-          badge="3D Twin"
+      <Sequence from={18} durationInFrames={3}>
+        <BlackoutHit />
+      </Sequence>
+
+      <Sequence from={21} durationInFrames={81}>
+        <FootageSlot
+          shot={SHOTS.poseCompoundLowHero}
+          flashCut
+          previewState={sharedPreviewState}
         />
-      </div>
+        <WidescreenBars />
+      </Sequence>
 
-      <StoryCaption
-        scrim
-        text="Combining all six axes keeps every foot locked to the floor simultaneously."
-        durationInFrames={COMPOUND_FRAMES}
-      />
+      <Sequence from={102} durationInFrames={36}>
+        <FootageSlot
+          shot={SHOTS.poseCompoundMacro}
+          flashCut
+          previewState={sharedPreviewState}
+        />
+        <WidescreenBars />
+      </Sequence>
+
+      <Sequence from={138} durationInFrames={COMPOUND_FRAMES - 138}>
+        <FootageSlot
+          shot={SHOTS.poseCompoundHero}
+          slatePosition="top-center"
+          previewState={sharedPreviewState}
+        />
+
+        <div style={{ position: "absolute", top: 68, left: 68 }}>
+          <ChapterTag
+            index="02"
+            label="6-DOF Body Pose"
+            detail="Combined 6-Axis"
+            delayFrames={2}
+          />
+        </div>
+
+        <div style={SIM_PIP_STYLE}>
+          <DigitalTwinView
+            solution={telemetry?.solution}
+            groundedFeet={telemetry?.frame.groundedFeet}
+            hubIndicators={telemetry?.frame.hubs}
+            poseOffset={{ x, y, z, roll, pitch, yaw }}
+            orbitAngleRad={FIXED_CAMERA_ORBIT_RAD}
+            cameraRadius={96}
+            cameraHeight={44}
+            zoom={1.15}
+            showAxes
+            showStability
+            badge="3D Sim · 6-DOF"
+          />
+        </div>
+
+        <StoryCaption
+          scrim
+          text="Combining all six axes keeps every foot locked to the floor simultaneously."
+          durationInFrames={COMPOUND_FRAMES - 138}
+        />
+      </Sequence>
     </AbsoluteFill>
   );
 }

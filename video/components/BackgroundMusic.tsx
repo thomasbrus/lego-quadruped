@@ -132,7 +132,8 @@ interface VolumeKeyframe {
  */
 function buildVolumeKeyframes(totalFrames: number): readonly VolumeKeyframe[] {
   const fps = VIDEO_CONFIG.fps;
-  const fadeInEnd = Math.round(1.5 * fps);
+  // Tight fade-in so the 0:00 "12 MOTORS" slam hits with immediate punch
+  const fadeInEnd = Math.round(0.15 * fps);
   const fadeOutStart = Math.max(
     fadeInEnd + 1,
     totalFrames - Math.round(3.2 * fps)
@@ -143,7 +144,7 @@ function buildVolumeKeyframes(totalFrames: number): readonly VolumeKeyframe[] {
   );
 
   return [
-    // Opening: smooth fade-in and confident intro presence
+    // Opening: immediate punch for rapid slam montage, hold steady on Hero Hold
     { frame: 0, level: 0 },
     { frame: fadeInEnd, level: 0.95 },
     { frame: sceneFrame("opening", 8.5), level: 0.85 },
@@ -152,10 +153,10 @@ function buildVolumeKeyframes(totalFrames: number): readonly VolumeKeyframe[] {
     { frame: sceneFrame("architecture", 0.2), level: 0.62 },
     { frame: sceneFrame("architecture", 31.0), level: 0.62 },
 
-    // Body Pose: understated during single-axis demos, lift on Combined 6-DOF Hero
+    // Body Pose: understated during single-axis demos, hit hard on 6-DOF Climax (1:02)
     { frame: sceneFrame("bodyPose", 0.5), level: 0.64 },
-    { frame: sceneFrame("bodyPose", 19.0), level: 0.66 },
-    { frame: sceneFrame("bodyPose", 20.2), level: 0.95 },
+    { frame: sceneFrame("bodyPose", 19.5), level: 0.66 },
+    { frame: sceneFrame("bodyPose", 20.0), level: 0.96 },
     { frame: sceneFrame("bodyPose", 28.8), level: 0.82 },
 
     // Gamepad: steady mid-level, slight lift when switching to Walk mode
@@ -168,14 +169,14 @@ function buildVolumeKeyframes(totalFrames: number): readonly VolumeKeyframe[] {
     { frame: sceneFrame("sequences", -0.2), level: 0.44 },
     { frame: sceneFrame("sequences", 31.2), level: 0.44 },
 
-    // Gaits: calm for Crawl & Square-Up, lift for Trot & Omnidirectional climax
+    // Gaits: calm buildup for Crawl & Square-Up, full drop punch on Trot (2:20) & Omni
     { frame: sceneFrame("gaits", 0.6), level: 0.66 },
-    { frame: sceneFrame("gaits", 19.4), level: 0.7 },
-    { frame: sceneFrame("gaits", 20.4), level: 0.92 },
-    { frame: sceneFrame("gaits", 28.2), level: 1.0 },
+    { frame: sceneFrame("gaits", 19.5), level: 0.7 },
+    { frame: sceneFrame("gaits", 20.0), level: 0.96 },
+    { frame: sceneFrame("gaits", 28.0), level: 1.0 },
     { frame: sceneFrame("gaits", 42.8), level: 0.88 },
 
-    // Outro: settle gently for Handshake & Summary Card, then fade to silence
+    // Outro: settle gently for Walk-Off & End Card, then fade to silence
     { frame: sceneFrame("outro", 0.8), level: 0.74 },
     { frame: fadeOutStart, level: 0.68 },
     { frame: fadeOutEnd, level: 0 },
@@ -201,56 +202,120 @@ export interface MusicCue {
 }
 
 /**
- * Curated two-track arrangements split at Gaits (1:37.5):
- * Act 1 carries Opening → Sequences; Act 2 starts on its buildup at Gaits
- * so its main drop lands right on Trot (1:53.9) and rides through the Outro.
+ * Curated soundtrack arrangements aligned to the 181s timeline (Gaits at 2:00, Trot drop at 2:20):
+ * Two-track presets crossfade at Gaits (120s) so Act 2's main drop lands dead-on at Trot (140s)
+ * and rides through Omni and the Outro. All included tracks are clean (no explicit lyrics).
  */
 export const MUSIC_PRESETS = {
+  /** Pure instrumental: driving synth riff into heavy midtempo electro bass drop at Trot. */
   "dangerous-into-lock-n-load": [
     {
       track: "volt-vision-dangerous-instrumental",
       fromFrame: 0,
       toFrame: sceneFrame("gaits", 1.2),
-      fadeOutSeconds: 2.2,
+      fadeOutSeconds: 2.0,
     },
     {
       track: "hxi-lock-n-load",
       fromFrame: sceneFrame("gaits", 0),
-      trimBeforeSeconds: 43,
+      trimBeforeSeconds: 39,
       fadeInSeconds: 1.2,
     },
   ],
-  "lock-n-load-into-dangerous": [
-    {
-      track: "hxi-lock-n-load",
-      fromFrame: 0,
-      toFrame: sceneFrame("gaits", 1.2),
-      fadeOutSeconds: 2.2,
-    },
+  /** Instrumental Act 1 into catchy melodic phonk/house climax at Trot. */
+  "dangerous-into-let-them-have-it": [
     {
       track: "volt-vision-dangerous-instrumental",
+      fromFrame: 0,
+      toFrame: sceneFrame("gaits", 1.2),
+      fadeOutSeconds: 2.0,
+    },
+    {
+      track: "angelplaya-let-them-have-it",
       fromFrame: sceneFrame("gaits", 0),
-      trimBeforeSeconds: 72,
+      trimBeforeSeconds: 46.5,
       fadeInSeconds: 1.2,
     },
   ],
+  /** Instrumental Act 1 into Thunder-style heavy phonk/electro drop at Trot. */
+  "dangerous-into-bussin": [
+    {
+      track: "volt-vision-dangerous-instrumental",
+      fromFrame: 0,
+      toFrame: sceneFrame("gaits", 1.2),
+      fadeOutSeconds: 2.0,
+    },
+    {
+      track: "twisted-bussin",
+      fromFrame: sceneFrame("gaits", 0),
+      trimBeforeSeconds: 42.5,
+      fadeInSeconds: 1.2,
+      loop: true,
+    },
+  ],
+  /** Instrumental Act 1 into euphoric high-tempo hardstyle climax at Trot & Outro. */
+  "dangerous-into-fly-high": [
+    {
+      track: "volt-vision-dangerous-instrumental",
+      fromFrame: 0,
+      toFrame: sceneFrame("gaits", 1.2),
+      fadeOutSeconds: 2.0,
+    },
+    {
+      track: "kdh-fly-high",
+      fromFrame: sceneFrame("gaits", 0),
+      trimBeforeSeconds: 70.5,
+      fadeInSeconds: 1.2,
+    },
+  ],
+  /** Heavy bass Act 1 (looped cleanly across Sequences) into melodic phonk climax at Trot. */
   "lock-n-load-into-let-them-have-it": [
     {
       track: "hxi-lock-n-load",
       fromFrame: 0,
       toFrame: sceneFrame("gaits", 1.2),
-      fadeOutSeconds: 2.2,
+      fadeOutSeconds: 2.0,
+      loop: true,
     },
     {
       track: "angelplaya-let-them-have-it",
       fromFrame: sceneFrame("gaits", 0),
-      trimBeforeSeconds: 49,
+      trimBeforeSeconds: 46.5,
       fadeInSeconds: 1.2,
+    },
+  ],
+  /** Single seamless 3:05 high-energy festival EDM track with a natural synth outro at 2:48. */
+  "dancefloor-dreamer-full": [
+    {
+      track: "niviro-dancefloor-dreamer",
+      fromFrame: 0,
     },
   ],
 } as const satisfies Record<string, readonly MusicCue[]>;
 
 export type MusicPresetId = keyof typeof MUSIC_PRESETS;
+
+export const MUSIC_PRESET_IDS = [
+  "dangerous-into-lock-n-load",
+  "dangerous-into-let-them-have-it",
+  "dangerous-into-bussin",
+  "dangerous-into-fly-high",
+  "lock-n-load-into-let-them-have-it",
+  "dancefloor-dreamer-full",
+] as const satisfies readonly MusicPresetId[];
+
+function formatCueSequenceName(
+  track: MusicTrackId,
+  index: number,
+  total: number
+): string {
+  const filename = MUSIC_TRACKS[track]
+    .replace(/^audio\//, "")
+    .replace(/\.mp3$/i, "");
+  return total > 1
+    ? `Music · Act ${index + 1} · ${filename}`
+    : `Music · ${filename}`;
+}
 
 export interface BackgroundMusicProps {
   readonly track?: MusicTrackId;
@@ -291,6 +356,7 @@ export function BackgroundMusic({
         return (
           <Sequence
             key={`${cue.track}-${index}`}
+            name={formatCueSequenceName(cue.track, index, resolvedCues.length)}
             from={fromFrame}
             durationInFrames={segmentDuration}
             layout="none"

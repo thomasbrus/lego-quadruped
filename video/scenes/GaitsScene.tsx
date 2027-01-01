@@ -20,11 +20,14 @@ import { FootageSlot } from "../components/FootageSlot";
 import { createHubIndicators } from "../components/HubEffectsCard";
 import { HubSoundCue } from "../components/HubSoundCue";
 import {
+  BlackoutHit,
   ChapterTag,
   FadeSlide,
   ShotProgressIndicator,
   SplitFrame,
   StoryCaption,
+  TitleSlam,
+  WidescreenBars,
 } from "../components/MotionPrimitives";
 import {
   SQUARE_UP_SETTLED_PROGRESS,
@@ -37,8 +40,8 @@ import { THEME } from "../theme";
 const CRAWL_FRAMES = seconds(10);
 const SQUARE_UP_FRAMES = seconds(10);
 const TROT_FRAMES = seconds(8);
-const TROT_CUT_FRAME = seconds(4);
 const OMNI_BEAT_FRAMES = seconds(8);
+const OMNI_SLAM_FRAMES = 16;
 
 const CRAWL_START_TONES = getGaitSoundCueTones("gait-crawl");
 const SQUARE_UP_SETTLED_TONES = getGaitSoundCueTones("gait-settled");
@@ -99,7 +102,26 @@ function CrawlBeat() {
       </Sequence>
 
       <SplitFrame
-        left={<FootageSlot shot={SHOTS.gaitCrawlPrimary} />}
+        left={
+          <FootageSlot
+            shot={SHOTS.gaitCrawlPrimary}
+            previewState={{
+              solution: telemetry?.solution,
+              groundedFeet: telemetry ? groundedFeet : undefined,
+              poseOffset: {
+                x: -0.6,
+                y: -shiftPhase * 1.9,
+                z: 0.4,
+              },
+              footLift: {
+                legId: liftLeg,
+                liftZ,
+                offsetX: liftZ * 0.45,
+              },
+              hubIndicators,
+            }}
+          />
+        }
         right={
           <DigitalTwinView
             solution={telemetry?.solution}
@@ -331,7 +353,16 @@ function SquareUpBeat() {
       </Sequence>
 
       <SplitFrame
-        left={<FootageSlot shot={SHOTS.gaitSquareUp} />}
+        left={
+          <FootageSlot
+            shot={SHOTS.gaitSquareUp}
+            previewState={{
+              solution,
+              groundedFeet,
+              hubIndicators,
+            }}
+          />
+        }
         right={
           <DigitalTwinView
             solution={solution}
@@ -376,35 +407,63 @@ function SquareUpBeat() {
 
 function TrotBeat() {
   return (
-    <AbsoluteFill>
-      <Sequence from={10}>
+    <AbsoluteFill style={{ backgroundColor: "#000000" }}>
+      <Sequence from={21}>
         <HubSoundCue tones={TROT_START_TONES} volume={0.45} />
       </Sequence>
 
-      <Sequence from={0} durationInFrames={TROT_CUT_FRAME}>
-        <FootageSlot shot={SHOTS.gaitTrotPrimary} />
-      </Sequence>
-      <Sequence
-        from={TROT_CUT_FRAME}
-        durationInFrames={TROT_FRAMES - TROT_CUT_FRAME}
-      >
-        <FootageSlot shot={SHOTS.gaitTrotSide} />
+      {/* Drop climax: blackout vacuum -> TROT slam -> rapid multi-world burst -> hero hold */}
+      <Sequence from={0} durationInFrames={3}>
+        <BlackoutHit />
       </Sequence>
 
-      <div style={{ position: "absolute", top: 68, left: 68 }}>
-        <ChapterTag
-          index="05"
-          label="Walking & Gaits"
-          detail="Trot"
-          delayFrames={2}
+      <Sequence from={3} durationInFrames={18}>
+        <TitleSlam
+          eyebrow="Diagonal Gait"
+          title="TROT"
+          accent="primary"
+          fontSize={172}
         />
-      </div>
+      </Sequence>
 
-      <StoryCaption
-        scrim
-        text="Diagonal leg pairs lift together with a dedicated trot envelope and 2-foot pose fit."
-        durationInFrames={TROT_FRAMES}
-      />
+      <Sequence from={21} durationInFrames={45}>
+        <FootageSlot shot={SHOTS.gaitTrotLowHero} flashCut />
+        <WidescreenBars />
+      </Sequence>
+
+      <Sequence from={66} durationInFrames={36}>
+        <FootageSlot shot={SHOTS.gaitTrotSide} flashCut />
+        <WidescreenBars />
+      </Sequence>
+
+      <Sequence from={102} durationInFrames={27}>
+        <FootageSlot shot={SHOTS.gaitTrotMacroLeg} flashCut />
+        <WidescreenBars />
+      </Sequence>
+
+      <Sequence from={129} durationInFrames={33}>
+        <FootageSlot shot={SHOTS.gaitTrotBwHero} flashCut />
+        <WidescreenBars />
+      </Sequence>
+
+      <Sequence from={162} durationInFrames={TROT_FRAMES - 162}>
+        <FootageSlot shot={SHOTS.gaitTrotPrimary} />
+
+        <div style={{ position: "absolute", top: 68, left: 68 }}>
+          <ChapterTag
+            index="05"
+            label="Walking & Gaits"
+            detail="Trot"
+            delayFrames={2}
+          />
+        </div>
+
+        <StoryCaption
+          scrim
+          text="Diagonal leg pairs lift together with a dedicated trot envelope and 2-foot pose fit."
+          durationInFrames={TROT_FRAMES - 162}
+        />
+      </Sequence>
     </AbsoluteFill>
   );
 }
@@ -416,59 +475,83 @@ function OmniManeuverBeat({
   readonly maneuver: OmniManeuver;
   readonly idx: number;
 }) {
+  const frame = useCurrentFrame();
+  const hasSlam = idx === 0;
+  const isSlamActive = hasSlam && frame < OMNI_SLAM_FRAMES;
+
   return (
     <AbsoluteFill>
-      <FootageSlot shot={maneuver.shot} />
+      {hasSlam ? (
+        <Sequence from={0} durationInFrames={OMNI_SLAM_FRAMES}>
+          <TitleSlam eyebrow="Holonomic Planner" title="OMNI" fontSize={164} />
+        </Sequence>
+      ) : null}
 
-      <div style={{ position: "absolute", top: 68, left: 68 }}>
-        <ChapterTag
-          index="05"
-          label="Omnidirectional"
-          detail={maneuver.title}
-          delayFrames={2}
-        />
-      </div>
-
-      <div
-        style={{
-          position: "absolute",
-          left: 68,
-          bottom: 164,
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "flex-start",
-          gap: 12,
-        }}
+      <Sequence
+        from={hasSlam ? OMNI_SLAM_FRAMES : 0}
+        durationInFrames={
+          hasSlam ? OMNI_BEAT_FRAMES - OMNI_SLAM_FRAMES : OMNI_BEAT_FRAMES
+        }
       >
-        <FadeSlide delayFrames={4} distance={10}>
+        <FootageSlot shot={maneuver.shot} />
+      </Sequence>
+
+      {!isSlamActive ? (
+        <>
+          <div style={{ position: "absolute", top: 68, left: 68 }}>
+            <ChapterTag
+              index="05"
+              label="Omnidirectional"
+              detail={maneuver.title}
+              delayFrames={2}
+            />
+          </div>
+
           <div
             style={{
-              display: "inline-flex",
-              fontFamily: THEME.monoFamily,
-              fontSize: 13,
-              fontWeight: 600,
-              letterSpacing: "0.08em",
-              color: THEME.colors.foreground,
-              backgroundColor: THEME.colors.scrim,
-              border: `1px solid ${THEME.colors.border}`,
-              borderRadius: THEME.radius.pill,
-              padding: "6px 14px",
+              position: "absolute",
+              left: 68,
+              bottom: 164,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "flex-start",
+              gap: 12,
             }}
           >
-            {maneuver.vectorLabel}
+            <FadeSlide delayFrames={4} distance={10}>
+              <div
+                style={{
+                  display: "inline-flex",
+                  fontFamily: THEME.monoFamily,
+                  fontSize: 13,
+                  fontWeight: 600,
+                  letterSpacing: "0.08em",
+                  color: THEME.colors.foreground,
+                  backgroundColor: THEME.colors.scrim,
+                  border: `1px solid ${THEME.colors.border}`,
+                  borderRadius: THEME.radius.pill,
+                  padding: "6px 14px",
+                }}
+              >
+                {maneuver.vectorLabel}
+              </div>
+            </FadeSlide>
+
+            <FadeSlide delayFrames={6} distance={10}>
+              <ShotProgressIndicator
+                current={idx}
+                total={OMNI_MANEUVERS.length}
+              />
+            </FadeSlide>
           </div>
-        </FadeSlide>
 
-        <FadeSlide delayFrames={6} distance={10}>
-          <ShotProgressIndicator current={idx} total={OMNI_MANEUVERS.length} />
-        </FadeSlide>
-      </div>
-
-      <StoryCaption
-        scrim
-        text={maneuver.storyText}
-        durationInFrames={OMNI_BEAT_FRAMES}
-      />
+          <StoryCaption
+            scrim
+            text={maneuver.storyText}
+            durationInFrames={OMNI_BEAT_FRAMES}
+          />
+        </>
+      ) : null}
     </AbsoluteFill>
   );
 }

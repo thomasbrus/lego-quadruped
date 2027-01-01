@@ -1,10 +1,9 @@
-import { TransitionSeries, linearTiming } from "@remotion/transitions";
-import { fade } from "@remotion/transitions/fade";
-import { AbsoluteFill } from "remotion";
+import { AbsoluteFill, Series } from "remotion";
+import { z } from "zod";
 import {
   BackgroundMusic,
   MUSIC_PRESETS,
-  type MusicPresetId,
+  MUSIC_PRESET_IDS,
   type MusicTrackId,
 } from "./components/BackgroundMusic";
 import { ArchitectureScene } from "./scenes/ArchitectureScene";
@@ -14,17 +13,16 @@ import { GamepadScene } from "./scenes/GamepadScene";
 import { OpeningScene } from "./scenes/OpeningScene";
 import { OutroScene } from "./scenes/OutroScene";
 import { SequencesScene } from "./scenes/SequencesScene";
-import { SCENE_DURATIONS, VIDEO_CONFIG } from "./shots";
+import { SCENE_DURATIONS } from "./shots";
 import { THEME } from "./theme";
 
-const transitionTiming = linearTiming({
-  durationInFrames: VIDEO_CONFIG.transitionFrames,
+export const quadrupedShowcaseSchema = z.object({
+  musicPreset: z.enum(MUSIC_PRESET_IDS),
 });
 
-export interface QuadrupedShowcaseProps {
-  readonly musicPreset?: MusicPresetId;
+export type QuadrupedShowcaseProps = z.infer<typeof quadrupedShowcaseSchema> & {
   readonly musicTrack?: MusicTrackId;
-}
+};
 
 export function QuadrupedShowcase({
   musicPreset = "dangerous-into-lock-n-load",
@@ -37,67 +35,35 @@ export function QuadrupedShowcase({
       ) : (
         <BackgroundMusic cues={MUSIC_PRESETS[musicPreset]} />
       )}
-      <TransitionSeries>
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.opening}>
+      <Series>
+        <Series.Sequence durationInFrames={SCENE_DURATIONS.opening}>
           <OpeningScene />
-        </TransitionSeries.Sequence>
+        </Series.Sequence>
 
-        <TransitionSeries.Transition
-          presentation={fade()}
-          timing={transitionTiming}
-        />
-
-        <TransitionSeries.Sequence
-          durationInFrames={SCENE_DURATIONS.architecture}
-        >
+        <Series.Sequence durationInFrames={SCENE_DURATIONS.architecture}>
           <ArchitectureScene />
-        </TransitionSeries.Sequence>
+        </Series.Sequence>
 
-        <TransitionSeries.Transition
-          presentation={fade()}
-          timing={transitionTiming}
-        />
-
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.bodyPose}>
+        <Series.Sequence durationInFrames={SCENE_DURATIONS.bodyPose}>
           <BodyPoseScene />
-        </TransitionSeries.Sequence>
+        </Series.Sequence>
 
-        <TransitionSeries.Transition
-          presentation={fade()}
-          timing={transitionTiming}
-        />
-
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.gamepad}>
+        <Series.Sequence durationInFrames={SCENE_DURATIONS.gamepad}>
           <GamepadScene />
-        </TransitionSeries.Sequence>
+        </Series.Sequence>
 
-        <TransitionSeries.Transition
-          presentation={fade()}
-          timing={transitionTiming}
-        />
-
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.sequences}>
+        <Series.Sequence durationInFrames={SCENE_DURATIONS.sequences}>
           <SequencesScene />
-        </TransitionSeries.Sequence>
+        </Series.Sequence>
 
-        <TransitionSeries.Transition
-          presentation={fade()}
-          timing={transitionTiming}
-        />
-
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.gaits}>
+        <Series.Sequence durationInFrames={SCENE_DURATIONS.gaits}>
           <GaitsScene />
-        </TransitionSeries.Sequence>
+        </Series.Sequence>
 
-        <TransitionSeries.Transition
-          presentation={fade()}
-          timing={transitionTiming}
-        />
-
-        <TransitionSeries.Sequence durationInFrames={SCENE_DURATIONS.outro}>
+        <Series.Sequence durationInFrames={SCENE_DURATIONS.outro}>
           <OutroScene />
-        </TransitionSeries.Sequence>
-      </TransitionSeries>
+        </Series.Sequence>
+      </Series>
     </AbsoluteFill>
   );
 }

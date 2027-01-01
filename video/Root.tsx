@@ -1,7 +1,10 @@
 import "@fontsource-variable/inter";
 import "./styles.css";
 import { Composition, Folder } from "remotion";
-import { QuadrupedShowcase } from "./QuadrupedShowcase";
+import {
+  QuadrupedShowcase,
+  quadrupedShowcaseSchema,
+} from "./QuadrupedShowcase";
 import { ArchitectureScene } from "./scenes/ArchitectureScene";
 import { BodyPoseScene } from "./scenes/BodyPoseScene";
 import { GaitsScene } from "./scenes/GaitsScene";
@@ -17,69 +20,13 @@ export function RemotionRoot() {
       <Composition
         id="QuadrupedShowcase"
         component={QuadrupedShowcase}
-        defaultProps={{ musicPreset: "dangerous-into-lock-n-load" }}
+        schema={quadrupedShowcaseSchema}
+        defaultProps={{ musicPreset: "dangerous-into-fly-high" as const }}
         durationInFrames={TOTAL_DURATION_FRAMES}
         fps={VIDEO_CONFIG.fps}
         width={VIDEO_CONFIG.width}
         height={VIDEO_CONFIG.height}
       />
-
-      <Folder name="Music-Selection">
-        <Composition
-          id="01-DangerousIntoLockNLoad"
-          component={QuadrupedShowcase}
-          defaultProps={{ musicPreset: "dangerous-into-lock-n-load" }}
-          durationInFrames={TOTAL_DURATION_FRAMES}
-          fps={VIDEO_CONFIG.fps}
-          width={VIDEO_CONFIG.width}
-          height={VIDEO_CONFIG.height}
-        />
-        <Composition
-          id="02-LockNLoadIntoDangerous"
-          component={QuadrupedShowcase}
-          defaultProps={{ musicPreset: "lock-n-load-into-dangerous" }}
-          durationInFrames={TOTAL_DURATION_FRAMES}
-          fps={VIDEO_CONFIG.fps}
-          width={VIDEO_CONFIG.width}
-          height={VIDEO_CONFIG.height}
-        />
-        <Composition
-          id="03-LockNLoadIntoLetThemHaveIt"
-          component={QuadrupedShowcase}
-          defaultProps={{ musicPreset: "lock-n-load-into-let-them-have-it" }}
-          durationInFrames={TOTAL_DURATION_FRAMES}
-          fps={VIDEO_CONFIG.fps}
-          width={VIDEO_CONFIG.width}
-          height={VIDEO_CONFIG.height}
-        />
-        <Composition
-          id="04-LockNLoad-Single"
-          component={QuadrupedShowcase}
-          defaultProps={{ musicTrack: "hxi-lock-n-load" }}
-          durationInFrames={TOTAL_DURATION_FRAMES}
-          fps={VIDEO_CONFIG.fps}
-          width={VIDEO_CONFIG.width}
-          height={VIDEO_CONFIG.height}
-        />
-        <Composition
-          id="05-DangerousInstrumental-Single"
-          component={QuadrupedShowcase}
-          defaultProps={{ musicTrack: "volt-vision-dangerous-instrumental" }}
-          durationInFrames={TOTAL_DURATION_FRAMES}
-          fps={VIDEO_CONFIG.fps}
-          width={VIDEO_CONFIG.width}
-          height={VIDEO_CONFIG.height}
-        />
-        <Composition
-          id="06-LetThemHaveIt-Single"
-          component={QuadrupedShowcase}
-          defaultProps={{ musicTrack: "angelplaya-let-them-have-it" }}
-          durationInFrames={TOTAL_DURATION_FRAMES}
-          fps={VIDEO_CONFIG.fps}
-          width={VIDEO_CONFIG.width}
-          height={VIDEO_CONFIG.height}
-        />
-      </Folder>
 
       <Folder name="Scenes">
         <Composition

@@ -474,3 +474,125 @@ export function AxisTelemetryCard({
     </div>
   );
 }
+
+export interface TitleSlamProps {
+  readonly title: string;
+  readonly eyebrow?: string;
+  readonly accent?: "white" | "primary";
+  readonly fontSize?: number;
+}
+
+/**
+ * Stark full-screen typographic slam inspired by rapid beat-locked title cards.
+ * Zero fade-in: hits at full contrast on frame 0 with a tight micro-scale punch.
+ */
+export function TitleSlam({
+  title,
+  eyebrow,
+  accent = "white",
+  fontSize = 156,
+}: TitleSlamProps) {
+  const frame = useCurrentFrame();
+  const scale = interpolate(frame, [0, 5], [1.07, 1], {
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+
+  return (
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        backgroundColor: "#000000",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 18,
+        padding: "0 96px",
+        boxSizing: "border-box",
+        fontFamily: THEME.fontFamily,
+      }}
+    >
+      {eyebrow ? (
+        <div
+          style={{
+            fontFamily: THEME.monoFamily,
+            fontSize: 22,
+            fontWeight: 700,
+            letterSpacing: "0.24em",
+            textTransform: "uppercase",
+            color: THEME.colors.primary,
+          }}
+        >
+          {eyebrow}
+        </div>
+      ) : null}
+      <div
+        style={{
+          transform: `scale(${scale})`,
+          fontSize,
+          fontWeight: 900,
+          letterSpacing: "-0.04em",
+          lineHeight: 0.94,
+          textTransform: "uppercase",
+          textAlign: "center",
+          color:
+            accent === "primary"
+              ? THEME.colors.primary
+              : THEME.colors.foreground,
+        }}
+      >
+        {title}
+      </div>
+    </div>
+  );
+}
+
+/** Pure black vacuum frame placed right before a drop or major visual hit. */
+export function BlackoutHit() {
+  return (
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        backgroundColor: "#000000",
+      }}
+    />
+  );
+}
+
+export interface WidescreenBarsProps {
+  /** Bar height in px (e.g. 96 for ~2.35:1 framing on 1080p). */
+  readonly height?: number;
+}
+
+export function WidescreenBars({ height = 92 }: WidescreenBarsProps) {
+  if (height <= 0) return null;
+  return (
+    <>
+      <div
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          height,
+          backgroundColor: "#000000",
+          pointerEvents: "none",
+        }}
+      />
+      <div
+        style={{
+          position: "absolute",
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height,
+          backgroundColor: "#000000",
+          pointerEvents: "none",
+        }}
+      />
+    </>
+  );
+}

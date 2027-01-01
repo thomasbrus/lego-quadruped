@@ -268,7 +268,16 @@ function SetupCalibrationBeat() {
         <HubSoundCue tones={HOME_DONE_TONES} volume={0.45} />
       </Sequence>
       <SplitFrame
-        left={<FootageSlot shot={SHOTS.setupCalibration} />}
+        left={
+          <FootageSlot
+            shot={SHOTS.setupCalibration}
+            previewState={{
+              solution: setupState.solution,
+              inverted: true,
+              hubIndicators: setupState.hubIndicators,
+            }}
+          />
+        }
         right={
           <DigitalTwinView
             solution={setupState.solution}
@@ -324,7 +333,15 @@ export function ArchitectureScene() {
       {/* Beat 1: 100% Pure LEGO, True Quadruped */}
       <Sequence from={0} durationInFrames={BEAT_ONE_FRAMES}>
         <SplitFrame
-          left={<FootageSlot shot={SHOTS.hardwareOverview} />}
+          left={
+            <FootageSlot
+              shot={SHOTS.hardwareOverview}
+              previewState={{
+                solution: turnSample?.solution,
+                groundedFeet: turnSample?.groundedFeet,
+              }}
+            />
+          }
           right={
             <DigitalTwinView
               solution={turnSample?.solution}
@@ -351,7 +368,16 @@ export function ArchitectureScene() {
       {/* Beat 2: One Brain Over Bluetooth + Live Lights, Faces & Sound */}
       <Sequence from={BEAT_TWO_START} durationInFrames={BEAT_TWO_FRAMES}>
         <SplitFrame
-          left={<FootageSlot shot={SHOTS.dashboardOverview} />}
+          left={
+            <FootageSlot
+              shot={SHOTS.dashboardOverview}
+              previewState={{
+                solution: turnSample?.solution,
+                groundedFeet: turnSample?.groundedFeet,
+                hubIndicators: PLAYFUL_HUB_INDICATORS,
+              }}
+            />
+          }
           right={
             <DigitalTwinView
               solution={turnSample?.solution}
@@ -380,7 +406,17 @@ export function ArchitectureScene() {
       {/* Beat 3: Closed-Loop Control (Commands <-> Telemetry) */}
       <Sequence from={BEAT_THREE_START} durationInFrames={BEAT_THREE_FRAMES}>
         <ControlLoopDiagram
-          left={<FootageSlot shot={SHOTS.dashboardOverview} />}
+          left={
+            <FootageSlot
+              shot={SHOTS.dashboardOverview}
+              compact
+              previewState={{
+                solution: turnSample?.solution,
+                groundedFeet: turnSample?.groundedFeet,
+                hubIndicators: PLAYFUL_HUB_INDICATORS,
+              }}
+            />
+          }
           right={
             <DigitalTwinView
               solution={turnSample?.solution}
