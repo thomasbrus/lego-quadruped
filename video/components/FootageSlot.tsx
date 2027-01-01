@@ -7,6 +7,7 @@ import {
 } from "remotion";
 import { DEFAULT_ROBOT_CONFIG, type Vec3Tuple } from "@/assembly";
 import type { HubIndicatorsById } from "@/components/viewport/hub-visuals";
+import type { HardwareHighlight } from "@/hubs";
 import {
   MATRIX_EXPRESSIONS,
   computeNominalWorldFeet,
@@ -18,6 +19,7 @@ import {
   type RobotPoseSolution,
 } from "@/robot";
 import {
+  POSE_AXIS_PERIOD_SECONDS,
   VIDEO_CONFIG,
   type CameraAngle,
   type CameraMove,
@@ -31,6 +33,7 @@ import {
   type DigitalTwinFootLift,
   type DigitalTwinPoseOffset,
 } from "./DigitalTwinView";
+import { sampleGaitSimulation } from "./gaitSimulation";
 import { createHubIndicators } from "./HubEffectsCard";
 
 const NOMINAL_FEET = computeNominalWorldFeet(DEFAULT_ROBOT_CONFIG);
@@ -103,28 +106,18 @@ const CAMERA_PRESETS: Readonly<Record<CameraAngle, CameraPreset>> = {
   },
 };
 
-const ANGLE_LABELS: Readonly<Record<CameraAngle, string>> = {
-  "front-3/4": "FRONT 3/4",
-  side: "SIDE",
-  overhead: "OVERHEAD",
-  "straight-front": "FRONT",
-  dashboard: "DASHBOARD",
-  "low-hero": "LOW HERO",
-  "macro-leg": "MACRO LEG",
-  "macro-hub": "MACRO HUB",
-};
-
-const WORLD_LABELS: Readonly<Record<VisualWorld, string>> = {
-  studio: "STUDIO",
-  "dark-rim": "DARK RIM",
-  "mono-high-contrast": "B&W",
-};
-
 const WORLD_FILTERS: Readonly<Record<VisualWorld, string>> = {
   studio: "none",
   "dark-rim": "contrast(1.38) brightness(0.76) saturate(1.3)",
   "mono-high-contrast": "grayscale(1) contrast(1.48) brightness(1.06)",
 };
+
+const FOLLOW_ROBOT_MOTIONS: ReadonlySet<PreviewMotion> = new Set([
+  "crawl",
+  "trot",
+  "strafe",
+  "curve",
+]);
 
 const PREVIEW_HUB_STUDIO = createHubIndicators({
   frontLight: { h: 48, s: 95, v: 100 },
@@ -181,6 +174,18 @@ function samplePreviewRobotState(
       if (slot === 2) pose.position.z += Math.sin(local) * 1.3;
       break;
     }
+    case "translate-x":
+      pose.position.x +=
+        Math.sin((timeSec / POSE_AXIS_PERIOD_SECONDS) * Math.PI * 2) * 1.6;
+      break;
+    case "translate-y":
+      pose.position.y +=
+        Math.sin((timeSec / POSE_AXIS_PERIOD_SECONDS) * Math.PI * 2) * 2.3;
+      break;
+    case "translate-z":
+      pose.position.z +=
+        Math.sin((timeSec / POSE_AXIS_PERIOD_SECONDS) * Math.PI * 2) * 1.3;
+      break;
     case "rotate": {
       const slot = Math.floor((timeSec % 9) / 3);
       const local = ((timeSec % 3) / 3) * Math.PI * 2;
@@ -189,6 +194,18 @@ function samplePreviewRobotState(
       if (slot === 2) pose.orientation.yaw = Math.sin(local) * 9.0;
       break;
     }
+    case "rotate-roll":
+      pose.orientation.roll =
+        Math.sin((timeSec / POSE_AXIS_PERIOD_SECONDS) * Math.PI * 2) * 5.5;
+      break;
+    case "rotate-pitch":
+      pose.orientation.pitch =
+        Math.sin((timeSec / POSE_AXIS_PERIOD_SECONDS) * Math.PI * 2) * 3.0;
+      break;
+    case "rotate-yaw":
+      pose.orientation.yaw =
+        Math.sin((timeSec / POSE_AXIS_PERIOD_SECONDS) * Math.PI * 2) * 9.0;
+      break;
     case "compound": {
       const p = timeSec * 2.6;
       pose.position.x += Math.sin(p) * 0.8;
@@ -231,20 +248,12 @@ function samplePreviewRobotState(
       break;
     }
     case "crawl": {
-      const cycle = timeSec * 2.2;
-      const swingA = Math.max(0, Math.sin(cycle));
-      const swingB = Math.max(0, -Math.sin(cycle));
-      pose.position.y += -Math.sin(cycle) * 1.6;
-      if (swingA > 0.1) {
-        feet.FL.z += swingA * 2.4;
-        feet.FL.x += Math.cos(cycle) * 1.2;
-        groundedFeet = createGroundedFeetExcept(["FL"]);
-      } else if (swingB > 0.1) {
-        feet.FR.z += swingB * 2.4;
-        feet.FR.x += -Math.cos(cycle) * 1.2;
-        groundedFeet = createGroundedFeetExcept(["FR"]);
-      }
-      break;
+      const sample = sampleGaitSimulation("crawl", timeSec);
+      return {
+        solution: sample.solution,
+        groundedFeet: sample.groundedFeet,
+        inverted: false,
+      };
     }
     case "square-up": {
       const cycle = timeSec * 2.0;
@@ -257,72 +266,23 @@ function samplePreviewRobotState(
       }
       break;
     }
-    case "trot": {
-      const phase = timeSec * 7.2;
-      const pairA = Math.max(0, Math.sin(phase));
-      const pairB = Math.max(0, -Math.sin(phase));
-      const stride = Math.cos(phase) * 1.6;
-      feet.FL.z += pairA * 2.3;
-      feet.RR.z += pairA * 2.3;
-      feet.FL.x += stride;
-      feet.RR.x += stride;
-      feet.FR.z += pairB * 2.3;
-      feet.RL.z += pairB * 2.3;
-      feet.FR.x -= stride;
-      feet.RL.x -= stride;
-      pose.position.z += Math.abs(Math.sin(phase)) * 0.45;
-      pose.orientation.pitch = Math.sin(phase * 2) * 0.8;
-      groundedFeet =
-        pairA > 0.2
-          ? createGroundedFeetExcept(["FL", "RR"])
-          : pairB > 0.2
-            ? createGroundedFeetExcept(["FR", "RL"])
-            : null;
-      break;
-    }
-    case "strafe": {
-      const phase = timeSec * 5.8;
-      const pairA = Math.max(0, Math.sin(phase));
-      const pairB = Math.max(0, -Math.sin(phase));
-      const lateral = Math.cos(phase) * 1.5;
-      feet.FL.z += pairA * 2.0;
-      feet.RR.z += pairA * 2.0;
-      feet.FL.y += lateral;
-      feet.RR.y += lateral;
-      feet.FR.z += pairB * 2.0;
-      feet.RL.z += pairB * 2.0;
-      feet.FR.y -= lateral;
-      feet.RL.y -= lateral;
-      pose.position.y += Math.sin(phase) * 0.8;
-      break;
-    }
-    case "curve": {
-      const phase = timeSec * 5.6;
-      const pairA = Math.max(0, Math.sin(phase));
-      const pairB = Math.max(0, -Math.sin(phase));
-      feet.FL.z += pairA * 2.0;
-      feet.RR.z += pairA * 2.0;
-      feet.FR.z += pairB * 2.0;
-      feet.RL.z += pairB * 2.0;
-      pose.orientation.yaw = Math.sin(timeSec * 1.6) * 8.5;
-      pose.position.y += Math.cos(timeSec * 1.6) * 0.9;
-      break;
+    case "trot":
+    case "strafe":
+    case "turn-in-place":
+    case "curve":
+    case "curve-walk-off":
+    case "walk-off": {
+      const sample = sampleGaitSimulation(motion, timeSec);
+      return {
+        solution: sample.solution,
+        groundedFeet: sample.groundedFeet,
+        inverted: false,
+      };
     }
     case "inverted-setup": {
       inverted = true;
       pose.orientation.roll = Math.sin(timeSec * 2.0) * 4.0;
       pose.position.z += Math.sin(timeSec * 2.8) * 1.4;
-      break;
-    }
-    case "walk-off": {
-      const phase = timeSec * 5.2;
-      const pairA = Math.max(0, Math.sin(phase));
-      const pairB = Math.max(0, -Math.sin(phase));
-      feet.FL.z += pairA * 2.0;
-      feet.RR.z += pairA * 2.0;
-      feet.FR.z += pairB * 2.0;
-      feet.RL.z += pairB * 2.0;
-      pose.position.x += Math.min(2.2, timeSec * 0.35);
       break;
     }
     case "idle":
@@ -468,12 +428,15 @@ export interface FootagePreviewState {
   readonly groundedFeet?: Record<LegId, boolean> | null;
   readonly inverted?: boolean;
   readonly hubIndicators?: HubIndicatorsById | null;
+  readonly hardwareHighlight?: HardwareHighlight | null;
 }
 
 export interface FootageSlotProps {
   readonly shot: ShotSpec;
   readonly style?: CSSProperties;
   readonly compact?: boolean;
+  readonly videoFit?: "cover" | "contain";
+  readonly previewMinAspect?: number;
   /** Compact single-line slate for ultra-fast montage cuts with letterbox bars. */
   readonly flashCut?: boolean;
   /**
@@ -481,20 +444,16 @@ export interface FootageSlotProps {
    * footage placeholder and 3D simulator move in exact frame-locked synchrony.
    */
   readonly previewState?: FootagePreviewState;
-  /**
-   * Where to anchor the placeholder camera slate. Use `"top-center"` when a
-   * 3D simulator PiP overlay occupies the top-right corner.
-   */
-  readonly slatePosition?: "top-right" | "top-center";
 }
 
 export function FootageSlot({
   shot,
   style,
   compact = false,
+  videoFit = "cover",
+  previewMinAspect,
   flashCut = false,
   previewState,
-  slatePosition = "top-right",
 }: FootageSlotProps) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -521,7 +480,7 @@ export function FootageSlot({
           style={{
             width: "100%",
             height: "100%",
-            objectFit: "cover",
+            objectFit: videoFit,
           }}
         />
       </div>
@@ -539,8 +498,6 @@ export function FootageSlot({
     : samplePreviewRobotState(motion, timeSec);
   const defaultHubIndicators =
     world === "dark-rim" ? PREVIEW_HUB_DARK : PREVIEW_HUB_STUDIO;
-
-  const isCenteredSlate = slatePosition === "top-center" && !compact;
 
   return (
     <div
@@ -578,12 +535,15 @@ export function FootageSlot({
           inverted={
             previewState ? previewState.inverted : fallbackState?.inverted
           }
+          followRobot={!previewState && FOLLOW_ROBOT_MOTIONS.has(motion)}
           hubIndicators={previewState?.hubIndicators ?? defaultHubIndicators}
           orbitAngleRad={camera.orbitAngleRad}
           cameraRadius={camera.radius}
           cameraHeight={camera.height}
           cameraTarget={preset.target}
+          cameraMinAspect={previewMinAspect}
           zoom={camera.zoom}
+          hardwareHighlight={previewState?.hardwareHighlight}
         />
       </div>
 
@@ -623,85 +583,6 @@ export function FootageSlot({
 
       {/* Unmistakable dashed amber placeholder frame + viewfinder brackets */}
       <ViewfinderBrackets compact={compact} flashCut={flashCut} />
-
-      {/* Camera-slate badge showing exact shot ID, title, angle, and lighting world */}
-      <div
-        style={{
-          position: "absolute",
-          top: flashCut ? 108 : compact ? 16 : 26,
-          ...(isCenteredSlate
-            ? {
-                left: "50%",
-                transform: "translateX(-50%)",
-                alignItems: "center",
-              }
-            : {
-                right: compact ? 16 : 28,
-                alignItems: "flex-end",
-              }),
-          display: "flex",
-          flexDirection: "column",
-          gap: 3,
-          backgroundColor: "rgba(10, 10, 10, 0.88)",
-          border: `1.5px solid ${THEME.colors.primaryBorder}`,
-          borderRadius: THEME.radius.md,
-          padding: compact ? "5px 9px" : flashCut ? "6px 12px" : "8px 14px",
-          pointerEvents: "none",
-          boxShadow: "0 8px 24px rgba(0, 0, 0, 0.45)",
-        }}
-      >
-        <div
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 7,
-          }}
-        >
-          <span
-            style={{
-              width: 8,
-              height: 8,
-              borderRadius: THEME.radius.pill,
-              backgroundColor: "#ef4444",
-              boxShadow: "0 0 8px rgba(239, 68, 68, 0.85)",
-            }}
-          />
-          <span
-            style={{
-              fontFamily: THEME.monoFamily,
-              fontSize: compact ? 10 : 11,
-              fontWeight: 700,
-              letterSpacing: "0.1em",
-              textTransform: "uppercase",
-              color: THEME.colors.primary,
-              lineHeight: 1,
-            }}
-          >
-            {flashCut
-              ? `Footage Placeholder · ${ANGLE_LABELS[shot.cameraAngle]} · ${WORLD_LABELS[world]}`
-              : compact
-                ? "Footage Placeholder"
-                : "Camera Footage Placeholder"}
-          </span>
-        </div>
-
-        {!compact && !flashCut ? (
-          <div
-            style={{
-              fontFamily: THEME.monoFamily,
-              fontSize: 11,
-              fontWeight: 600,
-              letterSpacing: "0.05em",
-              color: "rgba(250, 250, 250, 0.9)",
-              lineHeight: 1.25,
-              whiteSpace: "nowrap",
-            }}
-          >
-            {shot.id.split("-")[0]} · {shot.label} ·{" "}
-            {ANGLE_LABELS[shot.cameraAngle]} · {WORLD_LABELS[world]}
-          </div>
-        ) : null}
-      </div>
     </div>
   );
 }

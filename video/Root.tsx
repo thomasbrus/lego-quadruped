@@ -1,4 +1,5 @@
 import "@fontsource-variable/inter";
+import "@fontsource-variable/inter/wght-italic.css";
 import "./styles.css";
 import { Composition, Folder } from "remotion";
 import {
@@ -12,7 +13,26 @@ import { GamepadScene } from "./scenes/GamepadScene";
 import { OpeningScene } from "./scenes/OpeningScene";
 import { OutroScene } from "./scenes/OutroScene";
 import { SequencesScene } from "./scenes/SequencesScene";
-import { SCENE_DURATIONS, TOTAL_DURATION_FRAMES, VIDEO_CONFIG } from "./shots";
+import {
+  BluetoothControlClip,
+  BLUETOOTH_CONTROL_CLIP_DURATION,
+} from "./scenes/social/BluetoothControlClip";
+import {
+  CalibrationClip,
+  CALIBRATION_CLIP_DURATION,
+} from "./scenes/social/CalibrationClip";
+import { GaitsClip, GAITS_CLIP_DURATION } from "./scenes/social/GaitsClip";
+import { PosesClip, POSES_CLIP_DURATION } from "./scenes/social/PosesClip";
+import {
+  SequencesClip,
+  SEQUENCES_CLIP_DURATION,
+} from "./scenes/social/SequencesClip";
+import {
+  SCENE_DURATIONS,
+  SOCIAL_CLIP_CONFIG,
+  TOTAL_DURATION_FRAMES,
+  VIDEO_CONFIG,
+} from "./shots";
 
 export function RemotionRoot() {
   return (
@@ -84,6 +104,49 @@ export function RemotionRoot() {
           fps={VIDEO_CONFIG.fps}
           width={VIDEO_CONFIG.width}
           height={VIDEO_CONFIG.height}
+        />
+      </Folder>
+
+      <Folder name="Social-Clips">
+        <Composition
+          id="Short-01-6-DOF-Poses"
+          component={PosesClip}
+          durationInFrames={POSES_CLIP_DURATION}
+          fps={SOCIAL_CLIP_CONFIG.fps}
+          width={SOCIAL_CLIP_CONFIG.width}
+          height={SOCIAL_CLIP_CONFIG.height}
+        />
+        <Composition
+          id="Short-02-Sequences"
+          component={SequencesClip}
+          durationInFrames={SEQUENCES_CLIP_DURATION}
+          fps={SOCIAL_CLIP_CONFIG.fps}
+          width={SOCIAL_CLIP_CONFIG.width}
+          height={SOCIAL_CLIP_CONFIG.height}
+        />
+        <Composition
+          id="Short-03-Gaits"
+          component={GaitsClip}
+          durationInFrames={GAITS_CLIP_DURATION}
+          fps={SOCIAL_CLIP_CONFIG.fps}
+          width={SOCIAL_CLIP_CONFIG.width}
+          height={SOCIAL_CLIP_CONFIG.height}
+        />
+        <Composition
+          id="Short-04-Calibration"
+          component={CalibrationClip}
+          durationInFrames={CALIBRATION_CLIP_DURATION}
+          fps={SOCIAL_CLIP_CONFIG.fps}
+          width={SOCIAL_CLIP_CONFIG.width}
+          height={SOCIAL_CLIP_CONFIG.height}
+        />
+        <Composition
+          id="Short-05-Bluetooth-Control"
+          component={BluetoothControlClip}
+          durationInFrames={BLUETOOTH_CONTROL_CLIP_DURATION}
+          fps={SOCIAL_CLIP_CONFIG.fps}
+          width={SOCIAL_CLIP_CONFIG.width}
+          height={SOCIAL_CLIP_CONFIG.height}
         />
       </Folder>
     </>

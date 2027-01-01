@@ -70,7 +70,6 @@ function TranslationBeat() {
     <AbsoluteFill>
       <FootageSlot
         shot={SHOTS.poseTranslatePrimary}
-        slatePosition="top-center"
         previewState={{
           solution: telemetry?.solution,
           groundedFeet: telemetry?.frame.groundedFeet,
@@ -158,7 +157,6 @@ function RotationBeat() {
     <AbsoluteFill>
       <FootageSlot
         shot={SHOTS.poseRotatePrimary}
-        slatePosition="top-center"
         previewState={{
           solution: telemetry?.solution,
           groundedFeet: telemetry?.frame.groundedFeet,
@@ -299,7 +297,6 @@ function CompoundBeat() {
       <Sequence from={138} durationInFrames={COMPOUND_FRAMES - 138}>
         <FootageSlot
           shot={SHOTS.poseCompoundHero}
-          slatePosition="top-center"
           previewState={sharedPreviewState}
         />
 

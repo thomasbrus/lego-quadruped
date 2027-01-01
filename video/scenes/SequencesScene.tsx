@@ -117,22 +117,22 @@ const SEQUENCE_BEATS: readonly SequenceShowcaseBeat[] = [
     }),
   },
   {
-    id: "seq-circle-sway",
+    id: "seq-square-sway",
     cuts: [
-      { shot: SHOTS.seqCircleSwayFront34, fromFrame: 0, durationInFrames: 96 },
+      { shot: SHOTS.seqSquareSwayFront34, fromFrame: 0, durationInFrames: 96 },
       {
-        shot: SHOTS.seqCircleSwayMacroHub,
+        shot: SHOTS.seqSquareSwayMacroHub,
         fromFrame: 96,
         durationInFrames: 60,
         flashCut: true,
       },
       {
-        shot: SHOTS.seqCircleSwayOverhead,
+        shot: SHOTS.seqSquareSwayOverhead,
         fromFrame: 156,
         durationInFrames: BEAT_DURATION - 156,
       },
     ],
-    name: "Circle Sway",
+    name: "Square Sway",
     storyText:
       "Both 5×5 LED matrices auto-rotate to match their mounting, synced with hub audio.",
     showHubCard: true,

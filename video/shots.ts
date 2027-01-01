@@ -5,7 +5,17 @@ export const VIDEO_CONFIG = {
   transitionFrames: 0,
 } as const;
 
+export const SOCIAL_CLIP_CONFIG = {
+  ...VIDEO_CONFIG,
+  width: 1080,
+  height: 1920,
+} as const;
+
 export const seconds = (value: number) => Math.round(value * VIDEO_CONFIG.fps);
+export const POSE_TRACK_BPM = 126;
+export const POSE_AXIS_BEATS_PER_MOTION = 8;
+export const POSE_AXIS_PERIOD_SECONDS =
+  (POSE_AXIS_BEATS_PER_MOTION * 60) / POSE_TRACK_BPM;
 
 export type CameraAngle =
   | "front-3/4"
@@ -33,9 +43,17 @@ export type PreviewMotion =
   | "square-up"
   | "trot"
   | "strafe"
+  | "turn-in-place"
   | "curve"
+  | "curve-walk-off"
   | "inverted-setup"
-  | "walk-off";
+  | "walk-off"
+  | "translate-x"
+  | "translate-y"
+  | "translate-z"
+  | "rotate-roll"
+  | "rotate-pitch"
+  | "rotate-yaw";
 
 export type CameraMove = "static" | "push-in" | "orbit" | "low-sweep";
 
@@ -161,6 +179,16 @@ export const SHOTS = {
     framingNotes:
       "Robot on its back: zeroing the hips, stall-homing leg sliders against their stops, returning to neutral, and zeroing the IMU.",
   },
+  setupCalibrationApp: {
+    id: "03c-setup-calibration-app",
+    label: "Guided Setup App Screen",
+    cameraAngle: "dashboard",
+    visualWorld: "studio",
+    previewMotion: "inverted-setup",
+    cameraMove: "static",
+    framingNotes:
+      "Screen capture of the /setup calibration wizard stepping through Align Hips, Home Legs, and Zero IMU.",
+  },
   poseTranslatePrimary: {
     id: "04-pose-translate-a",
     label: "3-Axis Translation",
@@ -200,6 +228,112 @@ export const SHOTS = {
     framingNotes:
       "Optional second angle emphasizing symmetrical roll and pitch articulation.",
   },
+  poseTranslateXPrimary: {
+    id: "20-pose-translate-x-34",
+    label: "Translate X (Front 3/4)",
+    cameraAngle: "front-3/4",
+    visualWorld: "studio",
+    previewMotion: "translate-x",
+    framingNotes:
+      "Pure forward and backward body translation with the feet planted.",
+  },
+  poseTranslateXSide: {
+    id: "21-pose-translate-x-side",
+    label: "Translate X (Side)",
+    cameraAngle: "side",
+    visualWorld: "studio",
+    previewMotion: "translate-x",
+    volume: 0,
+    framingNotes:
+      "Side view clearly shows the body moving forward and backward.",
+  },
+  poseTranslateYPrimary: {
+    id: "22-pose-translate-y-34",
+    label: "Translate Y (Front 3/4)",
+    cameraAngle: "front-3/4",
+    visualWorld: "studio",
+    previewMotion: "translate-y",
+    framingNotes:
+      "Pure left and right body translation without turning the robot.",
+  },
+  poseTranslateYOverhead: {
+    id: "23-pose-translate-y-overhead",
+    label: "Translate Y (Overhead)",
+    cameraAngle: "overhead",
+    visualWorld: "studio",
+    previewMotion: "translate-y",
+    volume: 0,
+    framingNotes:
+      "Top-down view clearly shows lateral body translation over planted feet.",
+  },
+  poseTranslateZPrimary: {
+    id: "24-pose-translate-z-34",
+    label: "Translate Z (Front 3/4)",
+    cameraAngle: "front-3/4",
+    visualWorld: "studio",
+    previewMotion: "translate-z",
+    framingNotes: "Pure vertical lift and settle with the feet planted.",
+  },
+  poseTranslateZSide: {
+    id: "25-pose-translate-z-side",
+    label: "Translate Z (Side)",
+    cameraAngle: "side",
+    visualWorld: "studio",
+    previewMotion: "translate-z",
+    volume: 0,
+    framingNotes: "Side view emphasizes the body rising and lowering.",
+  },
+  poseRotateRollPrimary: {
+    id: "26-pose-roll-34",
+    label: "Roll (Front 3/4)",
+    cameraAngle: "front-3/4",
+    visualWorld: "studio",
+    previewMotion: "rotate-roll",
+    framingNotes: "Isolated roll rotation with the body tilting side to side.",
+  },
+  poseRotateRollFront: {
+    id: "27-pose-roll-front",
+    label: "Roll (Front)",
+    cameraAngle: "straight-front",
+    visualWorld: "studio",
+    previewMotion: "rotate-roll",
+    volume: 0,
+    framingNotes: "Straight-on view makes side-to-side body roll clear.",
+  },
+  poseRotatePitchPrimary: {
+    id: "28-pose-pitch-34",
+    label: "Pitch (Front 3/4)",
+    cameraAngle: "front-3/4",
+    visualWorld: "studio",
+    previewMotion: "rotate-pitch",
+    framingNotes: "Isolated pitch rotation with the nose tilting up and down.",
+  },
+  poseRotatePitchSide: {
+    id: "29-pose-pitch-side",
+    label: "Pitch (Side)",
+    cameraAngle: "side",
+    visualWorld: "studio",
+    previewMotion: "rotate-pitch",
+    volume: 0,
+    framingNotes: "Side view makes the nose-up and nose-down pitch clear.",
+  },
+  poseRotateYawPrimary: {
+    id: "30-pose-yaw-34",
+    label: "Yaw (Front 3/4)",
+    cameraAngle: "front-3/4",
+    visualWorld: "studio",
+    previewMotion: "rotate-yaw",
+    framingNotes: "Isolated yaw rotation turning the body left and right.",
+  },
+  poseRotateYawOverhead: {
+    id: "31-pose-yaw-overhead",
+    label: "Yaw (Overhead)",
+    cameraAngle: "overhead",
+    visualWorld: "studio",
+    previewMotion: "rotate-yaw",
+    volume: 0,
+    framingNotes: "Top-down view makes the robot's heading change obvious.",
+  },
   poseCompoundLowHero: {
     id: "08a-pose-compound-low",
     label: "6-DOF Combined (Low Hero)",
@@ -229,6 +363,17 @@ export const SHOTS = {
     cameraMove: "orbit",
     framingNotes:
       "Simultaneous translation + rotation keeping all four feet locked.",
+  },
+  poseCompoundOverhead: {
+    id: "32-pose-compound-overhead",
+    label: "Combined 6-DOF Motion (Overhead)",
+    cameraAngle: "overhead",
+    visualWorld: "studio",
+    previewMotion: "compound",
+    cameraMove: "static",
+    volume: 0,
+    framingNotes:
+      "Top-down view of combined translation and rotation over planted feet.",
   },
   gamepadLive: {
     id: "09-gamepad-live",
@@ -280,19 +425,19 @@ export const SHOTS = {
     framingNotes:
       "Dead-center front view making the wide side-to-side paw wave unmistakably clear.",
   },
-  seqCircleSwayFront34: {
-    id: "12a-seq-circle-sway-front34",
-    label: "Circle Sway (Front 3/4)",
+  seqSquareSwayFront34: {
+    id: "12a-seq-square-sway-front34",
+    label: "Square Sway (Front 3/4)",
     cameraAngle: "front-3/4",
     visualWorld: "studio",
     previewMotion: "sway",
     cameraMove: "static",
     framingNotes:
-      "Continuous 4-quadrant orbital sway combining X/Y shift with roll/pitch and 4-color hub LEDs.",
+      "Continuous 4-quadrant sway combining X/Y shift with roll/pitch and 4-color hub LEDs.",
   },
-  seqCircleSwayMacroHub: {
-    id: "12b-seq-circle-sway-hub",
-    label: "Circle Sway (Macro LED Matrix)",
+  seqSquareSwayMacroHub: {
+    id: "12b-seq-square-sway-hub",
+    label: "Square Sway (Macro LED Matrix)",
     cameraAngle: "macro-hub",
     visualWorld: "dark-rim",
     previewMotion: "sway",
@@ -300,15 +445,15 @@ export const SHOTS = {
     framingNotes:
       "Dark-lit tight shot of the hub LED matrix & color ring cycling cyan → magenta → amber → green.",
   },
-  seqCircleSwayOverhead: {
-    id: "12c-seq-circle-sway-overhead",
-    label: "Circle Sway (Overhead)",
+  seqSquareSwayOverhead: {
+    id: "12c-seq-square-sway-overhead",
+    label: "Square Sway (Overhead)",
     cameraAngle: "overhead",
     visualWorld: "studio",
     previewMotion: "sway",
     cameraMove: "static",
     framingNotes:
-      "Overhead view showing the clean circular body trajectory above planted feet.",
+      "Overhead view showing the 4-corner body sway trajectory above planted feet.",
   },
   seqStretchSide: {
     id: "13a-seq-stretch-side",
@@ -410,6 +555,16 @@ export const SHOTS = {
     framingNotes:
       "Diagonal leg pairs lifting together at steady cadence across the studio sweep.",
   },
+  gaitTrotOverhead: {
+    id: "16f-gait-trot-overhead",
+    label: "Trot Gait (Overhead)",
+    cameraAngle: "overhead",
+    visualWorld: "studio",
+    previewMotion: "trot",
+    cameraMove: "static",
+    framingNotes:
+      "Top-down view showing diagonal leg pairs moving in sync while trotting forward.",
+  },
   gaitStrafeOverhead: {
     id: "17-gait-strafe-overhead",
     label: "Sideways Strafe (Overhead)",
@@ -420,6 +575,16 @@ export const SHOTS = {
     framingNotes:
       "Top-down view over subtle floor markers showing pure lateral (vy) crab-walking.",
   },
+  gaitTurnInPlace: {
+    id: "17c-gait-turn-in-place",
+    label: "Turn in Place (Overhead)",
+    cameraAngle: "overhead",
+    visualWorld: "studio",
+    previewMotion: "turn-in-place",
+    cameraMove: "static",
+    framingNotes:
+      "Top-down view showing the robot pivoting on the spot with pure yaw rotation.",
+  },
   gaitCurveOverhead: {
     id: "18-gait-curve-overhead",
     label: "Walking While Turning (Overhead)",
@@ -429,6 +594,16 @@ export const SHOTS = {
     cameraMove: "static",
     framingNotes:
       "Top-down view showing simultaneous translation and yaw rotation (vx + vy + yawRate) along a smooth arc.",
+  },
+  gaitCurveWalkOff: {
+    id: "18b-gait-curve-walk-off",
+    label: "Walk-Off Curve (Front)",
+    cameraAngle: "straight-front",
+    visualWorld: "studio",
+    previewMotion: "curve-walk-off",
+    cameraMove: "static",
+    framingNotes:
+      "Fixed front-facing shot as the robot walks toward the camera while turning left or right until it walks out of view.",
   },
   outroHero: {
     id: "19-outro-walk-off",
